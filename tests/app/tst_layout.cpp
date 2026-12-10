@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Autosave.h"
+#include "CanvasTestHelpers.h"
 #include "Document.h"
 #include "SelectionModel.h"
 #include "calc/WireLength.h"
@@ -164,6 +165,43 @@ private slots:
         QCoreApplication::setApplicationName(u"tst_layout"_s);
         QSettings().clear();
         QDir(Autosave::recoveryDirectory()).removeRecursively(); // no recovery prompt
+    }
+
+    // A left-click in blank layout clears the whole shared selection, including the
+    // schematic's items; right-clicking blank layout offers Add Note at that point.
+    void blankClickAndRightClickNote()
+    {
+        Document document;
+        SelectionModel selection(document.model());
+        LayoutView view(&document, &selection);
+        view.resize(1000, 700);
+        view.show();
+        document.model()->reset(sample());
+        QTest::qWait(1);
+        const auto blank = canvastest::blankViewPoint(view);
+        QVERIFY(blank);
+
+        Selection fromSchematic;
+        fromSchematic.connectors.insert(u"ecu"_s);
+        fromSchematic.wires.insert(document.model()->harness().wires.front().id);
+        selection.setSelection(fromSchematic);
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::ControlModifier, *blank);
+        QCOMPARE(selection.selection(), fromSchematic);
+        QTest::mouseClick(view.viewport(), Qt::LeftButton, {}, *blank);
+        QVERIFY(selection.selection().isEmpty());
+
+        const QPointF clicked = view.mapToScene(*blank);
+        const QStringList texts = canvastest::contextMenuAt(view, *blank, u"Add Note"_s);
+        QCOMPARE(texts, QStringList{u"Add Note"_s});
+        QTRY_VERIFY(visibleEditor(view.viewport()));
+        QLineEdit *editor = visibleEditor(view.viewport());
+        QTest::keyClicks(editor, u"Tie here"_s);
+        QTest::keyClick(editor, Qt::Key_Return);
+        QCOMPARE(document.model()->harness().notes.size(), size_t(1));
+        const Note &note = document.model()->harness().notes.front();
+        QCOMPARE(note.canvas, NoteCanvas::Layout);
+        QCOMPARE(note.position, snapToCanvasGrid(clicked));
+        verifyLoadable(document.model()->harness());
     }
 
     // Place All puts every unplaced item into the layout in one undo step, each offset from

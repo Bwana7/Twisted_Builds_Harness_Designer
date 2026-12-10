@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(TwistedHarnessDesigner
-    VERSION 0.1.1
+    VERSION 0.1.2
     DESCRIPTION "Twisted Builds Harness Designer"
     LANGUAGES C CXX)
 

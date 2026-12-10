@@ -84,6 +84,10 @@ private:
     // applied, so this runs again when the theme changes.
     void styleButtons();
     void syncToolbars();
+    // Shows/hides, places and sizes the panels (and toolbars) as they were when the
+    // application last closed; with Preferences > always show panels, shows all panels.
+    void restorePanels();
+    void savePanels();
 
     Theme *m_theme;
     Document *m_document;

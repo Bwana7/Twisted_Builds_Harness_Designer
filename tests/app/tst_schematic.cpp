@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../core/SampleHarness.h"
+#include "CanvasTestHelpers.h"
 #include "Autosave.h"
 #include "calc/Highlight.h"
 #include "Document.h"
@@ -26,6 +27,8 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QDir>
+#include <QDockWidget>
+#include <QToolBar>
 #include <QTest>
 
 using namespace tbh;
@@ -130,6 +133,120 @@ private slots:
         QCoreApplication::setApplicationName(u"tst_schematic"_s);
         QSettings().clear();
         QDir(Autosave::recoveryDirectory()).removeRecursively(); // no recovery prompt
+    }
+
+    // A left-click in blank canvas clears the whole shared selection, including items this
+    // view does not draw (here a layout node); Ctrl+click keeps it for a rubber band.
+    void blankClickClearsSelection()
+    {
+        Fixture f;
+        f.reset(ecuHarness(4, 1, 4));
+        const auto blank = canvastest::blankViewPoint(f.view);
+        QVERIFY(blank);
+        Selection selection;
+        selection.connectors.insert(f.model()->harness().connectors[0].id);
+        selection.layoutNodes.insert(u"layout-only"_s);
+        f.selection.setSelection(selection);
+
+        QTest::mouseClick(f.view.viewport(), Qt::LeftButton, Qt::ControlModifier, *blank);
+        QCOMPARE(f.selection.selection(), selection);
+
+        QTest::mouseClick(f.view.viewport(), Qt::LeftButton, {}, *blank);
+        QVERIFY(f.selection.selection().isEmpty());
+        QVERIFY(f.scene()->selectedItems().isEmpty());
+
+        // Only the layout's items selected (nothing drawn here is selected): still cleared.
+        Selection layoutOnly;
+        layoutOnly.layoutNodes.insert(u"layout-only"_s);
+        f.selection.setSelection(layoutOnly);
+        QTest::mouseClick(f.view.viewport(), Qt::LeftButton, {}, *blank);
+        QVERIFY(f.selection.selection().isEmpty());
+
+        // A click on an item still selects it.
+        const QString connectorId = f.model()->harness().connectors[0].id;
+        ConnectorItem *connector = f.scene()->connectorItem(connectorId);
+        QVERIFY(connector);
+        QTest::mouseClick(f.view.viewport(), Qt::LeftButton, {},
+                          f.toView(connector->sceneBoundingRect().topLeft() + QPointF(20, 8)));
+        QVERIFY(f.selection.selection().connectors.contains(connectorId));
+    }
+
+    // Right-clicking blank canvas offers Add Note, which adds the note where it was clicked
+    // (snapped to the grid) on the current sheet; over an item the menu has no Add Note.
+    void rightClickBlankAddsNote()
+    {
+        Fixture f;
+        f.reset(ecuHarness(4, 1, 4));
+        const auto blank = canvastest::blankViewPoint(f.view);
+        QVERIFY(blank);
+        const QPointF clicked = f.view.mapToScene(*blank);
+        const QStringList texts = canvastest::contextMenuAt(f.view, *blank, u"Add Note"_s);
+        QVERIFY2(texts.contains(u"Add Note"_s), qPrintable(texts.join(u", ")));
+        QLineEdit *editor = nullptr;
+        QTRY_VERIFY([&] {
+            for (auto *e : f.view.viewport()->findChildren<QLineEdit *>()) {
+                if (e->isVisible())
+                    editor = e;
+            }
+            return editor != nullptr;
+        }());
+        QTest::keyClicks(editor, u"Here"_s);
+        QTest::keyClick(editor, Qt::Key_Return);
+        QCOMPARE(f.model()->harness().notes.size(), size_t(1));
+        const Note &note = f.model()->harness().notes.front();
+        QCOMPARE(note.text, u"Here"_s);
+        QCOMPARE(note.canvas, NoteCanvas::Schematic);
+        QCOMPARE(note.position, SchematicScene::snapped(clicked));
+        QVERIFY(f.selection.selection().notes.contains(note.id));
+
+        // Over the connector: no Add Note.
+        ConnectorItem *connector = f.scene()->connectorItem(f.model()->harness().connectors[0].id);
+        const QStringList onItem =
+            canvastest::contextMenuAt(f.view, f.toView(connector->sceneBoundingRect().topLeft() + QPointF(20, 8)));
+        QVERIFY2(!onItem.contains(u"Add Note"_s), qPrintable(onItem.join(u", ")));
+    }
+
+    // The panels open as they were when the application last closed, unless Preferences say
+    // to always show them.
+    void panelsRememberedAcrossRestarts()
+    {
+        QSettings().clear();
+        QDir(Autosave::recoveryDirectory()).removeRecursively();
+        Theme theme;
+        auto dock = [](MainWindow &window, const char *name) {
+            return window.findChild<QDockWidget *>(QLatin1StringView(name));
+        };
+        const char *names[] = {"projectDock", "propertiesDock", "problemsDock"};
+        {
+            MainWindow window(&theme);
+            window.show();
+            for (const char *name : names)
+                QVERIFY2(dock(window, name)->isVisible(), name); // first run: all shown
+            dock(window, "projectDock")->close();
+            dock(window, "problemsDock")->close();
+            QVERIFY(window.close());
+        }
+        {
+            MainWindow window(&theme);
+            window.show();
+            QVERIFY(!dock(window, "projectDock")->isVisible());
+            QVERIFY(dock(window, "propertiesDock")->isVisible());
+            QVERIFY(!dock(window, "problemsDock")->isVisible());
+            QVERIFY(!dock(window, "projectDock")->toggleViewAction()->isChecked());
+            // The schematic tab is current: its toolbar shows, not the layout's.
+            QVERIFY(window.findChild<QToolBar *>(u"schematicToolbar"_s)->isVisible());
+            QVERIFY(!window.findChild<QToolBar *>(u"layoutToolbar"_s)->isVisible());
+            QVERIFY(window.close());
+        }
+        preferences::setAlwaysShowPanels(true);
+        {
+            MainWindow window(&theme);
+            window.show();
+            for (const char *name : names)
+                QVERIFY2(dock(window, name)->isVisible(), name);
+        }
+        preferences::setAlwaysShowPanels(false);
+        QSettings().clear();
     }
 
     // A harness opened while the view is hidden is fitted once the view shows; switching

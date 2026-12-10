@@ -176,7 +176,12 @@ void LayoutView::placeRefs(const std::vector<LayoutRef> &refs)
 
 void LayoutView::addNote()
 {
-    const QPointF position = nextPlacePosition();
+    addNoteAt(nextPlacePosition());
+}
+
+void LayoutView::addNoteAt(const QPointF &scenePos)
+{
+    const QPointF position = snapToCanvasGrid(scenePos);
     editText(QRectF(position, QSizeF(NoteItem::kWidth, 18)), {}, [this, position](const QString &value, Nav) {
         const QString text = value.trimmed();
         if (text.isEmpty())
@@ -960,7 +965,22 @@ void LayoutView::contextMenuEvent(QContextMenuEvent *event)
         menu.exec(event->globalPos());
         return;
     }
+    if (isBlankAt(event->pos())) {
+        QMenu menu(this);
+        const QPointF notePos = mapToScene(event->pos());
+        // Once the menu has closed: focus going back to the view as it closes would close the
+        // note's editor.
+        menu.addAction(tr("Add Note"), this,
+                       [this, notePos] { QTimer::singleShot(0, this, [this, notePos] { addNoteAt(notePos); }); });
+        menu.exec(event->globalPos());
+        return;
+    }
     CanvasView::contextMenuEvent(event);
+}
+
+void LayoutView::clearSharedSelection()
+{
+    m_selection->setSelection({});
 }
 
 // ---- LayoutEditor ---------------------------------------------------------------

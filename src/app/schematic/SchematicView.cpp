@@ -1057,7 +1057,12 @@ void SchematicView::addFreeEnd(FreeEndKind kind, SchematicSymbol symbol, const Q
 
 void SchematicView::addNote()
 {
-    const QPointF position = viewCenterSnapped();
+    addNoteAt(viewCenterSnapped());
+}
+
+void SchematicView::addNoteAt(const QPointF &scenePos)
+{
+    const QPointF position = SchematicScene::snapped(scenePos);
     editText(QRectF(position, QSizeF(NoteItem::kWidth, 18)), {}, [this, position](const QString &value, Nav) {
         const QString text = value.trimmed();
         if (text.isEmpty())
@@ -1442,6 +1447,14 @@ void SchematicView::contextMenuEvent(QContextMenuEvent *event)
     }
     const Selection &s = m_selection->selection();
     QMenu menu(this);
+    if (isBlankAt(event->pos())) {
+        const QPointF notePos = mapToScene(event->pos());
+        // Once the menu has closed: focus going back to the view as it closes would close the
+        // note's editor.
+        menu.addAction(tr("Add Note"), this,
+                       [this, notePos] { QTimer::singleShot(0, this, [this, notePos] { addNoteAt(notePos); }); });
+        menu.addSeparator();
+    }
     const DropTarget target = targetAt(mapToScene(event->pos()));
     if (target.connector && target.row >= 0 && target.row < target.connector->rowCount()) {
         const Connector &c = target.connector->connector();
@@ -1481,6 +1494,11 @@ void SchematicView::contextMenuEvent(QContextMenuEvent *event)
         addShowOnSheetActions(menu.addMenu(tr("Also Show on Sheet")));
     addExistingItemActions(menu.addMenu(tr("Add Existing Item to This Sheet")));
     menu.exec(event->globalPos());
+}
+
+void SchematicView::clearSharedSelection()
+{
+    m_selection->setSelection({});
 }
 
 bool SchematicView::makeCableFromSelection()

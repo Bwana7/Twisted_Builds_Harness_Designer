@@ -569,6 +569,28 @@ void CanvasView::selectAdjacentItem(bool next)
     ensureVisible(items[size_t(index)], 60, 60);
 }
 
+bool CanvasView::isBlankAt(const QPoint &pos) const
+{
+    for (QGraphicsItem *item : items(pos)) {
+        for (QGraphicsItem *it = item; it; it = it->parentItem()) {
+            if (it->flags() & QGraphicsItem::ItemIsSelectable)
+                return false;
+        }
+    }
+    return true;
+}
+
+void CanvasView::mousePressEvent(QMouseEvent *event)
+{
+    // A click in blank space deselects everything, including items selected in another view
+    // or panel (the scene alone would only clear what it draws). Ctrl/Shift keep the
+    // selection for a rubber band that adds to it.
+    if (event->button() == Qt::LeftButton && !(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))
+        && isBlankAt(event->pos()))
+        clearSharedSelection();
+    QGraphicsView::mousePressEvent(event);
+}
+
 void CanvasView::keyPressEvent(QKeyEvent *event)
 {
     if (event->key() == Qt::Key_Space && event->modifiers() == Qt::NoModifier

@@ -26,6 +26,7 @@ private:
     QComboBox *m_panInput;
     QCheckBox *m_wheelPans;
     QCheckBox *m_circuitSuggestions;
+    QCheckBox *m_alwaysShowPanels;
     QLineEdit *m_suggestionDefaults;
 };
 

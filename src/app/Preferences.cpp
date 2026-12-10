@@ -14,6 +14,7 @@ constexpr auto kPanInputKey = "preferences/panInput";
 constexpr auto kWheelPansKey = "preferences/wheelPans";
 constexpr auto kCircuitSuggestionsKey = "preferences/circuitSuggestions";
 constexpr auto kCircuitSuggestionDefaultsKey = "preferences/circuitSuggestionDefaults";
+constexpr auto kAlwaysShowPanelsKey = "preferences/alwaysShowPanels";
 
 class Tr
 {
@@ -78,6 +79,16 @@ bool circuitSuggestions()
 void setCircuitSuggestions(bool on)
 {
     QSettings().setValue(kCircuitSuggestionsKey, on);
+}
+
+bool alwaysShowPanels()
+{
+    return QSettings().value(kAlwaysShowPanelsKey, false).toBool();
+}
+
+void setAlwaysShowPanels(bool on)
+{
+    QSettings().setValue(kAlwaysShowPanelsKey, on);
 }
 
 QStringList circuitSuggestionDefaults()

@@ -23,6 +23,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     , m_wheelPans(new QCheckBox(tr("Scroll &wheel pans (Ctrl+wheel or pinch zooms)"), this))
     , m_circuitSuggestions(new QCheckBox(tr("&Suggest circuit text while typing"), this))
     , m_suggestionDefaults(new QLineEdit(this))
+    , m_alwaysShowPanels(new QCheckBox(tr("Always show the Project, Properties and Problems &panels at startup"), this))
 {
     setWindowTitle(tr("Preferences"));
     fillUnitsCombo(m_defaultUnits);
@@ -57,6 +58,10 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     m_suggestionDefaults->setEnabled(m_circuitSuggestions->isChecked());
     connect(m_circuitSuggestions, &QCheckBox::toggled, m_suggestionDefaults, &QWidget::setEnabled);
     form->addRow(tr("&Quick choices:"), m_suggestionDefaults);
+    m_alwaysShowPanels->setChecked(preferences::alwaysShowPanels());
+    m_alwaysShowPanels->setToolTip(tr("When unchecked, the panels open as you left them when the "
+                                      "application last closed."));
+    form->addRow(m_alwaysShowPanels);
     auto *hint = new QLabel(tr("Each harness file keeps its own units; change them in the "
                                "harness properties."),
                             this);
@@ -81,6 +86,7 @@ void PreferencesDialog::accept()
     preferences::setPanInput(preferences::PanInput(m_panInput->currentData().toInt()));
     preferences::setWheelPans(m_wheelPans->isChecked());
     preferences::setCircuitSuggestions(m_circuitSuggestions->isChecked());
+    preferences::setAlwaysShowPanels(m_alwaysShowPanels->isChecked());
     QStringList defaults;
     for (const QString &text : m_suggestionDefaults->text().split(u','))
         if (!text.trimmed().isEmpty())

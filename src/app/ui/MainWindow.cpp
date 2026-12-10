@@ -61,6 +61,8 @@ constexpr auto kRecentFilesKey = "recentFiles";
 constexpr int kMaxRecentFiles = 10;
 constexpr auto kSplitViewKey = "view/split";
 constexpr auto kSplitStackedKey = "view/splitStacked";
+constexpr auto kWindowStateKey = "view/windowState";
+constexpr int kWindowStateVersion = 1;
 
 QString fileFilter()
 {
@@ -169,6 +171,24 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
     updateTitle();
     statusBar()->showMessage(tr("Ready"));
     resize(1400, 860);
+    restorePanels();
+}
+
+void MainWindow::restorePanels()
+{
+    const QByteArray state = QSettings().value(QLatin1String(kWindowStateKey)).toByteArray();
+    if (!state.isEmpty())
+        restoreState(state, kWindowStateVersion);
+    if (preferences::alwaysShowPanels()) {
+        for (QDockWidget *dock : findChildren<QDockWidget *>())
+            dock->show();
+    }
+    syncToolbars(); // the current tab decides which toolbar shows, not the saved state
+}
+
+void MainWindow::savePanels()
+{
+    QSettings().setValue(QLatin1String(kWindowStateKey), saveState(kWindowStateVersion));
 }
 
 bool MainWindow::layoutActive() const
@@ -838,10 +858,12 @@ bool MainWindow::maybeSave()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (maybeSave())
+    if (maybeSave()) {
+        savePanels();
         event->accept();
-    else
+    } else {
         event->ignore();
+    }
 }
 
 void MainWindow::addRecentFile(const QString &path)

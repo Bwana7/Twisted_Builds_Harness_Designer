@@ -30,6 +30,11 @@ void setWheelPans(bool pans);
 // Default: false.
 bool circuitSuggestions();
 void setCircuitSuggestions(bool on);
+// True: the Project, Properties and Problems panels are shown every time the application
+// starts. False: they are shown or hidden as they were when it last closed. Default: false.
+bool alwaysShowPanels();
+void setAlwaysShowPanels(bool on);
+
 // The quick choices offered first. Default: 12V+, 5V+, GND, Sensor GND, Unused.
 QStringList circuitSuggestionDefaults();
 void setCircuitSuggestionDefaults(const QStringList &texts);

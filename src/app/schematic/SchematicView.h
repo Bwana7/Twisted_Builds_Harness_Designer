@@ -49,6 +49,8 @@ public:
     void addFreeEnd(FreeEndKind kind, SchematicSymbol symbol = SchematicSymbol::None, const QString &label = {});
     // Opens a text editor at the view center; typing text and pressing Enter adds a note.
     void addNote();
+    // The same at scene point `scenePos` (snapped to the grid), e.g. where the user right-clicked.
+    void addNoteAt(const QPointF &scenePos);
     // Adds an outline (a dashed box, e.g. around an assembly's connectors) around the
     // selected items, or at the view center when nothing is selected, and edits its title.
     void addOutline();
@@ -118,6 +120,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     bool wheelOverItem(QWheelEvent *event) override;
     bool nudgeSelection(const QPointF &delta) override;
+    void clearSharedSelection() override;
 
 private:
     // Puts both cut ends at one new point in the loom (or in place of a bend or fork), on

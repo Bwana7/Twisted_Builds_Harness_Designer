@@ -51,6 +51,8 @@ public:
     void addBranchPoint();
     // Opens a text editor near the view center; typing text and pressing Enter adds a note.
     void addNote();
+    // The same at scene point `scenePos` (snapped to the grid), e.g. where the user right-clicked.
+    void addNoteAt(const QPointF &scenePos);
     // Edits a note's text in place; clearing the text deletes the note.
     void editNote(const QString &noteId);
     void straightenSegment(const QString &segmentId);
@@ -102,6 +104,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     bool nudgeSelection(const QPointF &delta) override;
+    void clearSharedSelection() override;
 
 private:
     LayoutNodeItem *nodeAt(const QPoint &viewPos) const;

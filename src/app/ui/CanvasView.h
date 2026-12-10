@@ -60,6 +60,13 @@ protected:
     virtual bool nudgeSelection(const QPointF &) { return false; }
     // Keyboard navigation: selects the next/previous selectable item in reading order.
     void selectAdjacentItem(bool next);
+    // True when nothing selectable (an item or one of its parents) is under viewport
+    // position `pos`: blank canvas.
+    bool isBlankAt(const QPoint &pos) const;
+    // Clears the selection shared by every view and panel. Called on a left-click in blank
+    // canvas (without Ctrl or Shift), which may hold items this view does not draw.
+    virtual void clearSharedSelection() {}
+    void mousePressEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void keyReleaseEvent(QKeyEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;

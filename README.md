@@ -11,8 +11,16 @@ lengths, bundle diameters and a bill of materials.
 **Privacy:** this application makes no network connections. No cloud, no accounts, no telemetry,
 no update checks. Your designs never leave your computer.
 
-Status: v0.1.1 released. See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for
+Status: v0.1.2 in development (v0.1.1 released). See [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for
 scope and roadmap.
+
+## What's new in 0.1.2
+
+- **Click empty space to deselect** everything, in the schematic and the layout.
+- **Right-click empty space > Add Note** puts a note where you clicked.
+- **Panels remember how you left them:** the Project, Properties and Problems panels open
+  as they were when the application last closed. *Edit > Preferences > Always show the
+  Project, Properties and Problems panels at startup* brings them all back on every start.
 
 ## What's new in 0.1.1
 
