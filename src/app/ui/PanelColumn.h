@@ -8,6 +8,7 @@
 #include <vector>
 
 class QAction;
+class QIcon;
 class QLabel;
 class QMenu;
 class QTabWidget;
@@ -16,14 +17,17 @@ class QVBoxLayout;
 
 namespace tbh::app {
 
+class FoldablePanel;
+class PanelSplitter;
 class SideStrip;
 
 // The panels beside the canvases, after Inkscape's dialog dock: each panel a tab, tabs on
-// top, and at the tab row's right a menu and a fold arrow. Folded, the column is a narrow
-// strip at the window edge with one entry per panel written along it; clicking one opens
-// the column on that panel. A panel can be hidden (View menu) or opened in its own window,
-// and returns to its tab when that window closes. In a QSplitter the column keeps its
-// width while folded and gets it back when opened.
+// top, and at the tab row's right a menu and a fold arrow; optionally one more panel below
+// the tabs (Status), with its own header, which folds to that header. Folded, the column is
+// a narrow strip at the window edge with one entry per panel written along it; clicking one
+// opens the column on that panel. A tab can be hidden (View menu) or opened in its own
+// window, and returns to its tab when that window closes. In a QSplitter the column keeps
+// its width while folded and gets it back when opened.
 class PanelColumn : public QWidget
 {
     Q_OBJECT
@@ -32,6 +36,11 @@ public:
     explicit PanelColumn(QWidget *parent = nullptr);
 
     void addPanel(QWidget *panel, const QString &title);
+    // What the panel's tab and strip entry read, and the tab's icon (e.g. "Problems (52)"
+    // with a warning icon). The View menu keeps the plain title.
+    void setPanelLabel(QWidget *panel, const QString &label, const QIcon &icon);
+    // The panel below the tabs; a click on the line above it folds or opens it.
+    void setBottomPanel(FoldablePanel *panel);
     bool isFolded() const { return m_folded; }
     void setFolded(bool folded);
     // Opens the column on `panel` (raises its window if it has one; shows it if hidden).
@@ -53,6 +62,7 @@ private:
     struct Panel {
         QWidget *widget = nullptr;
         QString title;
+        QString label; // shown on the tab and strip; the title if empty
         SideStrip *strip = nullptr;
         QAction *toggle = nullptr;
         QWidget *window = nullptr; // its own window, when opened in one
@@ -63,9 +73,13 @@ private:
     void undock(Panel &panel); // out of its tab
     void setPanelVisible(Panel &panel, bool visible);
     void syncStrips();
+    void syncVisible();
     void fillMenu();
 
     QTabWidget *m_tabs;
+    PanelSplitter *m_openArea; // the tabs over the bottom panel
+    FoldablePanel *m_bottom = nullptr;
+    SideStrip *m_bottomStrip = nullptr;
     QWidget *m_strip;
     QVBoxLayout *m_stripLayout;
     QToolButton *m_fold;

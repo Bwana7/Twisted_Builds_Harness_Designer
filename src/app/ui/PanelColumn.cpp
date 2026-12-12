@@ -122,6 +122,7 @@ QSplitterHandle *PanelSplitter::createHandle()
 PanelColumn::PanelColumn(QWidget *parent)
     : QWidget(parent)
     , m_tabs(new QTabWidget(this))
+    , m_openArea(new PanelSplitter(Qt::Vertical, this))
     , m_strip(new QWidget(this))
     , m_stripLayout(new QVBoxLayout(m_strip))
     , m_fold(new QToolButton(this))
@@ -160,11 +161,52 @@ PanelColumn::PanelColumn(QWidget *parent)
     m_stripLayout->addStretch(1);
     m_strip->hide();
 
+    m_openArea->setObjectName(QStringLiteral("panelOpenArea"));
+    m_openArea->setChildrenCollapsible(false);
+    m_openArea->addWidget(m_tabs);
+    m_openArea->setStretchFactor(0, 1);
     auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(m_strip);
-    layout->addWidget(m_tabs, 1);
+    layout->addWidget(m_openArea, 1);
+}
+
+void PanelColumn::setBottomPanel(FoldablePanel *panel)
+{
+    m_bottom = panel;
+    m_openArea->addWidget(panel);
+    m_openArea->setStretchFactor(1, 0);
+    m_openArea->setSizes({600, panel->openHeight()});
+    connect(m_openArea, &PanelSplitter::handleClicked, panel, [panel] { panel->setFolded(!panel->isFolded()); });
+    m_bottomStrip = new SideStrip(Qt::RightEdge, m_strip);
+    m_bottomStrip->setText(panel->title());
+    m_bottomStrip->setToolTip(tr("Open the panels on %1").arg(panel->title()));
+    m_stripLayout->insertWidget(m_stripLayout->count() - 1, m_bottomStrip);
+    connect(m_bottomStrip, &QAbstractButton::clicked, this, [this] {
+        setFolded(false);
+        m_bottom->toggleAction()->setChecked(true);
+        m_bottom->setFolded(false);
+    });
+    connect(panel->toggleAction(), &QAction::toggled, this, [this] {
+        syncStrips();
+        syncVisible();
+    });
+    syncStrips();
+}
+
+void PanelColumn::setPanelLabel(QWidget *panel, const QString &label, const QIcon &icon)
+{
+    Panel *p = find(panel);
+    if (!p)
+        return;
+    p->label = label;
+    p->strip->setText(label);
+    if (const int index = m_tabs->indexOf(panel); index >= 0) {
+        m_tabs->setTabText(index, label);
+        m_tabs->setTabIcon(index, icon);
+    }
+    p->strip->setIcon(icon);
 }
 
 PanelColumn::Panel *PanelColumn::find(QWidget *widget)
@@ -214,7 +256,7 @@ void PanelColumn::dock(Panel &panel)
         if (m_tabs->indexOf(p.widget) >= 0)
             ++index;
     }
-    m_tabs->insertTab(index, panel.widget, panel.title);
+    m_tabs->insertTab(index, panel.widget, panel.label.isEmpty() ? panel.title : panel.label);
 }
 
 void PanelColumn::undock(Panel &panel)
@@ -242,13 +284,22 @@ void PanelColumn::setPanelVisible(Panel &panel, bool visible)
         panel.toggle->setChecked(visible);
     }
     syncStrips();
-    setVisible(m_tabs->count() > 0);
+    syncVisible();
 }
 
 void PanelColumn::syncStrips()
 {
     for (const Panel &p : m_panels)
         p.strip->setVisible(m_tabs->indexOf(p.widget) >= 0);
+    if (m_bottomStrip)
+        m_bottomStrip->setVisible(m_bottom->toggleAction()->isChecked());
+}
+
+void PanelColumn::syncVisible()
+{
+    const bool bottom = m_bottom && m_bottom->toggleAction()->isChecked();
+    m_tabs->setVisible(m_tabs->count() > 0);
+    setVisible(m_tabs->count() > 0 || bottom);
 }
 
 void PanelColumn::setFolded(bool folded)
@@ -259,7 +310,7 @@ void PanelColumn::setFolded(bool folded)
         if (const int extent = splitterExtent(this); extent > SideStrip::kWidth)
             m_openWidth = extent;
         m_folded = true;
-        m_tabs->hide();
+        m_openArea->hide();
         m_strip->show();
         setFixedWidth(SideStrip::kWidth);
         setSplitterExtent(this, SideStrip::kWidth); // the canvases take the rest
@@ -268,7 +319,7 @@ void PanelColumn::setFolded(bool folded)
         setMinimumWidth(0);
         setMaximumWidth(QWIDGETSIZE_MAX);
         m_strip->hide();
-        m_tabs->show();
+        m_openArea->show();
         setSplitterExtent(this, m_openWidth);
     }
     emit foldedChanged(m_folded);
@@ -324,7 +375,7 @@ void PanelColumn::openInWindow(QWidget *panel)
             panel->setParent(this);
             dock(*found);
             syncStrips();
-            setVisible(true);
+            syncVisible();
             w->deleteLater();
         },
         window());
@@ -334,7 +385,7 @@ void PanelColumn::openInWindow(QWidget *panel)
     p->window = frame;
     frame->show();
     syncStrips();
-    setVisible(m_tabs->count() > 0);
+    syncVisible();
 }
 
 void PanelColumn::fillMenu()
@@ -344,7 +395,8 @@ void PanelColumn::fillMenu()
     fold->setShortcut(QKeySequence(Qt::Key_F12));
     fold->setShortcutVisibleInContextMenu(true);
     if (QWidget *current = currentPanel()) {
-        const QString title = m_tabs->tabText(m_tabs->indexOf(current));
+        const Panel *p = find(current);
+        const QString title = p ? p->title : m_tabs->tabText(m_tabs->indexOf(current));
         m_menuPopup->addAction(tr("Open %1 in Its Own Window").arg(title), this,
                                [this, current] { openInWindow(current); });
         m_menuPopup->addAction(tr("Hide %1").arg(title), this, [this, current] {
@@ -355,6 +407,8 @@ void PanelColumn::fillMenu()
     m_menuPopup->addSeparator();
     for (const Panel &p : m_panels)
         m_menuPopup->addAction(p.toggle);
+    if (m_bottom)
+        m_menuPopup->addAction(m_bottom->toggleAction());
 }
 
 // ---- FoldablePanel ------------------------------------------------------------
@@ -378,6 +432,9 @@ FoldablePanel::FoldablePanel(QWidget *content, const QString &title, QWidget *pa
     headerLayout->setSpacing(4);
     headerLayout->addWidget(m_fold);
     headerLayout->addWidget(m_title, 1);
+    // A long title (the latest status message) is cut at the panel's edge, not widening it.
+    m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_title->setMinimumWidth(1);
     header->setFixedHeight(m_fold->sizeHint().height());
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -393,6 +450,7 @@ FoldablePanel::FoldablePanel(QWidget *content, const QString &title, QWidget *pa
 void FoldablePanel::setTitle(const QString &title)
 {
     m_title->setText(title);
+    m_title->setToolTip(title);
 }
 
 QString FoldablePanel::title() const

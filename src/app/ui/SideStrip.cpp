@@ -19,7 +19,7 @@ SideStrip::SideStrip(Qt::Edge edge, QWidget *parent)
 
 QSize SideStrip::sizeHint() const
 {
-    return {kWidth, fontMetrics().horizontalAdvance(text()) + 3 * kWidth};
+    return {kWidth, fontMetrics().horizontalAdvance(text()) + 3 * kWidth + (icon().isNull() ? 0 : 16)};
 }
 
 QSize SideStrip::minimumSizeHint() const
@@ -51,16 +51,21 @@ void SideStrip::paintEvent(QPaintEvent *)
     p.setBrush(Qt::NoBrush);
     p.drawPath(arrow);
 
-    // The title along the strip, below the arrow.
+    // An icon, if any (e.g. the worst problem's), under the arrow; then the title along the strip.
+    qreal top = kWidth + 6;
+    if (!icon().isNull()) {
+        icon().paint(&p, QRect(int(cx) - 7, int(top) - 2, 14, 14));
+        top += 16;
+    }
     p.save();
     p.setPen(pal.color(QPalette::ButtonText));
-    const QRectF along(0, 0, height() - kWidth - 6, width());
+    const QRectF along(0, 0, height() - top, width());
     if (m_edge == Qt::LeftEdge) {
         p.translate(0, height());
         p.rotate(-90);
         p.drawText(along, Qt::AlignRight | Qt::AlignVCenter, text()); // reads upward, ends near the arrow
     } else {
-        p.translate(width(), kWidth + 6);
+        p.translate(width(), top);
         p.rotate(90);
         p.drawText(along, Qt::AlignLeft | Qt::AlignVCenter, text());
     }

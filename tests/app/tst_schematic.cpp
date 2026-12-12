@@ -17,6 +17,8 @@
 #include "ui/ConnectorEdits.h"
 #include "ui/MainWindow.h"
 #include "ui/PanelColumn.h"
+#include "ui/ProblemsPanel.h"
+#include "ui/StatusLog.h"
 #include "ui/SideStrip.h"
 #include "ui/Twist.h"
 #include "ui/theme/Theme.h"
@@ -26,6 +28,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QSettings>
+#include <QTabWidget>
 #include <QSplitter>
 #include <QTreeWidget>
 #include <QDockWidget>
@@ -1618,11 +1621,12 @@ private slots:
         QCOMPARE(f.selection.selection().wires, QSet<QString>{u"w2"_s});
     }
 
-    // The Inkscape-style panels: Project and Properties as tabs in one column right of the
-    // canvases, Problems along the bottom. Folding gives the canvases the room; F12 folds or
-    // opens them all; a strip opens the column on its panel; a panel can go to its own window
-    // and comes back when it closes. Clicking a Project group selects all of that kind (and
-    // their layout points) and shows them; clicking an item, that item.
+    // The Inkscape-style panels: Project, Properties and Problems as tabs in one column right
+    // of the canvases, Status under them. Folding gives the canvases the room; F12 folds or
+    // opens the column; a strip opens it on its panel; a panel can go to its own window and
+    // comes back when it closes; Status folds to its header, which shows the latest message.
+    // Clicking a Project group selects all of that kind (and their layout points) and shows
+    // them; clicking an item, that item.
     void panelsFoldAndProjectLocates()
     {
         QSettings().clear();
@@ -1636,10 +1640,16 @@ private slots:
         QVERIFY(window.openFile(file));
         QTest::qWait(20);
         auto *column = window.findChild<PanelColumn *>(u"panelColumn"_s);
-        auto *problems = window.findChild<FoldablePanel *>(u"problemsPanel"_s);
+        auto *status = window.findChild<FoldablePanel *>(u"statusPanel"_s);
         auto *split = window.findChild<QSplitter *>(u"canvasPanelSplit"_s);
-        QVERIFY(column && problems && split);
+        QVERIFY(column && status && split);
         QVERIFY(!window.findChild<QDockWidget *>()); // no Qt docks left
+        auto *tabs = column->findChild<QTabWidget *>();
+        QCOMPARE(tabs->count(), 3);
+        QCOMPARE(tabs->tabText(0), u"Project"_s);
+        QVERIFY(tabs->tabText(2).startsWith(u"Problems"_s));
+        QCOMPARE(tabs->widget(2), window.findChild<ProblemsPanel *>());
+        QVERIFY(status->isVisible() && status->mapTo(&window, QPoint()).x() > window.width() / 2); // under the tabs
         const int openWidth = split->sizes().at(1);
         QVERIFY(openWidth > 200);
 
@@ -1647,13 +1657,23 @@ private slots:
         QCOMPARE(f12->shortcut(), QKeySequence(Qt::Key_F12));
         f12->trigger();
         QTest::qWait(10);
-        QVERIFY(column->isFolded() && problems->isFolded());
+        QVERIFY(column->isFolded() && !status->isVisible());
         QCOMPARE(split->sizes().at(1), SideStrip::kWidth); // the canvases got the rest
-        QVERIFY(problems->height() < 40);
         f12->trigger();
         QTest::qWait(10);
-        QVERIFY(!column->isFolded() && !problems->isFolded());
+        QVERIFY(!column->isFolded() && status->isVisible());
         QCOMPARE(split->sizes().at(1), openWidth);
+
+        // Messages go to Status; its header shows the latest, folded too.
+        window.findChild<SchematicView *>()->untangleWireRuns();
+        auto *log = window.findChild<StatusLog *>();
+        QVERIFY2(log->lastMessage().startsWith(u"Moved"_s), qPrintable(log->lastMessage()));
+        QVERIFY(log->toPlainText().contains(u"Moved"_s));
+        QVERIFY(status->title().startsWith(u"Status: Moved"_s));
+        status->setFolded(true);
+        QVERIFY(status->height() < 40);
+        status->setFolded(false);
+        QVERIFY(status->height() > 60);
 
         // Folded, the Project strip opens the column on Project.
         auto *tree = window.findChild<QTreeWidget *>();

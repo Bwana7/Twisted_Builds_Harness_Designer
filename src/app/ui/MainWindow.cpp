@@ -21,6 +21,7 @@
 #include "ui/Format.h"
 #include "ui/PanelColumn.h"
 #include "ui/ProblemsPanel.h"
+#include "ui/StatusLog.h"
 #include "ui/PreferencesDialog.h"
 #include "print/PdfExport.h"
 #include "ui/properties/ConnectorPanel.h"
@@ -47,6 +48,7 @@
 #include <QSplitter>
 #include <QVBoxLayout>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTabWidget>
 #include <QTimer>
 #include <QToolBar>
@@ -63,8 +65,8 @@ constexpr auto kRecentFilesKey = "recentFiles";
 constexpr auto kPanelsFoldedKey = "ui/panelsFolded";
 constexpr auto kPanelsWidthKey = "ui/panelsWidth";
 constexpr auto kPanelsTabKey = "ui/panelsTab";
-constexpr auto kProblemsFoldedKey = "ui/problemsFolded";
-constexpr auto kProblemsHeightKey = "ui/problemsHeight";
+constexpr auto kStatusFoldedKey = "ui/statusFolded";
+constexpr auto kStatusHeightKey = "ui/statusHeight";
 constexpr int kMaxRecentFiles = 10;
 constexpr auto kSplitViewKey = "view/split";
 constexpr auto kSplitStackedKey = "view/splitStacked";
@@ -144,9 +146,8 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
         if (kind != EntityKind::Wire)
             refreshProjectTree();
     });
-    auto showMessage = [this](const QString &message) { statusBar()->showMessage(message, 5000); };
-    connect(m_schematic, &SchematicView::statusMessage, this, showMessage);
-    connect(m_layout->view(), &LayoutView::statusMessage, this, showMessage);
+    connect(m_schematic, &SchematicView::statusMessage, this, &MainWindow::postStatus);
+    connect(m_layout->view(), &LayoutView::statusMessage, this, &MainWindow::postStatus);
     connect(m_selection, &SelectionModel::selectionChanged, this, &MainWindow::showSelectionStatus);
 
     m_autosave = new Autosave(m_document, this);
@@ -162,7 +163,7 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
     connect(m_autosave, &Autosave::saveFailed, this, [this](const QString &error) {
         m_autosaveStatus->setText(tr("Autosave failed"));
         m_autosaveStatus->setToolTip(error);
-        statusBar()->showMessage(tr("Autosave failed: %1. Save your work.").arg(error), 15000);
+        postStatus(tr("Autosave failed: %1. Save your work.").arg(error));
     });
     // Saved, new or opened: nothing unsaved is protected by the recovery file any more.
     connect(m_document, &Document::modifiedChanged, this, [this](bool modified) {
@@ -294,9 +295,9 @@ void MainWindow::syncToolbars()
 
 void MainWindow::createDocks()
 {
-    // Inkscape-style: the panels in one column right of the canvases, as tabs, foldable to a
-    // strip; Problems along the bottom, foldable to its header. A click on either dividing
-    // line, or F12, folds and opens them.
+    // Inkscape-style: the panels in one column right of the canvases, as tabs (Project,
+    // Properties, Problems), with Status under them; the column folds to a strip (its arrow,
+    // a click on the line beside it, or F12) and Status to its header.
     m_projectTree = new QTreeWidget(this);
     m_projectTree->setHeaderHidden(true);
     m_projectTree->setAccessibleName(tr("Project contents"));
@@ -314,16 +315,20 @@ void MainWindow::createDocks()
     scroll->setFrameShape(QFrame::NoFrame);
     m_propertiesPage = scroll;
 
+    auto *problems = new ProblemsPanel(m_document, this);
+    problems->setAccessibleName(tr("Problems"));
+    m_problemsPage = problems;
+    m_statusLog = new StatusLog(this);
+    m_status = new FoldablePanel(m_statusLog, tr("Status"), this);
+    m_status->setObjectName(QStringLiteral("statusPanel"));
+
     m_panels = new PanelColumn(this);
     m_panels->setObjectName(QStringLiteral("panelColumn"));
     m_panels->addPanel(m_projectTree, tr("Project"));
     m_panels->addPanel(scroll, tr("Properties"));
+    m_panels->addPanel(problems, tr("Problems"));
+    m_panels->setBottomPanel(m_status);
     m_panels->showPanel(scroll);
-
-    auto *problems = new ProblemsPanel(m_document, this);
-    problems->setAccessibleName(tr("Problems"));
-    m_problems = new FoldablePanel(problems, tr("Problems"), this);
-    m_problems->setObjectName(QStringLiteral("problemsPanel"));
 
     QWidget *tabs = takeCentralWidget();
     m_canvasSplit = new PanelSplitter(Qt::Horizontal, this);
@@ -334,21 +339,12 @@ void MainWindow::createDocks()
     m_canvasSplit->setStretchFactor(1, 0);
     m_canvasSplit->setChildrenCollapsible(false);
     m_canvasSplit->setSizes({1040, 360});
-    m_bottomSplit = new PanelSplitter(Qt::Vertical, this);
-    m_bottomSplit->setObjectName(QStringLiteral("problemsSplit"));
-    m_bottomSplit->addWidget(m_canvasSplit);
-    m_bottomSplit->addWidget(m_problems);
-    m_bottomSplit->setStretchFactor(0, 1);
-    m_bottomSplit->setStretchFactor(1, 0);
-    m_bottomSplit->setChildrenCollapsible(false);
-    m_bottomSplit->setSizes({700, 120});
-    setCentralWidget(m_bottomSplit);
+    setCentralWidget(m_canvasSplit);
     connect(m_canvasSplit, &PanelSplitter::handleClicked, this, [this] { m_panels->setFolded(!m_panels->isFolded()); });
-    connect(m_bottomSplit, &PanelSplitter::handleClicked, this,
-            [this] { m_problems->setFolded(!m_problems->isFolded()); });
     restorePanelState();
 
-    connect(problems, &ProblemsPanel::summaryChanged, m_problems,
+    // The Problems tab reads e.g. "Problems (52)", with the worst kind's icon.
+    connect(problems, &ProblemsPanel::summaryChanged, m_panels,
             [this](int errors, int warnings, int incomplete) {
                 QStringList parts;
                 if (errors)
@@ -357,7 +353,13 @@ void MainWindow::createDocks()
                     parts << tr("%n warning(s)", nullptr, warnings);
                 if (incomplete)
                     parts << tr("%n incomplete", nullptr, incomplete);
-                m_problems->setTitle(parts.isEmpty() ? tr("Problems") : tr("Problems: %1").arg(parts.join(u", ")));
+                const int total = errors + warnings + incomplete;
+                const QStyle::StandardPixmap icon = errors     ? QStyle::SP_MessageBoxCritical
+                                                    : warnings ? QStyle::SP_MessageBoxWarning
+                                                               : QStyle::SP_MessageBoxInformation;
+                m_panels->setPanelLabel(m_problemsPage, total ? tr("Problems (%1)").arg(total) : tr("Problems"),
+                                        total ? style()->standardIcon(icon) : QIcon());
+                m_problemsPage->setToolTip(parts.isEmpty() ? tr("No problems") : parts.join(u", "));
             });
     connect(problems, &ProblemsPanel::problemActivated, this,
             [this](calc::Problem::Kind kind, const QStringList &ids) {
@@ -626,16 +628,15 @@ void MainWindow::createMenus()
     m_tabs->setCornerWidget(m_splitButton, Qt::TopRightCorner);
     m_viewMenu->addSeparator();
     QAction *foldPanels = m_viewMenu->addAction(tr("&Fold Panels"), QKeySequence(Qt::Key_F12), this, [this] {
-        // As Inkscape's F12: fold everything, or open everything once all is folded.
-        const bool fold = !(m_panels->isFolded() && m_problems->isFolded());
-        m_panels->setFolded(fold);
-        m_problems->setFolded(fold);
+        // As Inkscape's F12: the panels out of the way, or back.
+        m_panels->setFolded(!m_panels->isFolded());
     });
     foldPanels->setObjectName(QStringLiteral("foldPanelsAction"));
     foldPanels->setStatusTip(tr("Fold the panels to strips for the most canvas, or open them again"));
     m_viewMenu->addAction(m_panels->toggleAction(m_projectTree));
     m_viewMenu->addAction(m_panels->toggleAction(m_propertiesPage));
-    m_viewMenu->addAction(m_problems->toggleAction());
+    m_viewMenu->addAction(m_panels->toggleAction(m_problemsPage));
+    m_viewMenu->addAction(m_status->toggleAction());
     m_viewMenu->addSeparator();
     QMenu *themeMenu = m_viewMenu->addMenu(tr("&Theme"));
     auto *themeGroup = new QActionGroup(this);
@@ -736,7 +737,7 @@ void MainWindow::offerRecovery(bool quietIfNone)
     // Keep the work safe under this session before dropping the old copy.
     if (m_autosave->saveNow(&error))
         Autosave::removeRecovery(info);
-    statusBar()->showMessage(tr("Recovered \u201c%1\u201d. Save it to keep the changes.").arg(info.harnessName), 8000);
+    postStatus(tr("Recovered \u201c%1\u201d. Save it to keep the changes.").arg(info.harnessName));
 }
 
 void MainWindow::showHelp(HelpDialog::Page page)
@@ -797,7 +798,7 @@ bool MainWindow::openFile(const QString &path)
         return false;
     }
     addRecentFile(path);
-    statusBar()->showMessage(tr("Opened %1").arg(QDir::toNativeSeparators(path)), 5000);
+    postStatus(tr("Opened %1").arg(QDir::toNativeSeparators(path)));
     return true;
 }
 
@@ -875,7 +876,7 @@ void MainWindow::exportPdf()
         QMessageBox::critical(this, tr("Export failed"), error);
         return;
     }
-    statusBar()->showMessage(tr("Exported %n sheet(s) to %1", nullptr, sheets).arg(QDir::toNativeSeparators(path)), 8000);
+    postStatus(tr("Exported %n sheet(s) to %1", nullptr, sheets).arg(QDir::toNativeSeparators(path)));
 }
 
 bool MainWindow::saveTo(const QString &path)
@@ -886,7 +887,7 @@ bool MainWindow::saveTo(const QString &path)
         return false;
     }
     addRecentFile(path);
-    statusBar()->showMessage(tr("Saved %1").arg(QDir::toNativeSeparators(path)), 5000);
+    postStatus(tr("Saved %1").arg(QDir::toNativeSeparators(path)));
     return true;
 }
 
@@ -912,34 +913,44 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
 }
 
+void MainWindow::postStatus(const QString &message)
+{
+    m_statusLog->post(message);
+    // Folded or hidden, the Status panel's header or strip still says the latest.
+    m_status->setTitle(message.isEmpty() ? tr("Status") : tr("Status: %1").arg(message));
+}
+
 void MainWindow::savePanelState()
 {
     QSettings settings;
     const int width = m_panels->isFolded() ? m_panels->openWidth() : m_canvasSplit->sizes().value(1);
-    const int height = m_problems->isFolded() ? m_problems->openHeight() : m_bottomSplit->sizes().value(1);
+    auto *openArea = m_panels->findChild<QSplitter *>(QStringLiteral("panelOpenArea"));
+    const int height = m_status->isFolded() || !openArea ? m_status->openHeight() : openArea->sizes().value(1);
     settings.setValue(QLatin1String(kPanelsFoldedKey), m_panels->isFolded());
     settings.setValue(QLatin1String(kPanelsWidthKey), width);
-    settings.setValue(QLatin1String(kPanelsTabKey), m_panels->currentPanel() == m_projectTree ? 0 : 1);
-    settings.setValue(QLatin1String(kProblemsFoldedKey), m_problems->isFolded());
-    settings.setValue(QLatin1String(kProblemsHeightKey), height);
+    const QWidget *current = m_panels->currentPanel();
+    settings.setValue(QLatin1String(kPanelsTabKey), current == m_projectTree ? 0 : current == m_problemsPage ? 2 : 1);
+    settings.setValue(QLatin1String(kStatusFoldedKey), m_status->isFolded());
+    settings.setValue(QLatin1String(kStatusHeightKey), height);
 }
 
 void MainWindow::restorePanelState()
 {
     const QSettings settings;
     const int width = settings.value(QLatin1String(kPanelsWidthKey), 360).toInt();
-    const int height = settings.value(QLatin1String(kProblemsHeightKey), 120).toInt();
+    const int height = settings.value(QLatin1String(kStatusHeightKey), 120).toInt();
     if (width > 0)
         m_canvasSplit->setSizes({1400 - width, width});
-    if (height > 0)
-        m_bottomSplit->setSizes({860 - height, height});
-    m_panels->showPanel(settings.value(QLatin1String(kPanelsTabKey), 1).toInt() == 0 ? m_projectTree : m_propertiesPage);
+    if (auto *openArea = m_panels->findChild<QSplitter *>(QStringLiteral("panelOpenArea")); openArea && height > 0)
+        openArea->setSizes({800 - height, height});
+    const int tab = settings.value(QLatin1String(kPanelsTabKey), 1).toInt();
+    m_panels->showPanel(tab == 0 ? m_projectTree : tab == 2 ? m_problemsPage : m_propertiesPage);
     if (settings.value(QLatin1String(kPanelsFoldedKey), false).toBool())
         m_panels->setFolded(true);
-    if (settings.value(QLatin1String(kProblemsFoldedKey), false).toBool())
-        m_problems->setFolded(true);
+    if (settings.value(QLatin1String(kStatusFoldedKey), false).toBool())
+        m_status->setFolded(true);
     m_panels->setOpenWidth(std::max(width, 160));
-    m_problems->setOpenHeight(std::max(height, 60));
+    m_status->setOpenHeight(std::max(height, 60));
 }
 
 void MainWindow::addRecentFile(const QString &path)

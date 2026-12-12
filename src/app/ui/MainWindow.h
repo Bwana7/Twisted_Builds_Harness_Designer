@@ -29,6 +29,7 @@ class PanelColumn;
 class PanelSplitter;
 class SchematicView;
 class SheetTabBar;
+class StatusLog;
 class SelectionModel;
 
 class MainWindow : public QMainWindow
@@ -69,6 +70,9 @@ private:
     // that item. Either way the schematic and layout show what was selected.
     void locateProjectItem(QTreeWidgetItem *item);
     void savePanelState();
+    // A message for the user: logged in the Status panel (with the time) and shown in its
+    // header. The status bar keeps what is selected and the autosave state.
+    void postStatus(const QString &message);
     void restorePanelState();
     void updateTitle();
     void showAbout();
@@ -117,10 +121,11 @@ private:
     QMenu *m_viewMenu = nullptr;
     QTreeWidget *m_projectTree = nullptr;
     QWidget *m_propertiesPage = nullptr;
+    QWidget *m_problemsPage = nullptr;
     PanelColumn *m_panels = nullptr;
-    FoldablePanel *m_problems = nullptr;
+    FoldablePanel *m_status = nullptr;
+    StatusLog *m_statusLog = nullptr;
     PanelSplitter *m_canvasSplit = nullptr; // canvases | panels
-    PanelSplitter *m_bottomSplit = nullptr; // (canvases | panels) over Problems
 };
 
 } // namespace tbh::app

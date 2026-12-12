@@ -24,6 +24,7 @@ add_library(tbh_app_lib STATIC
     ui/NoteItem.h ui/NoteItem.cpp
     ui/SideStrip.h ui/SideStrip.cpp
     ui/PanelColumn.h ui/PanelColumn.cpp
+    ui/StatusLog.h ui/StatusLog.cpp
     ui/ConnectorEdits.h ui/ConnectorEdits.cpp
     ui/Format.h ui/Format.cpp
     ui/HelpDialog.h ui/HelpDialog.cpp
