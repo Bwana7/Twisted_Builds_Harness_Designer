@@ -165,6 +165,10 @@ ctest --preset release
 
 - **Linux:** install Qt with the Qt online installer or your distribution
   (Ubuntu 24.04 ships Qt 6.4 in `qt6-base-dev`, which is too old; use the installer there).
+  `packaging/linux/build-native.sh` builds, tests and installs for the current user
+  (`~/.local`) on x86_64 or arm64: on Debian 13 it takes Qt 6.8 from apt; elsewhere pass
+  `QT_PREFIX=/path/to/Qt/6.8.x/gcc_64`. miniz is vendored in `third_party/`, so the build
+  downloads nothing.
 - **Windows:** run from a "x64 Native Tools Command Prompt for VS 2022" so Ninja finds MSVC.
 - **macOS:** install Xcode command line tools and Ninja (`brew install ninja`).
 

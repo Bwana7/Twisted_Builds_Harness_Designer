@@ -17,16 +17,15 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Test LinguistTools)
 # (see translations/README.md).
 qt_standard_project_setup(REQUIRES 6.8 I18N_SOURCE_LANGUAGE en)
 
-# miniz (zip container for .tbh files). Downloaded at configure time only;
-# the application itself never touches the network.
-include(FetchContent)
-FetchContent_Declare(miniz
-    URL https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip
-    URL_HASH SHA256=ada38db0b703a56d3dd6d57bf84a9c5d664921d870d8fea4db153979fb5332c5
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-FetchContent_MakeAvailable(miniz)
-add_library(tbh_miniz STATIC ${miniz_SOURCE_DIR}/miniz.c)
-target_include_directories(tbh_miniz SYSTEM PUBLIC ${miniz_SOURCE_DIR})
+# miniz (zip container for .tbh files), vendored in third_party/miniz so neither the
+# build nor the application touches the network. third_party/miniz/README.md records
+# the release (3.0.2) and the checksums it was verified against.
+set(TBH_MINIZ_DIR "${PROJECT_SOURCE_DIR}/third_party/miniz")
+if(NOT EXISTS "${TBH_MINIZ_DIR}/miniz.c")
+    message(FATAL_ERROR "Vendored miniz is missing: ${TBH_MINIZ_DIR}/miniz.c")
+endif()
+add_library(tbh_miniz STATIC ${TBH_MINIZ_DIR}/miniz.c)
+target_include_directories(tbh_miniz SYSTEM PUBLIC ${TBH_MINIZ_DIR})
 set_target_properties(tbh_miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 function(tbh_set_warnings target)

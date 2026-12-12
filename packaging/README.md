@@ -6,6 +6,7 @@ The `Release` GitHub Actions workflow (`.github/workflows/release.yml`) builds e
 | Platform | Package | Built by |
 |---|---|---|
 | Linux x86_64 | `TwistedHarnessDesigner-<v>-x86_64.AppImage` | `linux/build-appimage.sh` in an AlmaLinux 8 container (glibc 2.28) with linuxdeploy and its Qt plugin |
+| Linux x86_64 / arm64, installed for one user | `~/.local/bin/twisted-harness-designer` | `linux/build-native.sh`: Debian 13 packages (Qt 6.8.2), or any Qt 6.8+ via `QT_PREFIX`; no downloads |
 | Windows x64 | `TwistedHarnessDesigner-<v>-setup.exe` and `-windows-x64.zip` | `cmake --install` (runs windeployqt, copies the MSVC runtime), then Inno Setup with `windows/installer.iss` |
 | macOS 12+ universal | `TwistedHarnessDesigner-<v>-macos.dmg` | `cmake --install` (runs macdeployqt), ad-hoc `codesign`, `hdiutil` |
 
