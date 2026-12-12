@@ -14,6 +14,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -21,8 +23,10 @@ EXAMPLE = HERE.parent.parent / "examples" / "corvair"
 SHEETS = ["01_ecu_sensors.yml", "02_injectors_coils.yml", "03_power_grounds.yml"]
 
 
-def build(edit=None) -> dict:
-    """Copy the example, apply edit(dir), build the .tbh and run the checks. Returns checks.json."""
+def build(edit=None, tbh_edit=None) -> dict:
+    """Copy the example, apply edit(dir), build the .tbh, apply tbh_edit(entries) to its JSON
+    entries (a dict of name -> parsed JSON, edited in place), and run the checks.
+    Returns checks.json."""
     with tempfile.TemporaryDirectory() as tmp:
         d = Path(tmp)
         for f in ["common.yml", "topology.yml", "design.yml", *SHEETS]:
@@ -33,10 +37,21 @@ def build(edit=None) -> dict:
         subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
                         *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh],
                        check=True, capture_output=True)
+        if tbh_edit:
+            edit_tbh(tbh, tbh_edit)
         subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
         subprocess.run([sys.executable, HERE / "harness_checks.py", tbh, "--design", d / "design.yml",
                         "-o", out], check=True, capture_output=True)
         return json.loads(out.read_text())
+
+
+def edit_tbh(tbh: Path, fn):
+    with zipfile.ZipFile(tbh) as z:
+        entries = {n: json.loads(z.read(n)) for n in z.namelist()}
+    fn(entries)
+    with zipfile.ZipFile(tbh, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, v in entries.items():
+            z.writestr(n, json.dumps(v, indent=1))
 
 
 def replace(path: Path, old: str, new: str):
@@ -91,6 +106,86 @@ def test_shield_both_ends_caught():
                 "  - - ECU-MAIN: [1]\n    - W_CKP: [s]\n    - CKP: [3]")
     r = build(edit)
     assert hits(r, "SHIELD-DRAIN", "error"), r["findings"]
+
+
+def _route(entries, wire_label_end):
+    """Route (list of segment ids, endA -> endB) of the wire whose circuit id is given, from a
+    plain breadth-first search over the layout, matching harness_checks for a tree layout."""
+    lay = entries["layout.json"]
+    wire = next(w for w in entries["wires.json"] if w["circuitId"] == wire_label_end)
+    item = lambda e: e.get("pinId") and next(c["id"] for c in entries["connectors.json"]
+                                             if any(p["id"] == e["pinId"] for p in c["pins"])) \
+        or e.get("spliceId") or e.get("freeEndId")
+    node_of = {}
+    for n in lay["nodes"]:
+        for ref in [n.get("refId")] + list(n.get("sharedRefIds", [])):
+            if ref:
+                node_of[ref] = n["id"]
+    a, b = node_of[item(wire["endA"])], node_of[item(wire["endB"])]
+    adj = {}
+    for sg in lay["segments"]:
+        adj.setdefault(sg["nodeA"], []).append((sg["id"], sg["nodeB"]))
+        adj.setdefault(sg["nodeB"], []).append((sg["id"], sg["nodeA"]))
+    prev, todo = {a: None}, [a]
+    while todo:
+        n = todo.pop(0)
+        for sid, m in adj.get(n, []):
+            if m not in prev:
+                prev[m] = (n, sid)
+                todo.append(m)
+    path, cur = [], b
+    while prev[cur]:
+        cur, sid = prev[cur]
+        path.append(sid)
+    return wire, path[::-1]
+
+
+def test_mid_run_split_caught():
+    # A manual route sends one conductor of W_CKP around a detour beside the hub segment and
+    # back: it leaves the cable and rejoins it. Only that conductor should be named.
+    def tbh_edit(entries):
+        lay = entries["layout.json"]
+        wire, route = _route(entries, "C017")
+        hub = next(sg for sg in lay["segments"] if sg.get("label") == "Pass-through to engine hub")
+        i = route.index(hub["id"])
+        prev_nodes = {lay_seg["nodeA"] for lay_seg in lay["segments"] if lay_seg["id"] == route[i - 1]} | \
+                     {lay_seg["nodeB"] for lay_seg in lay["segments"] if lay_seg["id"] == route[i - 1]}
+        start = hub["nodeA"] if hub["nodeA"] in prev_nodes else hub["nodeB"]
+        other = hub["nodeB"] if start == hub["nodeA"] else hub["nodeA"]
+        mid = {"id": str(uuid.uuid4()), "type": "branch", "refId": "", "position": {"x": 0.0, "y": 0.0}}
+        s1 = {**hub, "id": str(uuid.uuid4()), "label": "detour 1", "nodeA": start, "nodeB": mid["id"]}
+        s2 = {**hub, "id": str(uuid.uuid4()), "label": "detour 2", "nodeA": mid["id"], "nodeB": other}
+        lay["nodes"].append(mid)
+        lay["segments"] += [s1, s2]
+        wire["routeSegmentIds"] = route[:i] + [s1["id"], s2["id"]] + route[i + 1:]
+    r = build(tbh_edit=tbh_edit)
+    errs = hits(r, "CABLE-ROUTE", "error")
+    assert errs and "W_CKP splits mid-run" in errs[0]["title"], errs
+    assert errs[0]["items"] == ["Crank +V"], errs[0]["items"]      # only the detoured conductor
+
+
+def _all_lengths(mm):
+    def tbh_edit(entries):
+        for sg in entries["layout.json"]["segments"]:
+            sg["lengthMm"] = mm
+    return tbh_edit
+
+
+def test_fan_out_over_limit_caught():
+    def edit(d):
+        replace(d / "design.yml", "allow_calculated: false", "allow_calculated: false\nmax_untwisted_mm: 50")
+    r = build(edit, _all_lengths(100))
+    errs = [f for f in hits(r, "CABLE-ROUTE", "error") if "over the 50 mm limit" in f["title"]]
+    assert len(errs) == 2, hits(r, "CABLE-ROUTE", "error")     # W_CKP and W_CMP, ECU end
+
+
+def test_fan_out_within_limit_passes():
+    def edit(d):
+        replace(d / "design.yml", "allow_calculated: false", "allow_calculated: false\nmax_untwisted_mm: 150")
+    r = build(edit, _all_lengths(100))
+    assert not [f for f in r["findings"] if f["rule"] == "CABLE-ROUTE" and f["severity"] != "ok"], \
+        [f["title"] for f in r["findings"] if f["rule"] == "CABLE-ROUTE"]
+    assert len(hits(r, "CABLE-ROUTE", "ok")) == 2
 
 
 def main():

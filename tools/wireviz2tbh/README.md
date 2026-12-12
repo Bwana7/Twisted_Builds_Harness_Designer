@@ -54,7 +54,7 @@ ECU 5 V reference) and its return (ECU output or ground), and summed per wire. R
 
 | Rule | Checks | Basis |
 |---|---|---|
-| CABLE-ROUTE | Twisted/shielded conductors share one trunk between breakouts | Best practice |
+| CABLE-ROUTE | Twisted/shielded cables run whole: no mid-run split, no early breakout, shield drain follows the run, untwisted fan-out past each breakout within `max_untwisted_mm` | Best practice; limit from a named source (VERIFY) |
 | SHIELD-DRAIN | Shield connected at one end only, at an ECU ground | Best practice |
 | SENSOR-RETURN | Sensor returns end only at the ECU sensor ground | Best practice |
 | ECU-OUTPUT | Load on each ECU output / 5 V reference within its rating | ECU manual |
@@ -71,10 +71,28 @@ Advisory findings (e.g. fuse margin) are labelled as shop practice, not table ru
 
 The rules read only `.tbh` data plus the three YAML files, so they map onto `tbh_core/calc` and the
 Problems panel (`Problem::Kind`): add `partRef` to the model, load the parts library and tables
-beside the user's parts library, run the trace in `calc`, and emit findings as problems. Note
-Harness Designer's own `CableSplit` check compares full routes including breakout stubs;
-CABLE-ROUTE compares trunks, so the port should relax `CableSplit` the same way.
-`test_checks.py` scenarios become the unit-test fixtures.
+beside the user's parts library, run the trace in `calc`, and emit findings as problems. `test_checks.py` scenarios become the unit-test fixtures.
+
+#### Twisted and shielded cables (replaces `CableSplit`)
+
+Harness Designer 0.1.1's `CableSplit` compares each conductor's whole route, breakout stubs
+included, so it reports every normal breakout where the conductors end on different items (a
+pin and two splices, say), and the 45 missing-length warnings sit in the same list with the
+same icon. The port should:
+
+1. **Classify.** A cable's run is the set of segments every conductor uses. Report as errors:
+   *mid-run split* (a conductor leaves the run and rejoins it, or there is no common run; name
+   the conductors off the majority run), *early breakout* (past the breakout a conductor
+   crosses more than its own stub), *shield off the run*, and *fan-out over the limit*.
+   Fan-out with unmeasured stubs is "incomplete", not an error.
+2. **Rank.** Give `Problem` a severity (error, warning, incomplete). Errors sort first; the
+   segments-without-length problems collapse into one incomplete line with a count.
+3. **Prevent.** Route a cable as one unit: compute the run once between its two breakout
+   nodes and give every conductor that run plus its own stub, so automatic routing cannot split
+   it. Only a manual route override can, and then step 1 reports it.
+4. **Fix.** On a mid-run split, offer "Route with the cable": replace the stray conductor's
+   route with the majority run plus its own stubs (one undo step). Early breakout and long
+   fan-out are design changes (move the splice or the breakout); the problem names where.
 
 ## Topology file
 

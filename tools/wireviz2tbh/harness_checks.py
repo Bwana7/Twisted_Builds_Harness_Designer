@@ -153,6 +153,19 @@ class Harness:
         a = self.layout_node_of_item.get(self.item_id(self.node(wire["endA"])))
         b = self.layout_node_of_item.get(self.item_id(self.node(wire["endB"])))
         result = None
+        override = wire.get("routeSegmentIds") or []
+        if a and b and override:
+            # Manual route, as in Harness Designer: used only if it is a connected path a -> b.
+            cur = a
+            for sid_ in override:
+                s = self.segments.get(sid_)
+                if not s or cur not in (s["nodeA"], s["nodeB"]):
+                    cur = None
+                    break
+                cur = s["nodeB"] if s["nodeA"] == cur else s["nodeA"]
+            result = list(override) if cur == b else None
+            self._routes[wire["id"]] = result
+            return result
         if a and b:
             parent = {a: None}
             q = deque([a])
@@ -296,26 +309,131 @@ def run(h: Harness, tables: dict, design: dict) -> dict:
                 node_load[target] += coil or 0
 
     # ---- rule: twisted / shielded cables run whole
-    # Each conductor's route starts and ends with the breakout stub to its own pin or splice; the
-    # twist and shield can only run on the trunk between breakouts, so compare trunks.
+    # The conductors of a twisted or shielded cable must share one unbroken run (the jacket,
+    # twist and shield) and separate only at a breakout at each end, each conductor then taking
+    # a single stub to its own pin or splice. Three failures are distinct:
+    #   mid-run split  a conductor leaves the shared run and rejoins it (or there is none);
+    #   early breakout a conductor's tail past the breakout crosses more than its own stub,
+    #                  i.e. it runs untwisted along a loom branch;
+    #   long fan-out   the stub lengths past a breakout exceed design max_untwisted_mm.
+    # Harness Designer 0.1.1's CableSplit compares whole routes, stubs included, so it flags
+    # every normal breakout where conductors end on different items; this rule does not.
+    seg_len = lambda sid_: float(h.segments[sid_].get("lengthMm") or 0)
+    items_at = defaultdict(list)
+    for item, node in h.layout_node_of_item.items():
+        lbl = (h.connectors.get(item) or h.splices.get(item) or h.frees.get(item) or {}).get("label")
+        if lbl:
+            items_at[node].append(lbl)
+
+    def seg_name(sid_):
+        sg = h.segments[sid_]
+        if sg.get("label"):
+            return sg["label"]
+        ends = items_at.get(sg["nodeA"], []) + items_at.get(sg["nodeB"], [])
+        return f"stub to {'/'.join(ends)}" if ends else sid_[:8]
+    limit = design.get("max_untwisted_mm")
+    limit_needed = []
     for cb in h.cables:
+        if not (cb.get("twisted") or cb.get("shieldWireId")):
+            continue
+        kind = "twisted" if cb.get("twisted") else "shielded"
         routes = {wid: h.route(h.wire_by_id[wid]) for wid in cb["wireIds"]}
         names = {wid: h.wire_by_id[wid]["name"] for wid in cb["wireIds"]}
         if any(r is None for r in routes.values()):
-            add("CABLE-ROUTE", "warning", f"{cb['label']}: a conductor is not placed in the layout", "", names.values())
+            add("CABLE-ROUTE", "warning", f"{cb['label']}: a conductor is not routed in the layout",
+                "The run cannot be checked until every conductor has a route.", names.values())
             continue
-        trunks = {wid: frozenset(r[1:-1]) for wid, r in routes.items()}
-        if len(set(trunks.values())) > 1:
-            base = max(trunks.values(), key=len)
-            short = [names[w] for w, s in trunks.items() if s != base]
-            add("CABLE-ROUTE", "error", f"{cb['label']} would split: its conductors take different trunks",
-                f"Feed every conductor from the same breakout so the twist and shield cover the whole run. "
-                f"Different: {', '.join(short)}.", names.values(),
-                "Best practice for twisted/shielded cables (Harness Designer's CableSplit compares full routes).")
-        else:
-            add("CABLE-ROUTE", "ok", f"{cb['label']}: all conductors share one trunk between breakouts",
-                "Harness Designer 0.1.1 compares full routes including the breakout stubs, so it still lists "
-                "this cable when conductors end on different items at the same branch.", names.values())
+        if len(routes) < 2:
+            continue
+        shared = set.intersection(*(set(r) for r in routes.values()))
+        fix = (f"Fix: route every conductor of {cb['label']} along one run and separate them only "
+               f"at the ends.")
+        if not shared:
+            add("CABLE-ROUTE", "error", f"{cb['label']} splits: its conductors share no run at all",
+                f"The {kind} cable cannot exist as one piece. {fix}", names.values())
+            continue
+        split, tails = [], defaultdict(list)          # tails[end node] = [(wid, [segments])]
+        for wid, r in routes.items():
+            idx = [i for i, sid_ in enumerate(r) if sid_ in shared]
+            if idx != list(range(idx[0], idx[-1] + 1)):
+                split.append(names[wid])
+                continue
+            # (tail, shared segment it meets, tail segment next to that shared segment)
+            for tail, edge, inner in ((r[:idx[0]], r[idx[0]], r[idx[0] - 1] if idx[0] else None),
+                                      (r[idx[-1] + 1:], r[idx[-1]], r[idx[-1] + 1] if idx[-1] + 1 < len(r) else None)):
+                if not tail:
+                    continue
+                a, b = h.segments[edge], h.segments[inner]
+                node = ({a["nodeA"], a["nodeB"]} & {b["nodeA"], b["nodeB"]}).pop()
+                tails[node].append((wid, tail))
+        if split:
+            # Name the conductors that leave the run: the majority run is the segments used by
+            # more than half the conductors; a conductor that misses part of it, or leaves it and
+            # comes back, is the one off course. For a pair the majority is both, so both are named.
+            use = defaultdict(int)
+            for r in routes.values():
+                for sid_ in set(r):
+                    use[sid_] += 1
+            major = {sid_ for sid_, n in use.items() if n * 2 > len(routes)}
+            off = []
+            for wid, r in routes.items():
+                idx = [i for i, sid_ in enumerate(r) if sid_ in major]
+                if not major <= set(r) or not idx or idx != list(range(idx[0], idx[-1] + 1)):
+                    off.append(names[wid])
+            split = off or split
+            add("CABLE-ROUTE", "error",
+                f"{cb['label']} splits mid-run: {', '.join(split)} leave{'s' if len(split) == 1 else ''} "
+                f"the cable and rejoin{'s' if len(split) == 1 else ''} it",
+                f"The {kind} pair or shield would separate between the breakouts. {fix}", split)
+            continue
+        early = [f"{names[w]} ({len(t)} segments: {' > '.join(seg_name(x) for x in t)})"
+                 for lst in tails.values() for w, t in lst if len(t) > 1]
+        if early:
+            add("CABLE-ROUTE", "error", f"{cb['label']} breaks out early: conductors run outside the cable",
+                f"Past the breakout these conductors cross loom segments, untwisted and unshielded, "
+                f"before reaching their pin or splice. Move the breakout to the branch where they end, "
+                f"or move their splice to the breakout. {fix}", early)
+            continue
+        problems = False
+        if cb.get("shieldWireId"):
+            sr = h.route(h.wire_by_id[cb["shieldWireId"]])
+            if sr is not None and not shared <= set(sr):
+                problems = True
+                add("CABLE-ROUTE", "error", f"{cb['label']}: the shield drain leaves the cable run",
+                    "The drain must follow the shield to its drained end.", [h.wire_by_id[cb["shieldWireId"]]["name"]])
+        run_desc = (f"{len(shared)} shared segment{'s' if len(shared) != 1 else ''}, breakouts at "
+                    f"{len(tails)} end{'s' if len(tails) != 1 else ''}")
+        for node, lst in tails.items():
+            last_shared = next(x for x in shared if node in (h.segments[x]["nodeA"], h.segments[x]["nodeB"]))
+            where = f"after {seg_name(last_shared)}"
+            unmeasured = [names[w] for w, t in lst if any(seg_len(x) <= 0 for x in t)]
+            fan = max(sum(seg_len(x) for x in t) for _, t in lst)
+            if unmeasured:
+                problems = True
+                limit_needed.append(cb["label"])
+                add("CABLE-ROUTE", "warning",
+                    f"{cb['label']}: untwisted fan-out {where} not verified ({len(unmeasured)} stubs have no length)",
+                    "The twist ends at this breakout; each stub to a pin or splice is untwisted. Enter the "
+                    "stub lengths so the fan-out can be checked against max_untwisted_mm.", unmeasured)
+            elif limit is None:
+                problems = True
+                limit_needed.append(cb["label"])
+                add("CABLE-ROUTE", "warning", f"{cb['label']}: fan-out {where} is {fan:.0f} mm; no limit set",
+                    "Set max_untwisted_mm in design.yml to check it.", [names[w] for w, _ in lst])
+            elif fan > float(limit):
+                problems = True
+                add("CABLE-ROUTE", "error", f"{cb['label']}: fan-out {where} is {fan:.0f} mm, over the "
+                    f"{float(limit):.0f} mm limit", "Shorten the stubs: bring the splice or pin closer to the "
+                    "breakout, or carry the cable further.", [names[w] for w, _ in lst],
+                    design.get("max_untwisted_source"))
+        add("CABLE-ROUTE", "ok", f"{cb['label']}: conductors{' and shield' if cb.get('shieldWireId') else ''} "
+            f"stay together ({run_desc})" + (" - see the fan-out items above" if problems else ""),
+            "No mid-run split and no early breakout.", names.values())
+    if limit_needed and limit is None:
+        add("CABLE-ROUTE", "warning", "No untwisted fan-out limit set (design.yml max_untwisted_mm)",
+            "Needed to check how far conductors run untwisted past a breakout. VERIFY the value against "
+            "a named source (IPC/WHMA-A-620 for the build class, or the ECU or sensor maker's wiring "
+            "guidance) and record it as max_untwisted_source.", sorted(set(limit_needed)))
 
     # ---- rule: shield drained at one end, at the ECU
     for cb in h.cables:

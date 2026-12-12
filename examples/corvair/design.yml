@@ -15,3 +15,10 @@ fuses:
   PDM:R4-OUT: 10
 
 allow_calculated: false         # datasheet values only
+
+# Longest untwisted run allowed past a twisted/shielded cable's breakout, in mm, checked by
+# CABLE-ROUTE once the stub lengths are entered. Deliberately not set: VERIFY a value against
+# a named source (IPC/WHMA-A-620 for the build class, or the ECU or sensor maker's wiring
+# guidance) and record which one.
+# max_untwisted_mm:
+# max_untwisted_source: ""
