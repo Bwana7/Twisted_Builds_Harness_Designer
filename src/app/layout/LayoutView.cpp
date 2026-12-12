@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout/LayoutView.h"
+#include "ui/SideStrip.h"
 
 #include "Document.h"
 #include "SelectionModel.h"
@@ -20,10 +21,17 @@
 #include <QContextMenuEvent>
 #include <QPushButton>
 #include <QSplitter>
+#include <QToolButton>
+#include <QSettings>
+#include <QHBoxLayout>
 #include <QTimer>
 #include <QVBoxLayout>
 
 namespace tbh::app {
+
+namespace {
+constexpr auto kListCollapsedKey = "layout/unplacedListCollapsed";
+}
 
 LayoutView::LayoutView(Document *document, SelectionModel *selection, QWidget *parent)
     : CanvasView(parent)
@@ -972,41 +980,80 @@ LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidge
     , m_unplaced(new QListWidget(this))
 {
     auto *side = new QWidget(this);
-    auto *title = new QLabel(tr("Not in the layout yet"), side);
-    QFont font = title->font();
+    side->setObjectName(QStringLiteral("unplacedPanel"));
+    m_side = side;
+    auto *collapse = new QToolButton(side);
+    collapse->setObjectName(QStringLiteral("unplacedCollapse"));
+    collapse->setAutoRaise(true);
+    collapse->setArrowType(Qt::LeftArrow);
+    collapse->setToolTip(tr("Hide this list (it opens again when something needs placing)"));
+    collapse->setAccessibleName(tr("Hide the list of items not in the layout"));
+    m_listTitle = new QLabel(side);
+    QFont font = m_listTitle->font();
     font.setBold(true);
-    title->setFont(font);
-    auto *hint = new QLabel(tr("Double-click to place, or select several and press Place. Then draw segments by dragging the short lead "
-                               "on the side of a point, and type each branch length. To put a splice inside "
-                               "a loom, draw a segment from the connector to the splice and type its "
-                               "distance, or drag the splice onto the loom; double-click it to change "
-                               "the distance."),
-                            side);
-    hint->setWordWrap(true);
-    hint->setEnabled(false);
+    m_listTitle->setFont(font);
+    const QString howTo = tr("Double-click to place, or select several and press Place. Then draw segments by dragging the short lead "
+                             "on the side of a point, and type each branch length. To put a splice inside "
+                             "a loom, draw a segment from the connector to the splice and type its "
+                             "distance, or drag the splice onto the loom; double-click it to change "
+                             "the distance.");
+    auto *help = new QToolButton(side);
+    help->setObjectName(QStringLiteral("unplacedHelp"));
+    help->setAutoRaise(true);
+    help->setText(QStringLiteral("?"));
+    help->setCheckable(true);
+    help->setToolTip(howTo);
+    help->setAccessibleName(tr("How to place items"));
+    m_hint = new QLabel(howTo, side);
+    m_hint->setWordWrap(true);
+    m_hint->setEnabled(false);
+    m_hint->hide();
+    connect(help, &QToolButton::toggled, m_hint, &QWidget::setVisible);
     auto *place = new QPushButton(tr("Place"), side);
     auto *placeAll = new QPushButton(tr("Place All"), side);
     placeAll->setToolTip(tr("Place every item in the list, slightly offset from each other"));
     auto *branch = new QPushButton(tr("Add Branch Point"), side);
     auto *note = new QPushButton(tr("Add Note"), side);
+    auto *header = new QHBoxLayout;
+    header->setSpacing(2);
+    header->addWidget(collapse);
+    header->addWidget(m_listTitle, 1);
+    header->addWidget(help);
+    auto *placeRow = new QHBoxLayout;
+    placeRow->addWidget(place);
+    placeRow->addWidget(placeAll);
+    auto *addRow = new QHBoxLayout;
+    addRow->addWidget(branch);
+    addRow->addWidget(note);
     auto *sideLayout = new QVBoxLayout(side);
-    sideLayout->setContentsMargins(6, 6, 6, 6);
-    sideLayout->addWidget(title);
+    sideLayout->setContentsMargins(4, 2, 4, 4);
+    sideLayout->setSpacing(4);
+    sideLayout->addLayout(header);
     sideLayout->addWidget(m_unplaced, 1);
-    sideLayout->addWidget(place);
-    sideLayout->addWidget(placeAll);
-    sideLayout->addWidget(branch);
-    sideLayout->addWidget(note);
-    sideLayout->addWidget(hint);
+    sideLayout->addLayout(placeRow);
+    sideLayout->addLayout(addRow);
+    sideLayout->addWidget(m_hint);
+
+    // Collapsed, the panel leaves this strip at the canvas edge (outside the splitter, so it
+    // keeps its width).
+    m_strip = new SideStrip(Qt::LeftEdge, this);
+    m_strip->setObjectName(QStringLiteral("unplacedStrip"));
+    m_strip->hide();
+    connect(m_strip, &QAbstractButton::clicked, this, [this] { setListCollapsed(false); });
+    connect(collapse, &QToolButton::clicked, this, [this] { setListCollapsed(true); });
 
     auto *splitter = new QSplitter(this);
+    m_splitter = splitter;
     splitter->addWidget(side);
     splitter->addWidget(m_view);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({240, 900});
-    auto *layout = new QVBoxLayout(this);
+    splitter->setCollapsible(0, false);
+    splitter->setSizes({220, 900});
+    auto *layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(splitter);
+    layout->setSpacing(0);
+    layout->addWidget(m_strip);
+    layout->addWidget(splitter, 1);
 
     m_unplaced->setAccessibleName(tr("Items not in the layout yet"));
     m_unplaced->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -1018,6 +1065,7 @@ LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidge
     connect(note, &QPushButton::clicked, m_view, &LayoutView::addNote);
 
     HarnessModel *model = document->model();
+    connect(model, &HarnessModel::harnessReset, this, [this] { m_unplacedCount = -1; });
     auto schedule = [this] {
         if (m_refreshPending)
             return;
@@ -1066,6 +1114,31 @@ void LayoutEditor::refreshUnplaced()
         if (ref.refId == current)
             m_unplaced->setCurrentItem(item);
     }
+    const int count = m_unplaced->count();
+    m_listTitle->setText(tr("Not in the layout yet (%1)").arg(count));
+    m_strip->setText(count ? tr("Not in the layout yet (%1)").arg(count) : tr("Not in the layout yet: none"));
+    m_strip->setToolTip(count ? tr("Show the %n item(s) not in the layout yet", nullptr, count)
+                              : tr("Everything is in the layout. Click to show the list anyway."));
+    const int before = std::exchange(m_unplacedCount, count);
+    if (before < 0) // a harness was opened: closed if nothing to place, else as last left
+        applyListCollapsed(count == 0 || QSettings().value(QLatin1String(kListCollapsedKey), false).toBool());
+    else if (before == 0 && count > 0)
+        applyListCollapsed(false); // something to place now
+    else if (before > 0 && count == 0)
+        applyListCollapsed(true); // all placed
+}
+
+void LayoutEditor::setListCollapsed(bool collapsed)
+{
+    QSettings().setValue(QLatin1String(kListCollapsedKey), collapsed);
+    applyListCollapsed(collapsed);
+}
+
+void LayoutEditor::applyListCollapsed(bool collapsed)
+{
+    m_listCollapsed = collapsed;
+    m_side->setVisible(!collapsed);
+    m_strip->setVisible(collapsed);
 }
 
 void LayoutEditor::placeSelected()

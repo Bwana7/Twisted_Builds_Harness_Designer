@@ -28,6 +28,8 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QDir>
+#include <QAbstractButton>
+#include <QToolButton>
 #include <QTest>
 
 #include <cmath>
@@ -203,6 +205,52 @@ private slots:
         verifyLoadable(after);
         document.undoStack()->undo();
         QCOMPARE(document.model()->harness().layoutNodes.size(), size_t(0));
+    }
+
+    // The "Not in the layout yet" list folds to a strip at the canvas edge when nothing is left
+    // to place, opens by itself when something needs placing, and opens or folds by hand
+    // (remembered for the next harness opened).
+    void unplacedListFoldsAwayWhenAllPlaced()
+    {
+        QSettings().clear();
+        Document document;
+        SelectionModel selection(document.model());
+        Harness h = sample();
+        h.layoutNodes.clear();
+        h.layoutSegments.clear();
+        document.model()->reset(h);
+        LayoutEditor editor(&document, &selection);
+        editor.resize(1200, 800);
+        editor.show();
+        QTest::qWait(1);
+        auto *panel = editor.findChild<QWidget *>(u"unplacedPanel"_s);
+        auto *strip = editor.findChild<QAbstractButton *>(u"unplacedStrip"_s);
+        QVERIFY(panel && strip);
+        auto open = [&] { return panel->isVisible() && !strip->isVisible() && !editor.isListCollapsed(); };
+        QVERIFY(open()); // 5 to place
+
+        editor.view()->placeRefs(layoutRefs(document.model()->harness()));
+        QTest::qWait(1);
+        QVERIFY(!open()); // all placed: just the strip, saying so
+        QVERIFY(strip->isVisible() && strip->text().contains(u"none"_s));
+        QVERIFY(strip->width() <= 30);
+
+        document.undoStack()->undo(); // 5 to place again
+        QTest::qWait(1);
+        QVERIFY(open());
+
+        // By hand: the arrow folds it, the strip opens it.
+        editor.findChild<QToolButton *>(u"unplacedCollapse"_s)->click();
+        QVERIFY(!open());
+        QVERIFY(strip->text().contains(u"(5)"_s));
+        strip->click();
+        QVERIFY(open());
+
+        // Folded by hand, a harness opened later starts folded even with items to place.
+        editor.setListCollapsed(true);
+        document.model()->reset(h);
+        QTest::qWait(1);
+        QVERIFY(!open());
     }
 
     void explainedLength()

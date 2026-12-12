@@ -22,6 +22,7 @@ add_library(tbh_app_lib STATIC
     schematic/SheetTabBar.h schematic/SheetTabBar.cpp
     ui/CanvasView.h ui/CanvasView.cpp
     ui/NoteItem.h ui/NoteItem.cpp
+    ui/SideStrip.h ui/SideStrip.cpp
     ui/ConnectorEdits.h ui/ConnectorEdits.cpp
     ui/Format.h ui/Format.cpp
     ui/HelpDialog.h ui/HelpDialog.cpp

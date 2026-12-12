@@ -11,12 +11,15 @@
 #include <memory>
 
 class QGraphicsLineItem;
+class QLabel;
 class QListWidget;
 class QListWidgetItem;
+class QSplitter;
 
 namespace tbh::app {
 
 class Document;
+class SideStrip;
 class LayoutAccessoryItem;
 class LayoutNodeItem;
 class LayoutSegmentItem;
@@ -160,7 +163,15 @@ public:
     LayoutEditor(Document *document, SelectionModel *selection, QWidget *parent = nullptr);
     LayoutView *view() const { return m_view; }
 
+    // The "Not in the layout yet" panel beside the canvas. Collapsed, it is a narrow strip
+    // with the count. It opens by itself when something needs placing and closes when the
+    // list empties; the arrow (or the strip) opens and closes it by hand, and that choice is
+    // remembered for the next file opened.
+    bool isListCollapsed() const { return m_listCollapsed; }
+    void setListCollapsed(bool collapsed);
+
 private:
+    void applyListCollapsed(bool collapsed);
     void refreshUnplaced();
     void placeSelected();
     void placeAll();
@@ -169,6 +180,13 @@ private:
     Document *m_document;
     LayoutView *m_view;
     QListWidget *m_unplaced;
+    QWidget *m_side = nullptr;
+    QLabel *m_listTitle = nullptr;
+    QLabel *m_hint = nullptr;
+    SideStrip *m_strip = nullptr;
+    QSplitter *m_splitter = nullptr;
+    bool m_listCollapsed = false;
+    int m_unplacedCount = -1; // -1: a harness was just opened
     bool m_refreshPending = false;
 };
 

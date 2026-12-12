@@ -92,7 +92,7 @@ them. That is expected; the steps below get past it.
 
 | Action | How |
 |---|---|
-| Put an item in the layout | **Layout** tab > double-click it in "Not in the layout yet" |
+| Put an item in the layout | **Layout** tab > double-click it in "Not in the layout yet". The list folds to a narrow strip at the canvas edge once everything is placed and opens again when something needs placing; its arrow (or the strip) folds and opens it by hand |
 | Add a branch point | **B** |
 | Draw a branch (segment) | Segment tool (**W**), drag from one point to another, or to empty space for a new branch point, then type its length |
 | Change a branch length | Double-click the segment, or edit it in Properties |

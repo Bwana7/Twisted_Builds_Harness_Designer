@@ -51,6 +51,17 @@
     </message>
 </context>
 <context>
+    <name>tbh::app::LayoutEditor</name>
+    <message numerus="yes">
+        <location filename="../src/app/layout/LayoutView.cpp" line="1120"/>
+        <source>Show the %n item(s) not in the layout yet</source>
+        <translation>
+            <numerusform>Show the %n item not in the layout yet</numerusform>
+            <numerusform>Show the %n items not in the layout yet</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tbh::app::LayoutScene</name>
     <message numerus="yes">
         <location filename="../src/app/layout/LayoutScene.cpp" line="236"/>
