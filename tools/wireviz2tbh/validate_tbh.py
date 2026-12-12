@@ -25,6 +25,7 @@ ENUMS = {
     "lead": {"auto", "left", "right"},
     "nodeType": {"connector", "branch", "splice", "flyingLead", "eyelet"},
     "coverage": {"full"},
+    "componentFace": {"end", "otherEnd", "side", "top"},
     "accessory": {"label", "tie"},
     "endType": {"pin", "splice", "flyingLead", "eyelet", "ringTerminal", "bare"},
 }
@@ -254,6 +255,20 @@ def validate(path) -> dict:
             for k, v in enumerate(r.array("vehiclePath")):
                 vec3(v, f"layout.segments[{i}].vehiclePath[{k}]")
             strings(r.array("grommetPanels"), f"layout.segments[{i}].grommetPanels")
+        # Parts being added to the vehicle (the Vehicle tab's components).
+        component_ids = []
+        for i, c in enumerate(lay.array("components")):
+            r = R(c, f"layout.components[{i}]")
+            component_ids.append(r.id())
+            r.string("name"); r.string("partNumber"); r.string("sizeSource"); r.string("notes")
+            r.boolean("sizeConfirmed")
+            r.enum("connectorFace", "componentFace", "end")
+            r.number("turnDeg")
+            strings(r.array("connectorIds"), f"layout.components[{i}].connectorIds")
+            for key in ("size", "vehicle", "up"):
+                if r.array(key):
+                    vec3(r.o[key], f"layout.components[{i}].{key}")
+        unique(component_ids, "component")
         node_set = unique(node_ids, "layout node")
         seg_set = unique(seg_ids, "layout segment")
         note_ids = []

@@ -59,6 +59,7 @@ public:
     // Replaces the module list. Items keep their module ids; commands clear them first when
     // a module goes away.
     void setModules(std::vector<Module> modules);
+    void setComponents(std::vector<Component> components);
 
     // T is Connector, Wire, Splice, FreeEnd, LayoutNode, LayoutSegment, Note, BomExtra,
     // LayoutAccessory or Cable.
@@ -94,6 +95,7 @@ signals:
     void infoChanged();
     void settingsChanged();
     void modulesChanged();
+    void componentsChanged();
     void libraryChanged();
     void entityAdded(tbh::EntityKind kind, const QString &id);
     void entityChanged(tbh::EntityKind kind, const QString &id);

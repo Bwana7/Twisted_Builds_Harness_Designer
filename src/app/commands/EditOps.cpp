@@ -99,6 +99,21 @@ void unmateRemoved(HarnessModel *model, const QSet<QString> &removedConnectorIds
     }
 }
 
+// Components holding connectors that are going away let go of them.
+void unmountRemoved(HarnessModel *model, const QSet<QString> &removedConnectorIds, QUndoCommand *parent)
+{
+    std::vector<Component> components = model->harness().components;
+    bool changed = false;
+    for (Component &c : components) {
+        const auto removed = std::remove_if(c.connectorIds.begin(), c.connectorIds.end(),
+                                            [&](const QString &id) { return removedConnectorIds.contains(id); });
+        changed = changed || removed != c.connectorIds.end();
+        c.connectorIds.erase(removed, c.connectorIds.end());
+    }
+    if (changed)
+        new SetComponentsCommand(model, components, {}, parent);
+}
+
 // Removes wires (ids in model order) and the cables `cableIds`. Other cables lose those
 // wires first, and a cable left with fewer than two conductors goes (pruneCables); on undo
 // the wires come back before their cables.
@@ -197,6 +212,7 @@ std::unique_ptr<QUndoCommand> removeItems(HarnessModel *model, const QSet<QStrin
     clearLayoutRefs(model, connectorIds + spliceIds + freeEndIds, macro.get());
     unpairCuts(model, freeEndIds, macro.get());
     unmateRemoved(model, connectorIds, macro.get());
+    unmountRemoved(model, connectorIds, macro.get());
     removeWires(model, wires, macro.get(), cableIds);
     for (auto it = h.freeEnds.rbegin(); it != h.freeEnds.rend(); ++it) {
         if (freeEndIds.contains(it->id))

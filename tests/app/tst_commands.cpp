@@ -784,6 +784,30 @@ private slots:
         QVERIFY(model->harness() == h3);
     }
 
+    void removingAConnectorTakesItOffItsComponent()
+    {
+        Document doc;
+        HarnessModel *model = doc.model();
+        Harness h;
+        for (const QString &id : {u"main"_s, u"aux"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            h.connectors.push_back(c);
+        }
+        Component ecu;
+        ecu.id = u"ecu"_s;
+        ecu.name = u"ECU"_s;
+        ecu.sizeMm = {200, 100, 40};
+        ecu.connectorIds = {u"main"_s, u"aux"_s};
+        h.components = {ecu};
+        model->reset(h);
+        doc.undoStack()->push(removeItems(model, {u"aux"_s}, {}, {}, {}, {}, {}).release());
+        QCOMPARE(model->harness().components[0].connectorIds, std::vector<QString>{u"main"_s});
+        doc.undoStack()->undo();
+        QVERIFY(model->harness() == h);
+    }
+
     void documentSaveOpenClearsHistory()
     {
         QTemporaryDir dir;

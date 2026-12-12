@@ -54,6 +54,22 @@ private:
     std::vector<Module> m_new;
 };
 
+// Replaces the component list (parts added to the vehicle, Harness::components).
+class SetComponentsCommand : public QUndoCommand
+{
+public:
+    SetComponentsCommand(HarnessModel *model, std::vector<Component> newComponents, const QString &text,
+                         QUndoCommand *parent = nullptr);
+
+    void redo() override;
+    void undo() override;
+
+private:
+    HarnessModel *m_model;
+    std::vector<Component> m_old;
+    std::vector<Component> m_new;
+};
+
 // Replaces the schematic sheet list. Use the sheet builders in EditOps, which keep items
 // on their sheets when the list changes.
 class SetSheetsCommand : public QUndoCommand

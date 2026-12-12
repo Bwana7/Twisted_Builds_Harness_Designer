@@ -25,10 +25,10 @@ class BulkheadDialog : public QDialog
     Q_OBJECT
 
 public:
-    // With the vehicle package, where the segment's route goes through a panel there the
-    // panel and position default to that crossing.
+    // With the vehicle package, where the segment's route goes through a panel the panel and
+    // position default to that crossing: the one through `preferredPanel`, else the first.
     BulkheadDialog(HarnessModel *model, const QString &segmentId, const vehicle::Package *package = nullptr,
-                   QWidget *parent = nullptr);
+                   const QString &preferredPanel = {}, QWidget *parent = nullptr);
 
     const calc::BulkheadPlan &plan() const { return m_plan; }
     BulkheadPlacement placement() const;

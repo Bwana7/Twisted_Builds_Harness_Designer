@@ -3,9 +3,11 @@
 
 #include "calc/Bundle.h"
 #include "calc/PartFit.h"
+#include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
 #include "model/Queries.h"
 
+#include <QHash>
 #include <QCoreApplication>
 #include <QSet>
 
@@ -758,6 +760,51 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
     addPartProblems(harness, library, problems);
     addModuleProblems(harness, problems);
     addMateProblems(harness, problems);
+    auto componentName = [&](const QString &id) {
+        for (const Component &c : harness.components) {
+            if (c.id == id)
+                return c.name.isEmpty() ? Tr::tr("(unnamed)") : c.name;
+        }
+        return id;
+    };
+    for (const ComponentClash &c : componentClashes(harness, package)) {
+        QString other = componentName(c.otherId);
+        if (c.factoryPart) {
+            for (const vehicle::Part &p : package->parts) {
+                if (p.id == c.otherId)
+                    other = p.name.isEmpty() ? p.id : p.name;
+            }
+        }
+        problems.push_back(
+            {Problem::Kind::ComponentClash, c.componentId,
+             c.factoryPart ? Tr::tr("Component %1 runs into the factory %2 (both drawn as boxes: check on the car).")
+                                 .arg(componentName(c.componentId), other)
+                           : Tr::tr("Components %1 and %2 run into each other.").arg(componentName(c.componentId), other),
+             Problem::Severity::Warning});
+    }
+    QHash<QString, QString> mountedOn;
+    for (const Component &c : harness.components) {
+        for (const QString &id : c.connectorIds) {
+            const Connector *connector = nullptr;
+            for (const Connector &x : harness.connectors) {
+                if (x.id == id)
+                    connector = &x;
+            }
+            if (!connector) {
+                problems.push_back({Problem::Kind::ComponentConnector, c.id,
+                                    Tr::tr("Component %1 lists a connector that is not in the harness.")
+                                        .arg(componentName(c.id)),
+                                    Problem::Severity::Warning});
+            } else if (mountedOn.contains(id)) {
+                problems.push_back({Problem::Kind::ComponentConnector, c.id,
+                                    Tr::tr("Connector %1 is on both %2 and %3.")
+                                        .arg(connector->label, componentName(mountedOn.value(id)), componentName(c.id)),
+                                    Problem::Severity::Warning});
+            } else {
+                mountedOn.insert(id, c.id);
+            }
+        }
+    }
     if (package) {
         for (const PanelCrossing &c : panelCrossings(harness, *package)) {
             QString name;

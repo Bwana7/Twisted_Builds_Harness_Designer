@@ -90,6 +90,33 @@ struct Module {
     bool operator==(const Module &) const = default;
 };
 
+// Where on a component's box its connectors sit: its end (+x), other end (-x), side (+y)
+// or top (+z), in the box's own axes.
+enum class ComponentFace { End, OtherEnd, Side, Top };
+
+// A part being added to the vehicle (an ECU, a fuse and relay panel), drawn in the Vehicle
+// view as its outside box. The connectors mounted on it sit on one face of the box and move
+// with it (their layout points' LayoutNode::vehiclePos).
+struct Component {
+    QString id;
+    QString name; // e.g. "ECU"
+    QString partNumber;
+    vehicle::Vec3 sizeMm; // the box: length (x), width (y), height (z) in its own axes
+    QString sizeSource;   // where the size comes from, e.g. a maker's drawing
+    bool sizeConfirmed = false; // measured on the part ([CONFIRMED]); otherwise [VERIFY]
+    std::vector<QString> connectorIds;
+    ComponentFace connectorFace = ComponentFace::End;
+    // In the vehicle: the center of the box, its z axis (out of the surface it mounts on) and
+    // its turn about that axis. Unset vehiclePos = not placed yet.
+    std::optional<vehicle::Vec3> vehiclePos;
+    vehicle::Vec3 up{0, 0, 1};
+    double turnDeg = 0;
+    QString notes;
+    QJsonObject extra;
+
+    bool operator==(const Component &) const = default;
+};
+
 struct HarnessInfo {
     QString name;
     QString description;
@@ -519,6 +546,7 @@ struct Harness {
     HarnessInfo info;
     Settings settings;
     std::vector<Module> modules; // harness.json "modules"; empty = one harness, no modules
+    std::vector<Component> components; // layout.json "components": parts added to the vehicle
     QDateTime createdAt; // UTC; invalid = set on first save
     std::vector<Connector> connectors;
     std::vector<Wire> wires;

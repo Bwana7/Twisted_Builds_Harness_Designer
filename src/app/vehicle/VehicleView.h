@@ -13,6 +13,10 @@ class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QLabel;
+class QListWidget;
+class QListWidgetItem;
+class QMenu;
+class QUndoCommand;
 class QSlider;
 class QToolButton;
 
@@ -26,11 +30,13 @@ class SelectionModel;
 // per harness file (HarnessInfo::vehiclePackage, undoable) and never edited here.
 // Drag to turn the view, Shift-drag or right-drag to pan, wheel to zoom, double-click to fit.
 //
-// The new harness goes in on top of the body: its layout points (connectors, splices,
-// branch points) are placed on body panels, factory components or factory connections, and
-// its segments routed through points between them (LayoutNode::vehiclePos,
+// The new harness goes in on top of the body: the components being added (Harness::
+// components, boxes carrying their connectors) and the layout points (connectors, splices,
+// leads, branch points) are placed on body panels, factory components or factory
+// connections, and segments routed through points between them (LayoutNode::vehiclePos,
 // LayoutSegment::vehiclePath). Routed lengths can be set as the segments' lengths, and a
 // segment that goes through a panel needs a bulkhead or a grommet there (calc::panelCrossings).
+// A list beside the view holds the components and what is not in the vehicle yet.
 class VehicleView : public QWidget
 {
     Q_OBJECT
@@ -66,26 +72,43 @@ public:
 
     void setTool(Tool tool);
     Tool tool() const { return m_tool; }
-    // Where a point (mm) shows on the canvas (below the bars), if in front of the camera.
+    // Where a point (mm) shows on the canvas (below the bars, left of the list), if in front
+    // of the camera.
     std::optional<QPointF> toCanvas(const vehicle::Vec3 &mm) const;
     // What is under `pos` on the canvas: a factory connection there (snapped to it), else the
     // nearest body panel or factory component, stood off by kStandoffMm. Hidden layers and
     // the cut-away part are skipped.
     std::optional<vehicle::Vec3> surfaceAt(const QPointF &pos) const;
     // A click at `pos` with the current tool, as one undo step where it changes the harness.
-    // False if nothing changed or was selected; statusMessage() says why.
+    // Place puts the selected component (with its connectors) or layout point there; if it
+    // was in the "Not in the vehicle yet" list, the next one there is selected. False if
+    // nothing changed or was selected; statusMessage() says why.
     bool clickAt(const QPointF &pos);
-    // Takes the selected point out of the vehicle, or clears the selected segment's route.
+    // Takes the selected component or point out of the vehicle, or clears the selected
+    // segment's route.
     void clearSelected();
     // Marks a grommet wherever the selected segment goes through a body panel.
     void markGrommets();
+    // Marks a grommet where the segment goes through that panel.
+    void markGrommet(const QString &segmentId, const QString &panelId);
     // Sets each routed segment's length (the selected ones, else all) to its route's length.
     void lengthsFromRoutes();
+    // Components: add (dialog), edit the selected one (dialog), turn it 90 degrees where it
+    // mounts, remove it (its connectors stay where they are).
+    void addComponent();
+    void editComponent();
+    void turnComponent();
+    void removeComponent();
+    // The right-click menu for what is at `pos` (it is selected first). The caller owns it.
+    QMenu *contextMenuFor(const QPointF &pos);
 
 signals:
     // After the harness names another package, or the packages are reloaded; null = none.
     void packageChanged(const tbh::vehicle::Package *package);
     void statusMessage(const QString &message);
+    // Insert Bulkhead on the segment, where its route goes through that panel (empty: the
+    // first panel it goes through, if any).
+    void insertBulkheadRequested(const QString &segmentId, const QString &panelId);
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -97,6 +120,32 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    // What a click lands on: the surface point, its normal toward the camera, and its name.
+    struct Hit
+    {
+        vehicle::Vec3 at;
+        vehicle::Vec3 normal;
+        QString what;
+        bool site = false; // a factory connection: exactly there
+    };
+    std::optional<Hit> hitAt(const QPointF &pos, const QString &skipComponent = {}) const;
+    QString componentAt(const QPointF &pos) const;
+    // The segment and panel of the panel-crossing marker at `pos`.
+    std::optional<std::pair<QString, QString>> crossingAt(const QPointF &pos) const;
+    const Component *selectedComponent() const;
+    const Component *componentHolding(const QString &connectorId) const;
+    // The macro step that puts `component` (placed) in, its connectors moved onto it.
+    QUndoCommand *componentCommand(const Component &component, const QString &text);
+    bool placeComponent(Component component, const QPointF &pos); // a copy: the model changes under it
+    void scheduleListRefresh();
+    void refreshLists();
+    void syncListsToSelection();
+    void selectListItem(QListWidgetItem *item);
+    // The list key ("c:<id>" component, "n:<id>" layout point) for the selection, and the
+    // one after it in the "Not in the vehicle yet" list.
+    QString selectionKey() const;
+    QString unplacedAfter(const QString &key) const;
+    void selectKey(const QString &key);
     void syncFromHarness();
     void choosePackage(int index);
     void refreshBanner();
@@ -132,6 +181,13 @@ private:
     QLabel *m_banner;
     QWidget *m_bar;
     QWidget *m_harnessBar;
+    QWidget *m_canvasArea; // where the frame is drawn: no input of its own
+    QWidget *m_side;
+    QListWidget *m_componentList;
+    QLabel *m_unplacedTitle;
+    QListWidget *m_unplaced;
+    bool m_listPending = false;
+    bool m_syncingLists = false;
     QButtonGroup *m_tools;
     Tool m_tool = Tool::Select;
     int m_layers = AllLayers & ~Points; // point names crowd the view: on request

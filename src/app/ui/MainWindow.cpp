@@ -152,6 +152,7 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
     connect(m_schematic, &SchematicView::statusMessage, this, &MainWindow::postStatus);
     connect(m_layout->view(), &LayoutView::statusMessage, this, &MainWindow::postStatus);
     connect(m_layout->vehicleView(), &VehicleView::statusMessage, this, &MainWindow::postStatus);
+    connect(m_layout->vehicleView(), &VehicleView::insertBulkheadRequested, this, &MainWindow::insertBulkheadAt);
     connect(m_selection, &SelectionModel::selectionChanged, this, &MainWindow::showSelectionStatus);
 
     m_autosave = new Autosave(m_document, this);
@@ -393,11 +394,16 @@ void MainWindow::createDocks()
                                || kind == calc::Problem::Kind::CableWithoutDiameter
                                || kind == calc::Problem::Kind::CableFanOut) {
                         selection.cables.insert(id);
+                    } else if (kind == calc::Problem::Kind::ComponentClash
+                               || kind == calc::Problem::Kind::ComponentConnector) {
+                        selection.components.insert(id);
                     } else {
                         selection.layoutSegments.insert(id);
                     }
                 }
-                const bool inVehicle = kind == calc::Problem::Kind::PanelCrossing;
+                const bool inVehicle = kind == calc::Problem::Kind::PanelCrossing
+                                       || kind == calc::Problem::Kind::ComponentClash
+                                       || kind == calc::Problem::Kind::ComponentConnector;
                 const bool inLayout = inVehicle || kind == calc::Problem::Kind::SegmentWithoutLength
                                       || kind == calc::Problem::Kind::SleevingTooSmall;
                 showEditor(inLayout ? static_cast<QWidget *>(m_layout) : static_cast<QWidget *>(m_schematic));
@@ -784,8 +790,13 @@ void MainWindow::insertBulkhead()
         postStatus(tr("Select one layout segment, where the harness goes through the panel."));
         return;
     }
+    insertBulkheadAt(*s.layoutSegments.begin(), {});
+}
+
+void MainWindow::insertBulkheadAt(const QString &segmentId, const QString &panelId)
+{
     HarnessModel *model = m_document->model();
-    BulkheadDialog dialog(model, *s.layoutSegments.begin(), m_layout->vehicleView()->package(), this);
+    BulkheadDialog dialog(model, segmentId, m_layout->vehicleView()->package(), panelId, this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     QSet<QString> added;

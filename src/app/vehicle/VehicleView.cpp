@@ -3,10 +3,12 @@
 
 #include "Document.h"
 #include "SelectionModel.h"
+#include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
 #include "commands/EntityCommands.h"
 #include "commands/HarnessCommands.h"
 #include "model/Queries.h"
+#include "ui/ComponentDialog.h"
 #include "ui/Format.h"
 
 #include <QAction>
@@ -16,7 +18,10 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QListWidget>
 #include <QMenu>
+#include <QTimer>
+#include <QUuid>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QSlider>
@@ -72,6 +77,8 @@ const QColor kPoint(30, 30, 30);
 const QColor kHarness(46, 158, 72);    // the new harness
 const QColor kHarnessNode(20, 100, 40);
 const QColor kCrossing(208, 48, 42);   // through a panel with no bulkhead or grommet
+const QColor kComponent(0, 140, 150);  // a part being added
+const QColor kClash(214, 110, 40);     // a part being added that runs into another
 constexpr double kPickPx = 8;          // how near a click must be to a point or loom
 
 } // namespace
@@ -88,6 +95,11 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     , m_banner(new QLabel(this))
     , m_bar(new QWidget(this))
     , m_harnessBar(new QWidget(this))
+    , m_canvasArea(new QWidget(this))
+    , m_side(new QWidget(this))
+    , m_componentList(new QListWidget(this))
+    , m_unplacedTitle(new QLabel(this))
+    , m_unplaced(new QListWidget(this))
     , m_tools(new QButtonGroup(this))
 {
     setObjectName(u"vehicleView"_s);
@@ -172,11 +184,12 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
         return b;
     };
     harnessBar->addWidget(toolButton(tr("Select"), Tool::Select,
-                                     tr("Click a placed point or a routed segment to select it. Drag to turn the "
-                                        "view.")));
+                                     tr("Click a placed point, a routed segment or a component to select it. "
+                                        "Drag to turn the view; right-click for more.")));
     harnessBar->addWidget(toolButton(tr("Place"), Tool::Place,
                                      tr("Click on a body panel, factory component or factory connection to put the "
-                                        "selected connector, splice or layout point there.")));
+                                        "selected component (with its connectors) or connector, splice, lead or "
+                                        "branch point there.")));
     harnessBar->addWidget(toolButton(tr("Route"), Tool::Route,
                                      tr("Click to add a point the selected segment runs through; it goes where it "
                                         "adds the least length.")));
@@ -192,9 +205,21 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     };
     harnessBar->addSpacing(8);
     harnessBar->addWidget(commandButton(tr("Clear"),
-                                        tr("Take the selected point out of the vehicle, or clear the selected "
-                                           "segment's route and grommets."),
+                                        tr("Take the selected component or point out of the vehicle, or clear the "
+                                           "selected segment's route and grommets."),
                                         &VehicleView::clearSelected));
+    auto *bulkhead = new QToolButton(m_harnessBar);
+    bulkhead->setText(tr("Bulkhead"));
+    bulkhead->setToolTip(tr("Insert a bulkhead on the selected segment, where its route goes through a panel."));
+    bulkhead->setAutoRaise(true);
+    connect(bulkhead, &QToolButton::clicked, this, [this] {
+        QString why;
+        if (const LayoutSegment *s = selectedSegment(&why))
+            emit insertBulkheadRequested(s->id, {});
+        else
+            emit statusMessage(why);
+    });
+    harnessBar->addWidget(bulkhead);
     harnessBar->addWidget(commandButton(tr("Grommet"),
                                         tr("Mark a grommet wherever the selected segment goes through a body panel "
                                            "(for a bulkhead instead, use Arrange > Insert Bulkhead)."),
@@ -204,6 +229,64 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
                                            "the length of its route in the vehicle."),
                                         &VehicleView::lengthsFromRoutes));
     harnessBar->addStretch();
+    auto *listToggle = new QToolButton(m_harnessBar);
+    listToggle->setText(tr("List"));
+    listToggle->setToolTip(tr("Show or hide the components and what is not in the vehicle yet."));
+    listToggle->setCheckable(true);
+    listToggle->setChecked(true);
+    listToggle->setAutoRaise(true);
+    connect(listToggle, &QToolButton::toggled, m_side, &QWidget::setVisible);
+    harnessBar->addWidget(listToggle);
+
+    // Beside the canvas: the components, and what is not in the vehicle yet.
+    m_side->setObjectName(u"vehicleSide"_s);
+    m_side->setFixedWidth(240);
+    auto *side = new QVBoxLayout(m_side);
+    side->setContentsMargins(4, 0, 4, 4);
+    auto *componentsTitle = new QLabel(tr("Components being added"), m_side);
+    side->addWidget(componentsTitle);
+    m_componentList->setObjectName(u"vehicleComponents"_s);
+    m_componentList->setAccessibleName(tr("Components being added"));
+    m_componentList->setMaximumHeight(130);
+    side->addWidget(m_componentList);
+    auto *componentButtons = new QHBoxLayout;
+    componentButtons->setSpacing(2);
+    const std::tuple<QString, QString, void (VehicleView::*)()> componentActions[] = {
+        {tr("Add"), tr("Add a component being put in the vehicle, e.g. the ECU"), &VehicleView::addComponent},
+        {tr("Edit"), tr("Edit the selected component"), &VehicleView::editComponent},
+        {tr("Turn"), tr("Turn the selected component 90 degrees where it mounts"), &VehicleView::turnComponent},
+        {tr("Remove"), tr("Remove the selected component; its connectors stay where they are"),
+         &VehicleView::removeComponent}};
+    for (const auto &[text, tip, slot] : componentActions) {
+        auto *b = new QToolButton(m_side);
+        b->setText(text);
+        b->setToolTip(tip);
+        b->setAutoRaise(true);
+        connect(b, &QToolButton::clicked, this, slot);
+        componentButtons->addWidget(b);
+    }
+    componentButtons->addStretch();
+    side->addLayout(componentButtons);
+    m_unplacedTitle->setObjectName(u"vehicleUnplacedTitle"_s);
+    m_unplacedTitle->setWordWrap(true);
+    side->addWidget(m_unplacedTitle);
+    m_unplaced->setObjectName(u"vehicleUnplaced"_s);
+    m_unplaced->setAccessibleName(tr("Not in the vehicle yet"));
+    m_unplaced->setToolTip(tr("Click one to select it, then Place and click where it goes; the next one is selected "
+                              "after it. Double-click to select it and switch to Place."));
+    side->addWidget(m_unplaced, 1);
+    connect(m_componentList, &QListWidget::itemClicked, this, &VehicleView::selectListItem);
+    connect(m_componentList, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item) {
+        selectListItem(item);
+        editComponent();
+    });
+    connect(m_unplaced, &QListWidget::itemClicked, this, &VehicleView::selectListItem);
+    connect(m_unplaced, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item) {
+        selectListItem(item);
+        setTool(Tool::Place);
+    });
+    m_canvasArea->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_canvasArea->setObjectName(u"vehicleCanvas"_s);
 
     m_banner->setObjectName(u"vehicleBanner"_s);
     m_banner->setWordWrap(true);
@@ -214,7 +297,12 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     layout->addWidget(m_bar);
     layout->addWidget(m_harnessBar);
     layout->addWidget(m_banner);
-    layout->addStretch(1); // the canvas is painted below the bar and banner
+    auto *body = new QHBoxLayout;
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(0);
+    body->addWidget(m_canvasArea, 1); // the frame is painted here, below the bars
+    body->addWidget(m_side);
+    layout->addLayout(body, 1);
 
     connect(m_vehicle, &QComboBox::activated, this, &VehicleView::choosePackage);
     connect(m_section, &QComboBox::currentIndexChanged, this, [this] {
@@ -226,11 +314,24 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     HarnessModel *model = m_document->model();
     connect(model, &HarnessModel::harnessReset, this, &VehicleView::syncFromHarness);
     connect(model, &HarnessModel::infoChanged, this, &VehicleView::syncFromHarness);
-    connect(model, &HarnessModel::entityAdded, this, qOverload<>(&QWidget::update));
-    connect(model, &HarnessModel::entityChanged, this, qOverload<>(&QWidget::update));
-    connect(model, &HarnessModel::entityRemoved, this, qOverload<>(&QWidget::update));
-    if (m_selection)
-        connect(m_selection, &SelectionModel::selectionChanged, this, qOverload<>(&QWidget::update));
+    for (auto signal : {&HarnessModel::entityAdded, &HarnessModel::entityChanged, &HarnessModel::entityRemoved}) {
+        connect(model, signal, this, [this] {
+            update();
+            scheduleListRefresh();
+        });
+    }
+    connect(model, &HarnessModel::componentsChanged, this, [this] {
+        update();
+        scheduleListRefresh();
+    });
+    connect(model, &HarnessModel::harnessReset, this, &VehicleView::scheduleListRefresh);
+    if (m_selection) {
+        connect(m_selection, &SelectionModel::selectionChanged, this, [this] {
+            update();
+            syncListsToSelection();
+        });
+    }
+    refreshLists();
     reloadPackages();
 }
 
@@ -375,8 +476,8 @@ void VehicleView::setSeeThrough(bool on)
 
 QRect VehicleView::canvasRect() const
 {
-    const int top = m_banner->geometry().bottom() + 1;
-    return QRect(0, top, width(), std::max(1, height() - top));
+    const QRect r = m_canvasArea->geometry();
+    return r.isValid() && r.height() > 1 ? r : QRect(0, 0, std::max(1, width()), std::max(1, height()));
 }
 
 QVector3D VehicleView::eyePosition() const
@@ -532,11 +633,51 @@ void VehicleView::drawHarness(const vehicle::Package &package)
     }
     for (const calc::PanelCrossing &c : calc::panelCrossings(h, package))
         m_renderer.point(toQt(c.at), kCrossing, 12);
+
+    // Components being added: their boxes.
+    QSet<QString> clashing;
+    for (const calc::ComponentClash &c : calc::componentClashes(h, &package)) {
+        clashing.insert(c.componentId);
+        if (!c.factoryPart)
+            clashing.insert(c.otherId);
+    }
+    for (const Component &c : h.components) {
+        const auto box = calc::componentBox(c);
+        if (!box)
+            continue;
+        const QColor color = selection.components.contains(c.id) ? highlight
+                             : clashing.contains(c.id)             ? kClash
+                                                                   : kComponent;
+        QVector3D corner[8];
+        for (int i = 0; i < 8; ++i) {
+            QVector3D p = toQt(box->center);
+            p += toQt(box->axis[0]) * float((i & 1 ? 1 : -1) * box->half.x);
+            p += toQt(box->axis[1]) * float((i & 2 ? 1 : -1) * box->half.y);
+            p += toQt(box->axis[2]) * float((i & 4 ? 1 : -1) * box->half.z);
+            corner[i] = p;
+        }
+        static constexpr int kFaces[6][4] = {{0, 2, 6, 4}, {1, 5, 7, 3}, {0, 4, 5, 1},
+                                             {2, 3, 7, 6}, {0, 1, 3, 2}, {4, 6, 7, 5}};
+        for (const auto &f : kFaces)
+            m_renderer.polygon({corner[f[0]], corner[f[1]], corner[f[2]], corner[f[3]]}, color);
+    }
 }
 
 void VehicleView::labelHarness(QPainter &painter)
 {
     const Harness &h = m_document->model()->harness();
+    painter.setPen(kComponent.darker(140));
+    for (const Component &c : h.components) {
+        const auto box = calc::componentBox(c);
+        if (!box)
+            continue;
+        const vehicle::Vec3 top{box->center.x + box->axis[2].x * box->half.z, box->center.y + box->axis[2].y * box->half.z,
+                                box->center.z + box->axis[2].z * box->half.z};
+        if (!m_renderer.kept(toQt(top)))
+            continue;
+        if (const auto s = m_renderer.project(toQt(top)))
+            painter.drawText(*s + QPointF(-20, -8), c.sizeConfirmed ? c.name : tr("%1 [VERIFY]").arg(c.name));
+    }
     painter.setPen(kHarnessNode);
     for (const LayoutNode &n : h.layoutNodes) {
         if (!n.vehiclePos || n.type == LayoutNodeType::Branch || !m_renderer.kept(toQt(*n.vehiclePos)))
@@ -555,7 +696,24 @@ QString VehicleView::nodeName(const LayoutNode &node) const
         return s->label.isEmpty() ? tr("(unlabeled splice)") : s->label;
     if (const FreeEnd *f = model->find<FreeEnd>(node.refId))
         return f->label.isEmpty() ? tr("(unlabeled lead)") : f->label;
-    return tr("branch point");
+    // A branch point: named by what meets there, else by its segments.
+    QStringList items, segments;
+    for (const LayoutSegment &s : model->harness().layoutSegments) {
+        const QString other = s.nodeA == node.id ? s.nodeB : s.nodeB == node.id ? s.nodeA : QString();
+        if (other.isEmpty())
+            continue;
+        if (!s.label.isEmpty())
+            segments << s.label;
+        const LayoutNode *o = model->find<LayoutNode>(other);
+        if (o && o->type != LayoutNodeType::Branch)
+            items << nodeName(*o);
+    }
+    const QStringList &around = items.isEmpty() ? segments : items;
+    if (around.isEmpty())
+        return tr("branch point");
+    const QString shown = around.mid(0, 3).join(u", ");
+    return around.size() > 3 ? tr("branch point (%1 +%2)").arg(shown).arg(around.size() - 3)
+                             : tr("branch point (%1)").arg(shown);
 }
 
 QString VehicleView::segmentName(const LayoutSegment &segment) const
@@ -657,12 +815,14 @@ QString VehicleView::layoutSegmentAt(const QPointF &pos) const
     return best;
 }
 
-std::optional<vehicle::Vec3> VehicleView::surfaceAt(const QPointF &pos) const
+std::optional<VehicleView::Hit> VehicleView::hitAt(const QPointF &pos, const QString &skipComponent) const
 {
     const vehicle::Package *p = package();
     if (!p)
         return std::nullopt;
     const QSize size = canvasRect().size();
+    const auto [origin, dir] = rayAt(pos);
+    const vehicle::Vec3 toCamera = toVec(-dir);
     // A factory connection under the cursor: exactly there.
     if (m_layers & Connectors) {
         const vehicle::ConnectorSite *nearest = nullptr;
@@ -679,53 +839,182 @@ std::optional<vehicle::Vec3> VehicleView::surfaceAt(const QPointF &pos) const
             }
         }
         if (nearest)
-            return nearest->at;
+            return Hit{nearest->at, toCamera, nearest->name, true};
     }
-    const auto [origin, dir] = rayAt(pos);
     double best = std::numeric_limits<double>::max();
-    auto consider = [&](double t) {
-        if (t > 0 && t < best && keptByCut(origin + dir * float(t)))
+    Hit hit;
+    auto consider = [&](double t, const vehicle::Vec3 &normal, const QString &what) {
+        if (t > 0 && t < best && keptByCut(origin + dir * float(t))) {
             best = t;
+            hit = Hit{toVec(origin + dir * float(t)), normal, what, false};
+        }
     };
     if (m_layers & Body) {
         for (const vehicle::Panel &panel : p->panels) {
-            if (const auto t = calc::rayToPanel(*p, panel, toVec(origin), toVec(dir)))
-                consider(*t);
+            if (const auto t = calc::rayToPanel(*p, panel, toVec(origin), toVec(dir))) {
+                vehicle::Vec3 n = calc::panelNormal(*p, panel);
+                if (n.x * toCamera.x + n.y * toCamera.y + n.z * toCamera.z < 0)
+                    n = {-n.x, -n.y, -n.z};
+                consider(*t, n, panel.name.isEmpty() ? panel.id : panel.name);
+            }
         }
     }
+    // Boxes: the near face, or the inside of the far one where the near one is cut away.
+    auto considerBox = [&](const calc::Box &box, const QString &what) {
+        const auto through = calc::rayThroughBox(box, toVec(origin), toVec(dir));
+        if (!through)
+            return;
+        const auto &[in, out] = *through;
+        if (in.t > 0 && keptByCut(origin + dir * float(in.t)))
+            consider(in.t, in.normal, what);
+        else
+            consider(out.t, {-out.normal.x, -out.normal.y, -out.normal.z}, what);
+    };
     if (m_layers & Parts) {
-        for (const vehicle::Part &part : p->parts) {
-            // Slab test against the box; its far side counts where the near side is cut away.
-            double t0 = -std::numeric_limits<double>::max();
-            double t1 = std::numeric_limits<double>::max();
-            const QVector3D c = toQt(part.center);
-            const QVector3D half = toQt(part.size) / 2;
-            bool miss = false;
-            for (int axis = 0; axis < 3 && !miss; ++axis) {
-                const double o = origin[axis], d = dir[axis];
-                const double lo = c[axis] - half[axis], hi = c[axis] + half[axis];
-                if (std::abs(d) < 1e-12) {
-                    miss = o < lo || o > hi;
-                    continue;
-                }
-                double a = (lo - o) / d, b = (hi - o) / d;
-                if (a > b)
-                    std::swap(a, b);
-                t0 = std::max(t0, a);
-                t1 = std::min(t1, b);
-                miss = t0 > t1;
-            }
-            if (miss)
+        for (const vehicle::Part &part : p->parts)
+            considerBox(calc::partBox(part), part.name.isEmpty() ? part.id : part.name);
+    }
+    if (m_layers & NewHarness) {
+        for (const Component &c : m_document->model()->harness().components) {
+            if (c.id == skipComponent)
                 continue;
-            if (t0 > 0 && keptByCut(origin + dir * float(t0)))
-                consider(t0);
-            else
-                consider(t1);
+            if (const auto box = calc::componentBox(c))
+                considerBox(*box, c.name);
         }
     }
     if (best == std::numeric_limits<double>::max())
         return std::nullopt;
-    return toVec(origin + dir * float(std::max(0.0, best - kStandoffMm)));
+    return hit;
+}
+
+std::optional<vehicle::Vec3> VehicleView::surfaceAt(const QPointF &pos) const
+{
+    const auto hit = hitAt(pos);
+    if (!hit)
+        return std::nullopt;
+    if (hit->site)
+        return hit->at;
+    return vehicle::Vec3{hit->at.x + hit->normal.x * kStandoffMm, hit->at.y + hit->normal.y * kStandoffMm,
+                         hit->at.z + hit->normal.z * kStandoffMm};
+}
+
+QString VehicleView::componentAt(const QPointF &pos) const
+{
+    const auto [origin, dir] = rayAt(pos);
+    QString best;
+    double bestT = std::numeric_limits<double>::max();
+    for (const Component &c : m_document->model()->harness().components) {
+        const auto box = calc::componentBox(c);
+        if (!box)
+            continue;
+        if (const auto through = calc::rayThroughBox(*box, toVec(origin), toVec(dir))) {
+            const double t = through->first.t > 0 ? through->first.t : through->second.t;
+            if (t > 0 && t < bestT && keptByCut(origin + dir * float(t))) {
+                bestT = t;
+                best = c.id;
+            }
+        }
+    }
+    return best;
+}
+
+std::optional<std::pair<QString, QString>> VehicleView::crossingAt(const QPointF &pos) const
+{
+    const vehicle::Package *p = package();
+    if (!p)
+        return std::nullopt;
+    const QSize size = canvasRect().size();
+    const Harness &h = m_document->model()->harness();
+    std::optional<std::pair<QString, QString>> best;
+    double bestDistance = kPickPx + 2;
+    for (const LayoutSegment &s : h.layoutSegments) {
+        for (const calc::PanelCrossing &c : calc::segmentCrossings(h, s, *p)) {
+            if (const auto at = toScreen(toQt(c.at), size)) {
+                const double d = std::hypot(at->x() - pos.x(), at->y() - pos.y());
+                if (d <= bestDistance) {
+                    bestDistance = d;
+                    best = std::pair{s.id, c.panelId};
+                }
+            }
+        }
+    }
+    return best;
+}
+
+const Component *VehicleView::selectedComponent() const
+{
+    if (!m_selection || m_selection->selection().components.size() != 1)
+        return nullptr;
+    const QString id = *m_selection->selection().components.begin();
+    for (const Component &c : m_document->model()->harness().components) {
+        if (c.id == id)
+            return &c;
+    }
+    return nullptr;
+}
+
+const Component *VehicleView::componentHolding(const QString &connectorId) const
+{
+    if (connectorId.isEmpty())
+        return nullptr;
+    for (const Component &c : m_document->model()->harness().components) {
+        if (std::find(c.connectorIds.begin(), c.connectorIds.end(), connectorId) != c.connectorIds.end())
+            return &c;
+    }
+    return nullptr;
+}
+
+QUndoCommand *VehicleView::componentCommand(const Component &component, const QString &text)
+{
+    HarnessModel *model = m_document->model();
+    auto *macro = new QUndoCommand(text);
+    std::vector<Component> components = model->harness().components;
+    for (Component &c : components) {
+        if (c.id == component.id)
+            c = component;
+    }
+    new SetComponentsCommand(model, components, {}, macro);
+    // Its connectors' layout points onto its connector face.
+    const std::vector<vehicle::Vec3> at = calc::componentConnectorPoints(component);
+    for (size_t i = 0; i < at.size(); ++i) {
+        for (const LayoutNode &n : model->harness().layoutNodes) {
+            if (n.refId != component.connectorIds[i])
+                continue;
+            LayoutNode moved = n;
+            moved.vehiclePos = tidy(at[i]);
+            if (moved != n)
+                new UpdateEntityCommand<LayoutNode>(model, moved, {}, macro);
+        }
+    }
+    return macro;
+}
+
+bool VehicleView::placeComponent(Component component, const QPointF &pos)
+{
+    const auto hit = hitAt(pos, component.id);
+    if (!hit) {
+        emit statusMessage(tr("Click on a body panel, a factory component or a factory connection to place %1.")
+                               .arg(component.name));
+        return false;
+    }
+    const QString next = unplacedAfter(u"c:"_s + component.id);
+    Component placed = component;
+    placed.up = hit->normal;
+    placed.vehiclePos = tidy(calc::componentCenterOn(component.sizeMm, hit->at, hit->normal));
+    m_document->undoStack()->push(componentCommand(placed, tr("Place %1 in the vehicle").arg(component.name)));
+    QStringList connectors;
+    for (const QString &id : component.connectorIds) {
+        if (const Connector *c = m_document->model()->find<Connector>(id))
+            connectors << c->label;
+    }
+    const QString verify = component.sizeConfirmed ? QString() : tr(" Its size is not measured yet [VERIFY].");
+    emit statusMessage(connectors.isEmpty()
+                           ? tr("Placed %1 on the %2.%3").arg(component.name, hit->what, verify)
+                           : tr("Placed %1 on the %2, with %3 on it.%4")
+                                 .arg(component.name, hit->what, connectors.join(u", "), verify));
+    if (!next.isEmpty())
+        selectKey(next);
+    return true;
 }
 
 void VehicleView::setTool(Tool tool)
@@ -748,6 +1037,8 @@ bool VehicleView::clickAt(const QPointF &pos)
             selection.layoutNodes.insert(node);
         else if (const QString segment = layoutSegmentAt(pos); !segment.isEmpty())
             selection.layoutSegments.insert(segment);
+        else if (const QString component = componentAt(pos); !component.isEmpty())
+            selection.components.insert(component);
         m_selection->setSelection(selection);
         return !selection.isEmpty();
     }
@@ -757,11 +1048,19 @@ bool VehicleView::clickAt(const QPointF &pos)
     }
     QString why;
     if (m_tool == Tool::Place) {
+        if (const Component *component = selectedComponent())
+            return placeComponent(*component, pos);
         const LayoutNode *node = selectedNode(&why);
         if (!node) {
             emit statusMessage(why);
             return false;
         }
+        if (const Component *holder = componentHolding(node->refId)) {
+            emit statusMessage(tr("%1 is on the component %2: place %2, and its connectors go with it.")
+                                   .arg(nodeName(*node), holder->name));
+            return false;
+        }
+        const QString next = unplacedAfter(u"n:"_s + node->id);
         const auto at = surfaceAt(pos);
         if (!at) {
             emit statusMessage(tr("Click on a body panel, a factory component or a factory connection to place %1.")
@@ -778,6 +1077,8 @@ bool VehicleView::clickAt(const QPointF &pos)
                                .arg(placed.vehiclePos->x, 0, 'f', 0)
                                .arg(placed.vehiclePos->y, 0, 'f', 0)
                                .arg(placed.vehiclePos->z, 0, 'f', 0));
+        if (!next.isEmpty())
+            selectKey(next);
         return true;
     }
     const LayoutSegment *segment = selectedSegment(&why);
@@ -811,6 +1112,32 @@ bool VehicleView::clickAt(const QPointF &pos)
 void VehicleView::clearSelected()
 {
     HarnessModel *model = m_document->model();
+    if (const Component *component = selectedComponent()) {
+        if (!component->vehiclePos) {
+            emit statusMessage(tr("%1 is not placed in the vehicle.").arg(component->name));
+            return;
+        }
+        auto *macro = new QUndoCommand(tr("Take %1 out of the vehicle").arg(component->name));
+        Component out = *component;
+        out.vehiclePos.reset();
+        std::vector<Component> components = model->harness().components;
+        for (Component &c : components) {
+            if (c.id == out.id)
+                c = out;
+        }
+        new SetComponentsCommand(model, components, {}, macro);
+        for (const LayoutNode &n : model->harness().layoutNodes) {
+            if (n.vehiclePos && componentHolding(n.refId) == component) {
+                LayoutNode cleared = n;
+                cleared.vehiclePos.reset();
+                new UpdateEntityCommand<LayoutNode>(model, cleared, {}, macro);
+            }
+        }
+        const QString name = component->name;
+        m_document->undoStack()->push(macro);
+        emit statusMessage(tr("Took %1 and its connectors out of the vehicle.").arg(name));
+        return;
+    }
     QString why;
     if (const LayoutSegment *segment = selectedSegment(&why)) {
         if (segment->vehiclePath.empty() && segment->grommetPanels.isEmpty()) {
@@ -820,9 +1147,10 @@ void VehicleView::clearSelected()
         LayoutSegment cleared = *segment;
         cleared.vehiclePath.clear();
         cleared.grommetPanels.clear();
-        m_document->undoStack()->push(new UpdateEntityCommand<LayoutSegment>(
-            model, cleared, tr("Clear the vehicle route of %1").arg(segmentName(*segment))));
-        emit statusMessage(tr("Cleared the route and grommets of %1.").arg(segmentName(*segment)));
+        const QString name = segmentName(*segment); // before the model changes
+        m_document->undoStack()->push(
+            new UpdateEntityCommand<LayoutSegment>(model, cleared, tr("Clear the vehicle route of %1").arg(name)));
+        emit statusMessage(tr("Cleared the route and grommets of %1.").arg(name));
         return;
     }
     const LayoutNode *node = selectedNode(&why);
@@ -834,11 +1162,16 @@ void VehicleView::clearSelected()
         emit statusMessage(tr("%1 is not placed in the vehicle.").arg(nodeName(*node)));
         return;
     }
+    if (const Component *holder = componentHolding(node->refId)) {
+        emit statusMessage(tr("%1 is on the component %2: take %2 out instead.").arg(nodeName(*node), holder->name));
+        return;
+    }
     LayoutNode cleared = *node;
     cleared.vehiclePos.reset();
+    const QString name = nodeName(*node); // before the model changes
     m_document->undoStack()->push(
-        new UpdateEntityCommand<LayoutNode>(model, cleared, tr("Take %1 out of the vehicle").arg(nodeName(*node))));
-    emit statusMessage(tr("Took %1 out of the vehicle.").arg(nodeName(*node)));
+        new UpdateEntityCommand<LayoutNode>(model, cleared, tr("Take %1 out of the vehicle").arg(name)));
+    emit statusMessage(tr("Took %1 out of the vehicle.").arg(name));
 }
 
 void VehicleView::markGrommets()
@@ -867,9 +1200,287 @@ void VehicleView::markGrommets()
                                : tr("%1 already has its grommets marked.").arg(segmentName(*segment)));
         return;
     }
-    m_document->undoStack()->push(new UpdateEntityCommand<LayoutSegment>(
-        m_document->model(), marked, tr("Grommet %1").arg(segmentName(*segment))));
-    emit statusMessage(tr("Marked a grommet where %1 goes through the %2.").arg(segmentName(*segment), names.join(u", ")));
+    const QString name = segmentName(*segment); // before the model changes
+    m_document->undoStack()->push(
+        new UpdateEntityCommand<LayoutSegment>(m_document->model(), marked, tr("Grommet %1").arg(name)));
+    emit statusMessage(tr("Marked a grommet where %1 goes through the %2.").arg(name, names.join(u", ")));
+}
+
+void VehicleView::markGrommet(const QString &segmentId, const QString &panelId)
+{
+    const LayoutSegment *segment = m_document->model()->find<LayoutSegment>(segmentId);
+    const vehicle::Package *p = package();
+    if (!segment || !p)
+        return;
+    QString panelName = panelId;
+    for (const vehicle::Panel &panel : p->panels) {
+        if (panel.id == panelId && !panel.name.isEmpty())
+            panelName = panel.name;
+    }
+    if (segment->grommetPanels.contains(panelId)) {
+        emit statusMessage(tr("%1 already has a grommet in the %2.").arg(segmentName(*segment), panelName));
+        return;
+    }
+    LayoutSegment marked = *segment;
+    marked.grommetPanels << panelId;
+    const QString name = segmentName(*segment); // before the model changes
+    m_document->undoStack()->push(
+        new UpdateEntityCommand<LayoutSegment>(m_document->model(), marked, tr("Grommet %1").arg(name)));
+    emit statusMessage(tr("Marked a grommet where %1 goes through the %2.").arg(name, panelName));
+}
+
+void VehicleView::addComponent()
+{
+    HarnessModel *model = m_document->model();
+    Component fresh;
+    fresh.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    // Selected connectors that are on no component yet go on it to start with.
+    if (m_selection) {
+        for (const Connector &c : model->harness().connectors) {
+            if (m_selection->selection().connectors.contains(c.id) && !componentHolding(c.id))
+                fresh.connectorIds.push_back(c.id);
+        }
+    }
+    ComponentDialog dialog(model->harness(), fresh, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    const Component added = dialog.component();
+    std::vector<Component> components = model->harness().components;
+    components.push_back(added);
+    m_document->undoStack()->push(new SetComponentsCommand(model, components, tr("Add component %1").arg(added.name)));
+    if (m_selection) {
+        Selection s;
+        s.components = {added.id};
+        m_selection->setSelection(s);
+    }
+    emit statusMessage(tr("Added %1. Choose Place and click where it goes.").arg(added.name));
+}
+
+void VehicleView::editComponent()
+{
+    const Component *component = selectedComponent();
+    if (!component) {
+        emit statusMessage(tr("Select a component (in the list or the view)."));
+        return;
+    }
+    ComponentDialog dialog(m_document->model()->harness(), *component, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    Component edited = dialog.component();
+    if (edited == *component)
+        return;
+    if (edited.vehiclePos) { // keep its bottom on the surface it mounts on
+        vehicle::Vec3 axes[3];
+        calc::componentAxes(edited.up, edited.turnDeg, axes);
+        const double rise = (edited.sizeMm.z - component->sizeMm.z) / 2;
+        edited.vehiclePos = tidy({edited.vehiclePos->x + axes[2].x * rise, edited.vehiclePos->y + axes[2].y * rise,
+                                  edited.vehiclePos->z + axes[2].z * rise});
+    }
+    m_document->undoStack()->push(componentCommand(edited, tr("Edit component %1").arg(edited.name)));
+}
+
+void VehicleView::turnComponent()
+{
+    const Component *component = selectedComponent();
+    if (!component) {
+        emit statusMessage(tr("Select a component (in the list or the view)."));
+        return;
+    }
+    Component turned = *component;
+    turned.turnDeg = std::fmod(turned.turnDeg + 90, 360);
+    m_document->undoStack()->push(componentCommand(turned, tr("Turn %1").arg(turned.name)));
+}
+
+void VehicleView::removeComponent()
+{
+    const Component *component = selectedComponent();
+    if (!component) {
+        emit statusMessage(tr("Select a component (in the list or the view)."));
+        return;
+    }
+    const QString name = component->name;
+    std::vector<Component> components = m_document->model()->harness().components;
+    std::erase_if(components, [&](const Component &c) { return c.id == component->id; });
+    m_document->undoStack()->push(
+        new SetComponentsCommand(m_document->model(), components, tr("Remove component %1").arg(name)));
+    emit statusMessage(tr("Removed %1; its connectors stay where they are.").arg(name));
+}
+
+QMenu *VehicleView::contextMenuFor(const QPointF &pos)
+{
+    auto *menu = new QMenu(this);
+    const Harness &h = m_document->model()->harness();
+    auto select = [this](Selection s) {
+        if (m_selection)
+            m_selection->setSelection(s);
+    };
+    Selection s;
+    if (const auto crossing = crossingAt(pos)) {
+        const auto [segmentId, panelId] = *crossing;
+        s.layoutSegments = {segmentId};
+        select(s);
+        QString panelName = panelId;
+        for (const vehicle::Panel &panel : package()->panels) {
+            if (panel.id == panelId && !panel.name.isEmpty())
+                panelName = panel.name;
+        }
+        menu->addAction(tr("Insert Bulkhead at the %1...").arg(panelName), this,
+                        [this, segmentId, panelId] { emit insertBulkheadRequested(segmentId, panelId); });
+        menu->addAction(tr("Grommet at the %1").arg(panelName), this,
+                        [this, segmentId, panelId] { markGrommet(segmentId, panelId); });
+        menu->addSeparator();
+        menu->addAction(tr("Clear Route"), this, &VehicleView::clearSelected);
+    } else if (const QString node = layoutNodeAt(pos); !node.isEmpty()) {
+        s.layoutNodes = {node};
+        select(s);
+        menu->addAction(tr("Take Out of the Vehicle"), this, &VehicleView::clearSelected);
+    } else if (const QString segment = layoutSegmentAt(pos); !segment.isEmpty()) {
+        s.layoutSegments = {segment};
+        select(s);
+        menu->addAction(tr("Insert Bulkhead..."), this, [this, segment] { emit insertBulkheadRequested(segment, {}); });
+        menu->addAction(tr("Grommet Wherever It Goes Through a Panel"), this, &VehicleView::markGrommets);
+        menu->addAction(tr("Clear Route"), this, &VehicleView::clearSelected);
+    } else if (const QString component = componentAt(pos); !component.isEmpty()) {
+        s.components = {component};
+        select(s);
+        menu->addAction(tr("Edit Component..."), this, &VehicleView::editComponent);
+        menu->addAction(tr("Turn 90°"), this, &VehicleView::turnComponent);
+        menu->addAction(tr("Take Out of the Vehicle"), this, &VehicleView::clearSelected);
+        menu->addAction(tr("Remove Component"), this, &VehicleView::removeComponent);
+    }
+    if (!menu->isEmpty())
+        menu->addSeparator();
+    menu->addAction(tr("Add Component..."), this, &VehicleView::addComponent);
+    Q_UNUSED(h);
+    return menu;
+}
+
+void VehicleView::scheduleListRefresh()
+{
+    if (m_listPending)
+        return;
+    m_listPending = true;
+    QTimer::singleShot(0, this, &VehicleView::refreshLists);
+}
+
+void VehicleView::refreshLists()
+{
+    m_listPending = false;
+    m_syncingLists = true;
+    const Harness &h = m_document->model()->harness();
+    m_componentList->clear();
+    m_unplaced->clear();
+    auto add = [](QListWidget *list, const QString &text, const QString &key, const QString &tip = {}) {
+        auto *item = new QListWidgetItem(text, list);
+        item->setData(Qt::UserRole, key);
+        item->setToolTip(tip);
+    };
+    for (const Component &c : h.components) {
+        QString text = c.vehiclePos ? c.name : tr("%1 (not placed)").arg(c.name);
+        if (!c.sizeConfirmed)
+            text += tr(" [VERIFY]");
+        add(m_componentList, text, u"c:"_s + c.id,
+            c.sizeSource.isEmpty() ? tr("Size: no source given") : tr("Size from: %1").arg(c.sizeSource));
+    }
+    int count = 0;
+    for (const Component &c : h.components) {
+        if (!c.vehiclePos) {
+            add(m_unplaced, tr("%1 (component)").arg(c.name), u"c:"_s + c.id);
+            ++count;
+        }
+    }
+    // Then the layout points: connectors, splices, leads, branch points, by name.
+    std::vector<std::pair<int, std::pair<QString, QString>>> points;
+    for (const LayoutNode &n : h.layoutNodes) {
+        if (n.vehiclePos || componentHolding(n.refId))
+            continue;
+        const int order = n.type == LayoutNodeType::Connector ? 0
+                          : n.type == LayoutNodeType::Splice  ? 1
+                          : n.type == LayoutNodeType::Branch  ? 3
+                                                              : 2;
+        points.push_back({order, {nodeName(n), n.id}});
+    }
+    std::stable_sort(points.begin(), points.end(), [](const auto &a, const auto &b) {
+        return a.first != b.first ? a.first < b.first : a.second.first.localeAwareCompare(b.second.first) < 0;
+    });
+    for (const auto &[order, item] : points)
+        add(m_unplaced, item.first, u"n:"_s + item.second);
+    count += int(points.size());
+    m_unplacedTitle->setText(count ? tr("Not in the vehicle yet (%1)").arg(count)
+                                   : tr("Everything is in the vehicle."));
+    m_syncingLists = false;
+    syncListsToSelection();
+}
+
+QString VehicleView::selectionKey() const
+{
+    if (const Component *c = selectedComponent())
+        return u"c:"_s + c->id;
+    QString why;
+    if (const LayoutNode *n = selectedNode(&why))
+        return u"n:"_s + n->id;
+    return {};
+}
+
+void VehicleView::syncListsToSelection()
+{
+    if (m_syncingLists)
+        return;
+    const QString key = selectionKey();
+    for (QListWidget *list : {m_componentList, m_unplaced}) {
+        QListWidgetItem *match = nullptr;
+        for (int i = 0; i < list->count() && !key.isEmpty(); ++i) {
+            if (list->item(i)->data(Qt::UserRole).toString() == key)
+                match = list->item(i);
+        }
+        const QSignalBlocker block(list);
+        if (match) {
+            list->setCurrentItem(match);
+            list->scrollToItem(match);
+        } else {
+            list->clearSelection();
+            list->setCurrentItem(nullptr);
+        }
+    }
+}
+
+void VehicleView::selectListItem(QListWidgetItem *item)
+{
+    if (item)
+        selectKey(item->data(Qt::UserRole).toString());
+}
+
+QString VehicleView::unplacedAfter(const QString &key) const
+{
+    for (int i = 0; i < m_unplaced->count(); ++i) {
+        if (m_unplaced->item(i)->data(Qt::UserRole).toString() != key)
+            continue;
+        if (i + 1 < m_unplaced->count())
+            return m_unplaced->item(i + 1)->data(Qt::UserRole).toString();
+        return i > 0 ? m_unplaced->item(0)->data(Qt::UserRole).toString() : QString();
+    }
+    return {}; // it was not waiting to go in: nothing to move on to
+}
+
+void VehicleView::selectKey(const QString &key)
+{
+    if (!m_selection)
+        return;
+    HarnessModel *model = m_document->model();
+    Selection s;
+    const QString id = key.mid(2);
+    if (key.startsWith(u"c:")) {
+        s.components = {id};
+    } else if (const LayoutNode *n = model->find<LayoutNode>(id)) {
+        s.layoutNodes = {id};
+        if (model->find<Connector>(n->refId))
+            s.connectors = {n->refId};
+        else if (model->find<Splice>(n->refId))
+            s.splices = {n->refId};
+        else if (model->find<FreeEnd>(n->refId))
+            s.freeEnds = {n->refId};
+    }
+    m_selection->setSelection(s);
 }
 
 void VehicleView::lengthsFromRoutes()
@@ -953,10 +1564,19 @@ void VehicleView::mouseMoveEvent(QMouseEvent *event)
 void VehicleView::mouseReleaseEvent(QMouseEvent *event)
 {
     const bool click = !m_dragged && !m_panning && event->button() == Qt::LeftButton;
+    const bool menu = !m_dragged && event->button() == Qt::RightButton;
     m_panning = false;
     m_dragged = false;
-    if (click && canvasRect().contains(m_pressPos))
-        clickAt(QPointF(m_pressPos - canvasRect().topLeft()));
+    if (canvasRect().contains(m_pressPos)) {
+        const QPointF pos(m_pressPos - canvasRect().topLeft());
+        if (click) {
+            clickAt(pos);
+        } else if (menu) {
+            QMenu *m = contextMenuFor(pos);
+            m->setAttribute(Qt::WA_DeleteOnClose);
+            m->popup(event->globalPosition().toPoint());
+        }
+    }
     event->accept();
 }
 

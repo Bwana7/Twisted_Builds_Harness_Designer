@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Document.h"
+#include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "layout/LayoutView.h"
@@ -10,6 +11,8 @@
 
 #include <QApplication>
 #include <QLabel>
+#include <QListWidget>
+#include <QMenu>
 #include <QSignalSpy>
 #include <QSettings>
 #include <QStandardPaths>
@@ -342,6 +345,164 @@ private slots:
         BulkheadDialog without(doc.model(), u"s1"_s);
         QVERIFY(without.placement().panel.isEmpty());
         QVERIFY(!without.placement().vehicleAlongMm);
+    }
+
+    void componentsListAndMenu()
+    {
+        // The demo body (made-up geometry), seen from above and cut away above 810 mm.
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.resize(1200, 760);
+        editor.show();
+        editor.showVehicle(true);
+        VehicleView *view = editor.vehicleView();
+        QSignalSpy status(view, &VehicleView::statusMessage);
+        auto lastStatus = [&] { return status.isEmpty() ? QString() : status.last().at(0).toString(); };
+
+        Harness h;
+        for (const auto &[id, label] : {std::pair{u"ecu"_s, u"ECU-MAIN"_s}, std::pair{u"ms3x"_s, u"MS3X"_s},
+                                        std::pair{u"sensor"_s, u"SENSOR"_s}}) {
+            Connector c;
+            c.id = id;
+            c.label = label;
+            h.connectors.push_back(c);
+        }
+        h.layoutNodes = {LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"ecu"_s, QPointF(0, 0), {}, {}},
+                         LayoutNode{u"n2"_s, LayoutNodeType::Connector, u"ms3x"_s, QPointF(0, 50), {}, {}},
+                         LayoutNode{u"n3"_s, LayoutNodeType::Connector, u"sensor"_s, QPointF(500, 0), {}, {}},
+                         LayoutNode{u"b1"_s, LayoutNodeType::Branch, {}, QPointF(200, 0), {}, {}}};
+        for (const auto &[id, a, b] : {std::tuple{u"s1"_s, u"n1"_s, u"b1"_s}, std::tuple{u"s2"_s, u"n2"_s, u"b1"_s},
+                                       std::tuple{u"s3"_s, u"b1"_s, u"n3"_s}}) {
+            LayoutSegment seg;
+            seg.id = id;
+            seg.nodeA = a;
+            seg.nodeB = b;
+            h.layoutSegments.push_back(seg);
+        }
+        Component ecu; // a made-up size for the test
+        ecu.id = u"ecu-box"_s;
+        ecu.name = u"ECU"_s;
+        ecu.sizeMm = {200, 150, 40};
+        ecu.connectorIds = {u"ecu"_s, u"ms3x"_s};
+        h.components = {ecu};
+        h.info.vehiclePackage = u"demo-body"_s;
+        doc.model()->reset(h);
+        view->setPreset(VehicleView::Preset::Top);
+        view->fit();
+        const auto [lo, hi] = view->package()->bounds();
+        view->setSection(VehicleView::Section::Height, (810 - lo.z) / (hi.z - lo.z));
+        QCoreApplication::processEvents();
+
+        // The list: the component, then the points not on it, branch points named by what
+        // meets there. Connectors on the component are not listed on their own.
+        auto *unplaced = view->findChild<QListWidget *>(u"vehicleUnplaced"_s);
+        auto *title = view->findChild<QLabel *>(u"vehicleUnplacedTitle"_s);
+        auto *components = view->findChild<QListWidget *>(u"vehicleComponents"_s);
+        QVERIFY(unplaced && title && components);
+        QStringList texts;
+        for (int i = 0; i < unplaced->count(); ++i)
+            texts << unplaced->item(i)->text();
+        QCOMPARE(texts, (QStringList{u"ECU (component)"_s, u"SENSOR"_s, u"branch point (ECU-MAIN, MS3X, SENSOR)"_s}));
+        QCOMPARE(title->text(), u"Not in the vehicle yet (3)"_s);
+        QCOMPARE(components->count(), 1);
+        QCOMPARE(components->item(0)->text(), u"ECU (not placed) [VERIFY]"_s);
+
+        // Clicking the first selects the component; Place puts it on the front compartment
+        // floor (z 450): its bottom on the floor, its connectors on its end, and the next
+        // item in the list selected.
+        QTest::mouseClick(unplaced->viewport(), Qt::LeftButton, {}, unplaced->visualItemRect(unplaced->item(0)).center());
+        QCOMPARE(selection.selection().components, QSet<QString>{u"ecu-box"_s});
+        view->setTool(VehicleView::Tool::Place);
+        QVERIFY(view->clickAt(*view->toCanvas({600, -200, 450})));
+        const Component *placed = &doc.model()->harness().components[0];
+        QVERIFY(placed->vehiclePos && near(*placed->vehiclePos, {600, -200, 470}, 3));
+        QVERIFY(near(placed->up, {0, 0, 1}, 1e-9));
+        std::vector<vehicle::Vec3> at = calc::componentConnectorPoints(*placed);
+        QVERIFY(near(*doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos, at[0], 0.1));
+        QVERIFY(near(*doc.model()->find<LayoutNode>(u"n2"_s)->vehiclePos, at[1], 0.1));
+        QVERIFY(near(at[0], {700, -237.5, 470}, 3));
+        QVERIFY2(lastStatus().startsWith(u"Placed ECU on the Front compartment floor, with ECU-MAIN, MS3X on it."_s),
+                 qPrintable(lastStatus()));
+        QVERIFY(lastStatus().contains(u"[VERIFY]"_s));
+        QCOMPARE(selection.selection().layoutNodes, QSet<QString>{u"n3"_s}); // SENSOR, next in the list
+        QCOMPARE(doc.undoStack()->count(), 1); // the box and its connectors: one step
+        QCoreApplication::processEvents();
+        QCOMPARE(unplaced->count(), 2);
+
+        // SENSOR on the fuse panel, then the branch point on the front floor: done.
+        QVERIFY(view->clickAt(*view->toCanvas({1150, -450, 770})));
+        QCOMPARE(selection.selection().layoutNodes, QSet<QString>{u"b1"_s});
+        QCoreApplication::processEvents();
+        QVERIFY(view->clickAt(*view->toCanvas({900, -200, 450})));
+        QCoreApplication::processEvents();
+        QCOMPARE(unplaced->count(), 0);
+        QCOMPARE(title->text(), u"Everything is in the vehicle."_s);
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 1); // s3
+
+        // A connector on the component goes where the component goes.
+        Selection s;
+        s.connectors = {u"ecu"_s};
+        selection.setSelection(s);
+        QVERIFY(!view->clickAt(*view->toCanvas({300, 0, 450})));
+        QVERIFY2(lastStatus().contains(u"is on the component ECU"_s), qPrintable(lastStatus()));
+
+        // Turning the component moves its connectors with it.
+        s = {};
+        s.components = {u"ecu-box"_s};
+        selection.setSelection(s);
+        view->turnComponent();
+        placed = &doc.model()->harness().components[0];
+        QCOMPARE(placed->turnDeg, 90.0);
+        at = calc::componentConnectorPoints(*placed);
+        QVERIFY(near(*doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos, at[0], 0.1));
+        QVERIFY(std::abs(at[0].y - (placed->vehiclePos->y + 100)) < 0.01); // its end now faces +y
+
+        // The right-click menu at the red marker: bulkhead or grommet there.
+        const std::vector<calc::PanelCrossing> crossings =
+            calc::panelCrossings(doc.model()->harness(), *view->package());
+        QCOMPARE(crossings.size(), size_t(1));
+        QSignalSpy bulkhead(view, &VehicleView::insertBulkheadRequested);
+        std::unique_ptr<QMenu> menu(view->contextMenuFor(*view->toCanvas(crossings[0].at)));
+        QCOMPARE(selection.selection().layoutSegments, QSet<QString>{u"s3"_s});
+        QStringList actions;
+        for (QAction *a : menu->actions()) {
+            if (!a->isSeparator())
+                actions << a->text();
+        }
+        QCOMPARE(actions, (QStringList{u"Insert Bulkhead at the Firewall..."_s, u"Grommet at the Firewall"_s,
+                                       u"Clear Route"_s, u"Add Component..."_s}));
+        menu->actions()[0]->trigger();
+        QCOMPARE(bulkhead.count(), 1);
+        QCOMPARE(bulkhead.last().at(0).toString(), u"s3"_s);
+        QCOMPARE(bulkhead.last().at(1).toString(), u"firewall"_s);
+        menu->actions()[1]->trigger();
+        QCOMPARE(doc.model()->find<LayoutSegment>(u"s3"_s)->grommetPanels, QStringList{u"firewall"_s});
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 0);
+
+        // On the component: its own menu.
+        placed = &doc.model()->harness().components[0];
+        menu.reset(view->contextMenuFor(*view->toCanvas(*placed->vehiclePos)));
+        QCOMPARE(selection.selection().components, QSet<QString>{u"ecu-box"_s});
+        QCOMPARE(menu->actions()[0]->text(), u"Edit Component..."_s);
+
+        // Taking the component out takes its connectors out too; one undo step puts them back.
+        const int steps = doc.undoStack()->count();
+        view->clearSelected();
+        QVERIFY(!doc.model()->harness().components[0].vehiclePos);
+        QVERIFY(!doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos);
+        QVERIFY(!doc.model()->find<LayoutNode>(u"n2"_s)->vehiclePos);
+        QCOMPARE(doc.undoStack()->count(), steps + 1);
+        QCoreApplication::processEvents();
+        QCOMPARE(unplaced->item(0)->text(), u"ECU (component)"_s);
+        doc.undoStack()->undo();
+        QVERIFY(doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos);
+
+        // Removing it leaves its connectors where they are.
+        view->removeComponent();
+        QVERIFY(doc.model()->harness().components.empty());
+        QVERIFY(doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos);
+        QVERIFY(selection.selection().components.isEmpty());
     }
 };
 

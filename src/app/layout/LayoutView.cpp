@@ -1100,6 +1100,7 @@ LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidge
     outer->addWidget(m_viewTabs);
     outer->addWidget(m_stack, 1);
 
+    m_unplaced->setObjectName(QStringLiteral("layoutUnplaced"));
     m_unplaced->setAccessibleName(tr("Items not in the layout yet"));
     m_unplaced->setSelectionMode(QAbstractItemView::ExtendedSelection);
     connect(m_unplaced, &QListWidget::itemActivated, this,

@@ -188,7 +188,9 @@ struct Problem
         ModuleCrossing, // itemId: the wire, whose ends are in two modules
         UnknownModule,  // itemId: the connector, splice or free end naming a missing module
         MateMismatch,   // itemId: the connector whose mate is missing, one-sided or does not fit
-        PanelCrossing   // itemId: the layout segment routed through a body panel (vehicle view)
+        PanelCrossing,  // itemId: the layout segment routed through a body panel (vehicle view)
+        ComponentClash, // itemId: a component that runs into a factory component or another one
+        ComponentConnector // itemId: a component listing a connector that is missing or on another
     };
     // Error: the harness cannot be built as drawn. Warning: it can, but should be looked at.
     // Incomplete: a check is waiting on data (a length, a setting).
@@ -222,7 +224,9 @@ struct Problem
 // mating cavity is an error; the same gender or a different cavity count, a warning.
 //
 // With the harness's vehicle package: a segment routed through a body panel with no bulkhead
-// or grommet there is an error (PanelCrossing, see calc::panelCrossings).
+// or grommet there is an error (PanelCrossing, see calc::panelCrossings), and a component
+// that runs into a factory component a warning (ComponentClash; components running into each
+// other are one without the package too).
 std::vector<Problem> findProblems(const Harness &harness, const Library &library,
                                   const vehicle::Package *package = nullptr);
 

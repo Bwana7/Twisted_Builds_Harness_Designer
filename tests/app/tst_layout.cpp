@@ -182,7 +182,7 @@ private slots:
         editor.resize(1200, 800);
         editor.show();
         QTest::qWait(1);
-        auto *list = editor.findChild<QListWidget *>();
+        auto *list = editor.findChild<QListWidget *>(u"layoutUnplaced"_s);
         QVERIFY(list);
         // Sample has 3 connectors, 1 splice and 1 free end: 5 refs, at most 8, so one run.
         const int expected = int(layoutRefs(document.model()->harness()).size());

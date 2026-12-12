@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "calc/VehicleFit.h"
+#include "calc/WireLength.h"
+#include "model/Library.h"
+
+#include <QTest>
+
+#include <cmath>
+
+using namespace tbh;
+using namespace tbh::calc;
+using namespace Qt::StringLiterals;
+using vehicle::Vec3;
+
+namespace {
+
+bool near(const Vec3 &a, const Vec3 &b, double tolerance = 1e-6)
+{
+    return std::abs(a.x - b.x) <= tolerance && std::abs(a.y - b.y) <= tolerance && std::abs(a.z - b.z) <= tolerance;
+}
+
+// A 200 x 100 x 40 box (made-up test numbers) with two connectors.
+Component ecuBox()
+{
+    Component c;
+    c.id = u"ecu"_s;
+    c.name = u"ECU"_s;
+    c.sizeMm = {200, 100, 40};
+    c.connectorIds = {u"main"_s, u"aux"_s};
+    return c;
+}
+
+} // namespace
+
+class TestVehicleFit : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void axesFromWhereItMounts()
+    {
+        Vec3 axes[3];
+        // On a floor: length along the vehicle's x.
+        componentAxes({0, 0, 1}, 0, axes);
+        QVERIFY(near(axes[0], {1, 0, 0}) && near(axes[1], {0, 1, 0}) && near(axes[2], {0, 0, 1}));
+        // On a firewall facing forward (-x): length runs level, across the car.
+        componentAxes({-1, 0, 0}, 0, axes);
+        QVERIFY(near(axes[2], {-1, 0, 0}));
+        QVERIFY(std::abs(axes[0].z) < 1e-9); // level
+        QVERIFY(std::abs(std::abs(axes[0].y) - 1) < 1e-9);
+        // Turned 90 degrees on the floor: length along y.
+        componentAxes({0, 0, 1}, 90, axes);
+        QVERIFY(near(axes[0], {0, 1, 0}, 1e-9) && near(axes[1], {-1, 0, 0}, 1e-9));
+    }
+
+    void connectorsSitOnTheirFace()
+    {
+        Component c = ecuBox();
+        QVERIFY(componentConnectorPoints(c).empty()); // not placed
+        // Set on a floor at z 450: its center is half its height up.
+        c.vehiclePos = componentCenterOn(c.sizeMm, {500, 0, 450}, {0, 0, 1});
+        QVERIFY(near(*c.vehiclePos, {500, 0, 470}));
+        // End face (+x): x 600, spread across the 100 mm width at its quarters, mid height.
+        std::vector<Vec3> at = componentConnectorPoints(c);
+        QCOMPARE(at.size(), size_t(2));
+        QVERIFY(near(at[0], {600, -25, 470}));
+        QVERIFY(near(at[1], {600, 25, 470}));
+        // Top face: z 490, spread along the length.
+        c.connectorFace = ComponentFace::Top;
+        at = componentConnectorPoints(c);
+        QVERIFY(near(at[0], {450, 0, 490}) && near(at[1], {550, 0, 490}));
+        // Other end: x 400.
+        c.connectorFace = ComponentFace::OtherEnd;
+        QVERIFY(near(componentConnectorPoints(c)[0], {400, -25, 470}));
+    }
+
+    void boxesThatRunIntoEachOther()
+    {
+        Box a;
+        a.center = {0, 0, 0};
+        a.half = {100, 50, 20};
+        Box b = a;
+        b.center = {150, 0, 0}; // overlaps 50 mm in x
+        QVERIFY(boxesOverlap(a, b));
+        b.center = {200, 0, 0}; // faces touch: mounted against it, not into it
+        QVERIFY(!boxesOverlap(a, b));
+        b.center = {300, 0, 0};
+        QVERIFY(!boxesOverlap(a, b));
+        // A 100 mm square turned 45 degrees off a's corner (100, 50): its near edge is the line
+        // x + y = cx + cy - 70.7. At (105, 55) that is 89.3, short of the corner's 150: overlap.
+        Component turned = ecuBox();
+        turned.sizeMm = {100, 100, 40};
+        turned.vehiclePos = Vec3{105, 55, 0};
+        turned.turnDeg = 45;
+        QVERIFY(boxesOverlap(a, *componentBox(turned)));
+        // At (140, 100) the edge is at 169.3: clear, though its x and y spans both overlap a's.
+        turned.vehiclePos = Vec3{140, 100, 0};
+        QVERIFY(!boxesOverlap(a, *componentBox(turned)));
+    }
+
+    void raysThroughBoxes()
+    {
+        Box b;
+        b.center = {1000, 0, 0};
+        b.half = {100, 50, 50};
+        const auto hit = rayThroughBox(b, {0, 0, 0}, {1, 0, 0});
+        QVERIFY(hit);
+        QCOMPARE(hit->first.t, 900.0);
+        QVERIFY(near(hit->first.normal, {-1, 0, 0}));
+        QCOMPARE(hit->second.t, 1100.0);
+        QVERIFY(near(hit->second.normal, {1, 0, 0}));
+        QVERIFY(!rayThroughBox(b, {0, 0, 0}, {0, 1, 0}));
+        QVERIFY(!rayThroughBox(b, {0, 200, 0}, {1, 0, 0}));
+    }
+
+    void clashesAndConnectorProblems()
+    {
+        vehicle::Package body;
+        vehicle::Part heater;
+        heater.id = u"heater"_s;
+        heater.name = u"Heater box"_s;
+        heater.center = {1090, 300, 700};
+        heater.size = {160, 300, 250};
+        body.parts = {heater};
+        Harness h;
+        Connector main, aux;
+        main.id = u"main"_s;
+        main.label = u"ECU-MAIN"_s;
+        aux.id = u"aux"_s;
+        aux.label = u"MS3X"_s;
+        h.connectors = {main, aux};
+        Component ecu = ecuBox();
+        ecu.vehiclePos = Vec3{1090, 300, 600}; // inside the heater box
+        h.components = {ecu};
+        std::vector<ComponentClash> clashes = componentClashes(h, &body);
+        QCOMPARE(clashes.size(), size_t(1));
+        QCOMPARE(clashes[0].otherId, u"heater"_s);
+        QVERIFY(clashes[0].factoryPart);
+        QVERIFY(componentClashes(h, nullptr).empty()); // no vehicle: nothing to run into
+
+        // A second box on top of the first, and one of the ECU's connectors listed on it too.
+        Component pdm = ecuBox();
+        pdm.id = u"pdm"_s;
+        pdm.name = u"PDM"_s;
+        pdm.connectorIds = {u"aux"_s, u"gone"_s};
+        pdm.vehiclePos = Vec3{1090, 300, 620};
+        h.components.push_back(pdm);
+        const Library library;
+        int clash = 0, connector = 0;
+        QStringList messages;
+        for (const Problem &p : findProblems(h, library, &body)) {
+            if (p.kind == Problem::Kind::ComponentClash) {
+                ++clash;
+                QCOMPARE(p.severity, Problem::Severity::Warning);
+            } else if (p.kind == Problem::Kind::ComponentConnector) {
+                ++connector;
+                messages << p.message;
+            }
+        }
+        QCOMPARE(clash, 3); // ECU and PDM into the heater, and into each other
+        QCOMPARE(connector, 2);
+        QVERIFY2(messages.join(u'\n').contains(u"MS3X is on both ECU and PDM"_s), qPrintable(messages.join(u'\n')));
+        QVERIFY(messages.join(u'\n').contains(u"not in the harness"_s));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestVehicleFit)
+#include "tst_vehiclefit.moc"

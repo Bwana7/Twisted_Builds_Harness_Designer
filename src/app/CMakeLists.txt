@@ -26,6 +26,7 @@ add_library(tbh_app_lib STATIC
     ui/PanelColumn.h ui/PanelColumn.cpp
     ui/StatusLog.h ui/StatusLog.cpp
     ui/BulkheadDialog.h ui/BulkheadDialog.cpp
+    ui/ComponentDialog.h ui/ComponentDialog.cpp
     vehicle/SoftRenderer.h vehicle/SoftRenderer.cpp
     vehicle/VehicleLibrary.h vehicle/VehicleLibrary.cpp
     vehicle/VehicleView.h vehicle/VehicleView.cpp

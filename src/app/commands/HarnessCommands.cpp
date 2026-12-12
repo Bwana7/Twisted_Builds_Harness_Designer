@@ -83,4 +83,23 @@ void SetModulesCommand::undo()
     m_model->setModules(m_old);
 }
 
+SetComponentsCommand::SetComponentsCommand(HarnessModel *model, std::vector<Component> newComponents,
+                                           const QString &text, QUndoCommand *parent)
+    : QUndoCommand(text, parent)
+    , m_model(model)
+    , m_old(model->harness().components)
+    , m_new(std::move(newComponents))
+{
+}
+
+void SetComponentsCommand::redo()
+{
+    m_model->setComponents(m_new);
+}
+
+void SetComponentsCommand::undo()
+{
+    m_model->setComponents(m_old);
+}
+
 } // namespace tbh::app

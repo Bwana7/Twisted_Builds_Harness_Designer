@@ -369,3 +369,31 @@ def test_vehicle_layout_keys_validated():
         r = subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], capture_output=True, text=True)
         assert r.returncode != 0
         assert "layout.nodes[0].vehicle must be [x, y, z]" in r.stdout + r.stderr
+
+
+def test_vehicle_components_validated():
+    """layout.json "components" (parts added in the Vehicle tab) validate like the app reads them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        for f in ["common.yml", "topology.yml", *SHEETS]:
+            shutil.copy(EXAMPLE / f, d / f)
+        tbh = d / "h.tbh"
+        subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
+                        *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh, "--quick-schematic"],
+                       check=True, capture_output=True)
+
+        def add(entries, face="end", twice=False):
+            layout = entries["layout.json"]
+            ecu = next(c["id"] for c in entries["connectors.json"] if c["label"] == "ECU-MAIN")
+            component = {"id": "ecu-box", "name": "ECU", "size": [200, 150, 40], "connectorIds": [ecu],
+                         "connectorFace": face, "vehicle": [1100, -300, 700], "up": [-1, 0, 0], "turnDeg": 90}
+            layout["components"] = [component, dict(component)] if twice else [component]
+
+        edit_tbh(tbh, add)
+        subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
+        for bad, message in [(lambda e: add(e, face="bottom"), 'unknown connectorFace "bottom"'),
+                             (lambda e: add(e, twice=True), "component")]:
+            edit_tbh(tbh, bad)
+            r = subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], capture_output=True, text=True)
+            assert r.returncode != 0, message
+            assert message in r.stdout + r.stderr

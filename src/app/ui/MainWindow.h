@@ -80,6 +80,9 @@ private:
     void editLibrary();
     // Arrange > Insert Bulkhead on the one selected layout segment.
     void insertBulkhead();
+    // On that segment; the dialog defaults to where its vehicle route goes through `panelId`
+    // (empty: the first panel it goes through, if any).
+    void insertBulkheadAt(const QString &segmentId, const QString &panelId);
     void showHelp(HelpDialog::Page page);
     // Offers unsaved work from sessions that ended unexpectedly. `quietIfNone` skips the
     // "nothing to recover" message (used at startup).

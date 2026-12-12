@@ -275,10 +275,44 @@ private slots:
         QVERIFY(!segments[1].toObject().contains(u"vehiclePath"));
         QVERIFY(!segments[1].toObject().contains(u"grommetPanels"));
 
+        QVERIFY(!layout.contains(u"components")); // none: not written
+
         const auto loaded = io::readTbhFile(file, &error);
         QVERIFY2(loaded, qPrintable(error));
         QVERIFY(loaded->layoutNodes == original.layoutNodes);
         QVERIFY(loaded->layoutSegments == original.layoutSegments);
+
+        // Components: one placed, one not (its place is not written).
+        Component ecu;
+        ecu.id = u"cmp-ecu"_s;
+        ecu.name = u"ECU"_s;
+        ecu.partNumber = u"PN-ECU"_s;
+        ecu.sizeMm = {200, 150, 40.5};
+        ecu.sizeSource = u"test value"_s;
+        ecu.connectorIds = {u"c-ecu"_s};
+        ecu.connectorFace = ComponentFace::Side;
+        ecu.vehiclePos = vehicle::Vec3{1100, -300, 700};
+        ecu.up = {-1, 0, 0};
+        ecu.turnDeg = 90;
+        Component spare;
+        spare.id = u"cmp-spare"_s;
+        spare.name = u"Spare box"_s;
+        spare.sizeMm = {50, 50, 50};
+        spare.sizeConfirmed = true;
+        original.components = {ecu, spare};
+        QVERIFY2(io::writeTbhFile(file, original, &error), qPrintable(error));
+        const QJsonArray components = QJsonDocument::fromJson(readRaw(file).at(QString(io::kLayoutEntry)))
+                                          .object()
+                                          .value(u"components")
+                                          .toArray();
+        QCOMPARE(components.size(), 2);
+        QCOMPARE(components[0].toObject().value(u"connectorFace").toString(), u"side"_s);
+        QVERIFY(!components[0].toObject().contains(u"sizeConfirmed"));
+        QVERIFY(components[1].toObject().value(u"sizeConfirmed").toBool());
+        QVERIFY(!components[1].toObject().contains(u"vehicle") && !components[1].toObject().contains(u"up"));
+        const auto withComponents = io::readTbhFile(file, &error);
+        QVERIFY2(withComponents, qPrintable(error));
+        QVERIFY(withComponents->components == original.components);
 
         // A position that is not three numbers is refused, naming where.
         const QString bad = readErrorAfter([](io::ZipEntries &entries) {

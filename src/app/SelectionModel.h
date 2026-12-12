@@ -6,6 +6,8 @@
 #include <QObject>
 #include <QSet>
 
+#include <algorithm>
+
 namespace tbh::app {
 
 struct Selection {
@@ -20,12 +22,13 @@ struct Selection {
     QSet<QString> bomExtras;
     QSet<QString> accessories;
     QSet<QString> cables;
+    QSet<QString> components; // parts added to the vehicle (Harness::components)
 
     bool isEmpty() const
     {
         return connectors.isEmpty() && splices.isEmpty() && freeEnds.isEmpty() && wires.isEmpty() && layoutNodes.isEmpty()
                && layoutSegments.isEmpty() && notes.isEmpty() && bomExtras.isEmpty() && accessories.isEmpty()
-               && cables.isEmpty();
+               && cables.isEmpty() && components.isEmpty();
     }
     QSet<QString> &ids(EntityKind kind)
     {
@@ -72,6 +75,15 @@ public:
                 return;
             Selection s = m_selection;
             s.ids(kind).remove(id);
+            setSelection(s);
+        });
+        connect(model, &HarnessModel::componentsChanged, this, [this, model] {
+            Selection s = m_selection;
+            for (const QString &id : m_selection.components) {
+                const auto &all = model->harness().components;
+                if (std::none_of(all.begin(), all.end(), [&](const Component &c) { return c.id == id; }))
+                    s.components.remove(id);
+            }
             setSelection(s);
         });
     }

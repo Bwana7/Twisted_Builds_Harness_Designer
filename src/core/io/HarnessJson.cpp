@@ -78,6 +78,10 @@ constexpr EnumName<LayoutNodeType> kLayoutNodeTypes[] = {{LayoutNodeType::Connec
                                                          {LayoutNodeType::FlyingLead, "flyingLead"},
                                                          {LayoutNodeType::Eyelet, "eyelet"}};
 constexpr EnumName<SleevingCoverage> kSleevingCoverages[] = {{SleevingCoverage::Full, "full"}};
+constexpr EnumName<ComponentFace> kComponentFaces[] = {{ComponentFace::End, "end"},
+                                                       {ComponentFace::OtherEnd, "otherEnd"},
+                                                       {ComponentFace::Side, "side"},
+                                                       {ComponentFace::Top, "top"}};
 constexpr EnumName<SleevingKind> kSleevingKinds[] = {{SleevingKind::Braided, "braided"},
                                                      {SleevingKind::SplitLoom, "splitLoom"},
                                                      {SleevingKind::HeatShrink, "heatShrink"},
@@ -469,6 +473,33 @@ LayoutSegment readLayoutSegment(ObjectReader r)
     return s;
 }
 
+Component readComponent(ObjectReader r)
+{
+    Component c;
+    c.id = r.id();
+    c.name = r.string("name");
+    c.partNumber = r.string("partNumber");
+    if (const QJsonArray size = r.array("size"); !size.isEmpty())
+        c.sizeMm = readVec3(size, r.context() + QStringLiteral(".size"));
+    c.sizeSource = r.string("sizeSource");
+    c.sizeConfirmed = r.boolean("sizeConfirmed", false);
+    const QJsonArray connectors = r.array("connectorIds");
+    for (qsizetype i = 0; i < connectors.size(); ++i) {
+        if (!connectors[i].isString())
+            fail(Tr::tr("%1 must be a string.").arg(indexed(r.context() + QStringLiteral(".connectorIds"), i)));
+        c.connectorIds.push_back(connectors[i].toString());
+    }
+    c.connectorFace = r.enumValue("connectorFace", kComponentFaces, ComponentFace::End);
+    if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
+        c.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
+    if (const QJsonArray up = r.array("up"); !up.isEmpty())
+        c.up = readVec3(up, r.context() + QStringLiteral(".up"));
+    c.turnDeg = r.number("turnDeg", 0.0);
+    c.notes = r.string("notes");
+    c.extra = r.extra();
+    return c;
+}
+
 LayoutAccessory readAccessory(ObjectReader r)
 {
     LayoutAccessory a;
@@ -587,6 +618,7 @@ void checkIntegrity(const Harness &h)
     uniqueIds(h.notes, Tr::tr("note"));
     uniqueIds(h.bomExtras, Tr::tr("BOM row"));
     uniqueIds(h.accessories, Tr::tr("layout accessory"));
+    uniqueIds(h.components, Tr::tr("component"));
 
     auto checkEnd = [&](const Wire &w, const WireEnd &end) {
         if (const auto *pin = std::get_if<PinRef>(&end)) {
@@ -875,6 +907,36 @@ QJsonObject writeLayoutNode(const LayoutNode &n)
         o[u"vehicle"] = writeVec3(*n.vehiclePos);
     else
         o.remove(u"vehicle");
+    return o;
+}
+
+QJsonObject writeComponent(const Component &c)
+{
+    QJsonObject o = c.extra;
+    o[u"id"] = c.id;
+    o[u"name"] = c.name;
+    setOrRemove(o, u"partNumber"_s, c.partNumber);
+    o[u"size"] = writeVec3(c.sizeMm);
+    setOrRemove(o, u"sizeSource"_s, c.sizeSource);
+    if (c.sizeConfirmed)
+        o[u"sizeConfirmed"] = true;
+    else
+        o.remove(u"sizeConfirmed");
+    QJsonArray connectors;
+    for (const QString &id : c.connectorIds)
+        connectors.append(id);
+    o[u"connectorIds"] = connectors;
+    o[u"connectorFace"] = enumToString(kComponentFaces, c.connectorFace);
+    if (c.vehiclePos) {
+        o[u"vehicle"] = writeVec3(*c.vehiclePos);
+        o[u"up"] = writeVec3(c.up);
+        o[u"turnDeg"] = c.turnDeg;
+    } else {
+        o.remove(u"vehicle");
+        o.remove(u"up");
+        o.remove(u"turnDeg");
+    }
+    setOrRemove(o, u"notes"_s, c.notes);
     return o;
 }
 
@@ -1348,12 +1410,17 @@ ZipEntries serializeHarness(const Harness &h)
     QJsonArray schematicNotes;
     for (const Note &n : h.notes)
         (n.canvas == NoteCanvas::Layout ? layoutNotes : schematicNotes).append(writeNote(n));
-    entries[QString(kLayoutEntry)] =
-        QJsonDocument(QJsonObject{{u"nodes"_s, nodes},
-                                  {u"segments"_s, segments},
-                                  {u"accessories"_s, accessories},
-                                  {u"notes"_s, layoutNotes}})
-            .toJson(QJsonDocument::Indented);
+    QJsonObject layout{{u"nodes"_s, nodes},
+                       {u"segments"_s, segments},
+                       {u"accessories"_s, accessories},
+                       {u"notes"_s, layoutNotes}};
+    if (!h.components.empty()) {
+        QJsonArray components;
+        for (const Component &c : h.components)
+            components.append(writeComponent(c));
+        layout[u"components"] = components;
+    }
+    entries[QString(kLayoutEntry)] = QJsonDocument(layout).toJson(QJsonDocument::Indented);
     entries[QString(kSchematicEntry)] =
         QJsonDocument(writeSchematic(h.schematic, schematicNotes)).toJson(QJsonDocument::Indented);
     entries[QString(kLibraryEntry)] = serializeLibrary(h.library);
@@ -1430,6 +1497,8 @@ std::optional<Harness> deserializeHarness(const ZipEntries &entries, QString *er
                                                        QStringLiteral("layout.accessories"), readAccessory);
             h.notes = readArray<Note>(layout.array("notes"), QStringLiteral("layout.notes"),
                                       [](ObjectReader r) { return readNote(std::move(r), NoteCanvas::Layout); });
+            h.components = readArray<Component>(layout.array("components"), QStringLiteral("layout.components"),
+                                                readComponent);
             // Unknown top-level keys in layout.json are not preserved in v1.
         }
 

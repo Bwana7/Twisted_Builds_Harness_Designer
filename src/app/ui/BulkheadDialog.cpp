@@ -41,7 +41,7 @@ QString commonModule(const Harness &h, const std::vector<WireEnd> &ends)
 } // namespace
 
 BulkheadDialog::BulkheadDialog(HarnessModel *model, const QString &segmentId, const vehicle::Package *package,
-                               QWidget *parent)
+                               const QString &preferredPanel, QWidget *parent)
     : QDialog(parent)
     , m_model(model)
     , m_segmentId(segmentId)
@@ -98,7 +98,9 @@ BulkheadDialog::BulkheadDialog(HarnessModel *model, const QString &segmentId, co
         const std::vector<calc::PanelCrossing> crossings = calc::segmentCrossings(h, *segment, *package);
         const auto length3d = calc::segmentLength3dMm(h, *segment);
         if (!crossings.empty() && length3d && *length3d > 0) {
-            const calc::PanelCrossing &c = crossings.front();
+            auto preferred = std::find_if(crossings.begin(), crossings.end(),
+                                          [&](const calc::PanelCrossing &x) { return x.panelId == preferredPanel; });
+            const calc::PanelCrossing &c = preferred != crossings.end() ? *preferred : crossings.front();
             m_vehicleAlongMm = c.alongMm;
             QString panelName = c.panelId;
             for (const vehicle::Panel &p : package->panels) {

@@ -84,6 +84,14 @@ void HarnessModel::setModules(std::vector<Module> modules)
     emit modulesChanged();
 }
 
+void HarnessModel::setComponents(std::vector<Component> components)
+{
+    if (components == m_harness.components)
+        return;
+    m_harness.components = std::move(components);
+    emit componentsChanged();
+}
+
 void HarnessModel::setSettings(const Settings &settings)
 {
     if (m_harness.settings == settings)
