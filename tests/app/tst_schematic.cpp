@@ -1053,7 +1053,8 @@ private slots:
     }
 
     // A wire keeps the splice lead it was drawn from or dropped on, even when it heads off to
-    // the other side (several wires on one side of a splice, connectors on both sides).
+    // the other side (several wires on one side of a splice, connectors on both sides). With
+    // two or more on a side, each has its own entry on the splice bar at that side's lead tip.
     void wireKeepsTheSpliceLeadItUses()
     {
         Fixture f;
@@ -1066,8 +1067,8 @@ private slots:
         SpliceItem *splice = f.scene()->spliceItem(u"sp"_s);
         // Middle of the left lead: x = -(kRadius + 1 + kStubLength / 2) = -(6 + 1 + 7) = -14.
         const QPoint leftLead = f.toView(splice->mapToScene(QPointF(-14, 0)));
-        // Left lead tip: x = 400 - (6 + 1 + 14) = 379.
-        const QPointF leftTip(379, 200);
+        // Left lead tip: x = 400 - (6 + 1 + 14) = 379; right: 421. Facing out (-1, +1).
+        auto onLeftLead = [](const Anchor &a) { return a.point.x() == 379 && a.direction == -1; };
         auto drag = [&](QPoint from, QPoint to) {
             QTest::mousePress(f.view.viewport(), Qt::LeftButton, {}, from);
             QTest::mouseMove(f.view.viewport(), from - QPoint(20, 0));
@@ -1082,7 +1083,8 @@ private slots:
         QCOMPARE(h.wires.size(), wires + 1);
         QCOMPARE(h.wires.back().endA, WireEnd(SpliceRef{u"sp"_s}));
         QCOMPARE(h.wires.back().leadA, WireLead::Left);
-        QCOMPARE(f.scene()->endAnchor(h.wires.back(), false).point, leftTip);
+        QVERIFY(onLeftLead(f.scene()->endAnchor(h.wires.back(), false)));
+        QCOMPARE(splice->sceneBoundingRect().center().x(), 400.0); // w2 and this one: a bar
 
         // From LAMP pin 1 (to the right) dropped on the splice's left lead.
         ConnectorItem *lamp = f.scene()->connectorItem(u"lamp"_s);
@@ -1090,12 +1092,27 @@ private slots:
         QCOMPARE(h.wires.size(), wires + 2);
         QCOMPARE(h.wires.back().endB, WireEnd(SpliceRef{u"sp"_s}));
         QCOMPARE(h.wires.back().leadB, WireLead::Left);
-        QCOMPARE(f.scene()->endAnchor(h.wires.back(), true).point, leftTip);
+        QVERIFY(onLeftLead(f.scene()->endAnchor(h.wires.back(), true)));
+        // Three on the left now, top to bottom by their other ends: one entry each.
+        QSet<qreal> lefts;
+        for (const Wire &w : h.wires) {
+            for (const bool endB : {false, true}) {
+                if ((endB ? w.endB : w.endA) == WireEnd(SpliceRef{u"sp"_s})) {
+                    const Anchor a = f.scene()->endAnchor(w, endB);
+                    if (a.direction == -1)
+                        lefts.insert(a.point.y());
+                }
+            }
+        }
+        QCOMPARE(lefts, (QSet<qreal>{180, 200, 220}));
 
-        // Dropped on the dot instead: Auto, the wire meets the dot as before.
+        // Dropped on the dot instead: Auto, the wire takes the side facing LAMP, the right,
+        // which w3 (to the flying lead) already uses: two entries there.
         drag(f.toView(lamp->mapToScene(lamp->circuitCellRect(0).center())), f.toView(splice->scenePos()));
         QCOMPARE(h.wires.back().leadB, WireLead::Auto);
-        QCOMPARE(f.scene()->endAnchor(h.wires.back(), true).point, QPointF(400, 200));
+        const Anchor dropped = f.scene()->endAnchor(h.wires.back(), true);
+        QCOMPARE(dropped.point.x(), 421.0);
+        QCOMPARE(dropped.direction, 1);
 
         // Re-attaching an end to the other lead of the same splice moves it there (one undo step).
         const QString wireId = h.wires.back().id;

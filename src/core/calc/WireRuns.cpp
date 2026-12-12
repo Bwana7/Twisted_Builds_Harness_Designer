@@ -11,14 +11,19 @@ namespace {
 struct VerticalLine
 {
     qreal x, lo, hi;
-    QString net;
 };
 
 struct HorizontalLine
 {
     qreal y, lo, hi;
-    QString net;
+    QPointF from; // the turn point it leaves
+    QString item; // the item at that end, if known
 };
+
+bool samePoint(const QPointF &a, const QPointF &b)
+{
+    return std::abs(a.x() - b.x()) < 0.5 && std::abs(a.y() - b.y()) < 0.5;
+}
 
 // Does the segment (ax, ay)-(bx, by) pass through the inside of `r`?
 bool crosses(const QRectF &r, qreal ax, qreal ay, qreal bx, qreal by)
@@ -34,9 +39,9 @@ std::vector<PlacedRun> untangleRuns(const std::vector<RunWire> &wires, const std
     std::vector<VerticalLine> runs;
     std::vector<HorizontalLine> legs;
     auto addLines = [&](const RunWire &w, qreal x) {
-        runs.push_back({x, std::min(w.a.y(), w.b.y()), std::max(w.a.y(), w.b.y()), w.net});
-        legs.push_back({w.a.y(), std::min(w.a.x(), x), std::max(w.a.x(), x), w.net});
-        legs.push_back({w.b.y(), std::min(w.b.x(), x), std::max(w.b.x(), x), w.net});
+        runs.push_back({x, std::min(w.a.y(), w.b.y()), std::max(w.a.y(), w.b.y())});
+        legs.push_back({w.a.y(), std::min(w.a.x(), x), std::max(w.a.x(), x), w.a, w.ends.value(0)});
+        legs.push_back({w.b.y(), std::min(w.b.x(), x), std::max(w.b.x(), x), w.b, w.ends.value(1)});
     };
     std::vector<size_t> order;
     for (size_t i = 0; i < wires.size(); ++i) {
@@ -79,24 +84,23 @@ std::vector<PlacedRun> untangleRuns(const std::vector<RunWire> &wires, const std
         auto touching = [&](qreal x) {
             int n = 0;
             for (const VerticalLine &r : runs) {
-                if (r.net != w.net && std::abs(r.x - x) < kRunGap && r.lo < yhi + kRunGap && r.hi > ylo - kRunGap)
+                if (std::abs(r.x - x) < kRunGap && r.lo < yhi + kRunGap && r.hi > ylo - kRunGap)
                     ++n;
             }
-            for (const QPointF &end : {a, b}) {
+            for (int e = 0; e < 2; ++e) {
+                const QPointF end = e ? b : a;
+                const QString item = w.ends.value(e);
                 const qreal xlo = std::min(end.x(), x);
                 const qreal xhi = std::max(end.x(), x);
                 for (const HorizontalLine &l : legs) {
-                    if (l.net != w.net && std::abs(l.y - end.y()) < kLegGap && l.lo < xhi + kLegReach
-                        && l.hi > xlo - kLegReach)
+                    // Legs leaving one item on opposite sides meet across it: a wire through.
+                    const bool across = !item.isEmpty() && l.item == item && (l.hi <= xlo || l.lo >= xhi);
+                    if (!across && !samePoint(l.from, end) && std::abs(l.y - end.y()) < kLegGap
+                        && l.lo < xhi + kLegReach && l.hi > xlo - kLegReach)
                         ++n;
                 }
             }
             return n;
-        };
-        auto stacked = [&](qreal x) {
-            return std::count_if(runs.begin(), runs.end(), [&](const VerticalLine &r) {
-                return r.net == w.net && std::abs(r.x - x) < kRunGap && r.lo < yhi + kRunGap && r.hi > ylo - kRunGap;
-            });
         };
 
         const qreal first = std::floor(lo / kRunStep) * kRunStep - kRunReach;
@@ -107,7 +111,7 @@ std::vector<PlacedRun> untangleRuns(const std::vector<RunWire> &wires, const std
         for (qreal x = first; x <= last + 1e-9; x += kRunStep) {
             const int bad = crossed(x, nullptr) + touching(x);
             const qreal detour = std::max({qreal(0), lo - x, x - hi});
-            const qreal score = bad * 1000.0 + qreal(stacked(x)) * 5 + detour * 2 + std::abs(x - mid) * 0.01;
+            const qreal score = bad * 1000.0 + detour * 2 + std::abs(x - mid) * 0.01;
             if (!found || score < bestScore) {
                 bestScore = score;
                 bestX = x;

@@ -26,7 +26,6 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGraphicsPathItem>
-#include <QHash>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
@@ -1305,21 +1304,6 @@ void SchematicView::distribute(Qt::Orientation orientation)
 int SchematicView::untangleWireRuns()
 {
     const Harness &h = m_document->model()->harness();
-    // Nets: wires joined at a pin, splice or free end.
-    QHash<QString, QString> parent;
-    auto root = [&parent](const QString &k) {
-        QString r = k;
-        while (parent.contains(r) && parent.value(r) != r)
-            r = parent.value(r);
-        return r;
-    };
-    auto node = [](const WireEnd &end) {
-        if (const auto *pin = std::get_if<PinRef>(&end))
-            return pin->pinId;
-        if (const auto *splice = std::get_if<SpliceRef>(&end))
-            return splice->spliceId;
-        return std::get<FreeEndRef>(end).freeEndId;
-    };
     auto item = [](const WireEnd &end) {
         if (const auto *pin = std::get_if<PinRef>(&end))
             return pin->connectorId;
@@ -1327,12 +1311,6 @@ int SchematicView::untangleWireRuns()
             return splice->spliceId;
         return std::get<FreeEndRef>(end).freeEndId;
     };
-    for (const Wire &w : h.wires) {
-        const QString a = root(node(w.endA));
-        const QString b = root(node(w.endB));
-        if (a != b)
-            parent[a] = b;
-    }
 
     const QSet<QString> chosen = m_selection->selection().wires;
     std::vector<calc::RunWire> wires;
@@ -1340,7 +1318,7 @@ int SchematicView::untangleWireRuns()
         const WireItem *wire = m_scene->wireItem(w.id);
         if (!wire || !wire->isVisible() || wire->isOffSheet())
             continue;
-        wires.push_back({w.id, root(node(w.endA)), WireItem::turnPoint(wire->anchorA()),
+        wires.push_back({w.id, WireItem::turnPoint(wire->anchorA()),
                          WireItem::turnPoint(wire->anchorB()), {item(w.endA), item(w.endB)}, wire->runX(),
                          chosen.isEmpty() || chosen.contains(w.id)});
     }
@@ -1369,10 +1347,10 @@ int SchematicView::untangleWireRuns()
         m_selection->setSelection(left);
     const int moved = int(changes.size());
     emit statusMessage(left.wires.isEmpty()
-                           ? tr("Moved %n wire run(s). No wire crosses another item or touches another circuit.",
+                           ? tr("Moved %n wire run(s). No wire crosses another item or touches another wire.",
                                 nullptr, moved)
                            : tr("Moved %n wire run(s). ", nullptr, moved)
-                                 + tr("%n selected wire(s) still cross an item or touch another circuit: "
+                                 + tr("%n selected wire(s) still cross an item or touch another wire: "
                                       "move an item to make room.", nullptr, int(left.wires.size())));
     return moved;
 }

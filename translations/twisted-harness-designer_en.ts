@@ -142,10 +142,10 @@
     <name>tbh::app::SchematicView</name>
     <message numerus="yes">
         <location filename="../src/app/schematic/SchematicView.cpp" line="1372"/>
-        <source>Moved %n wire run(s). No wire crosses another item or touches another circuit.</source>
+        <source>Moved %n wire run(s). No wire crosses another item or touches another wire.</source>
         <translation>
-            <numerusform>Moved %n wire run. No wire crosses another item or touches another circuit.</numerusform>
-            <numerusform>Moved %n wire runs. No wire crosses another item or touches another circuit.</numerusform>
+            <numerusform>Moved %n wire run. No wire crosses another item or touches another wire.</numerusform>
+            <numerusform>Moved %n wire runs. No wire crosses another item or touches another wire.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -158,10 +158,10 @@
     </message>
     <message numerus="yes">
         <location filename="../src/app/schematic/SchematicView.cpp" line="1375"/>
-        <source>%n selected wire(s) still cross an item or touch another circuit: move an item to make room.</source>
+        <source>%n selected wire(s) still cross an item or touch another wire: move an item to make room.</source>
         <translation>
-            <numerusform>%n selected wire still crosses an item or touches another circuit: move an item to make room.</numerusform>
-            <numerusform>%n selected wires still cross an item or touch another circuit: move an item to make room.</numerusform>
+            <numerusform>%n selected wire still crosses an item or touches another wire: move an item to make room.</numerusform>
+            <numerusform>%n selected wires still cross an item or touch another wire: move an item to make room.</numerusform>
         </translation>
     </message>
 </context>

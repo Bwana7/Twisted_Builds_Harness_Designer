@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace Qt::StringLiterals;
+
 namespace tbh::app {
 
 SchematicScene::SchematicScene(HarnessModel *model, SelectionModel *selection, QObject *parent)
@@ -70,6 +72,7 @@ void SchematicScene::rebuild()
     m_cables.clear();
     m_cablesByWire.clear();
     m_wiresByItem.clear();
+    m_entryOrder.clear();
     m_autoPlaced.clear();
 
     const Harness &h = m_model->harness();
@@ -136,6 +139,7 @@ void SchematicScene::onSheetsChanged()
 
 void SchematicScene::applySheet()
 {
+    m_entryOrder.clear(); // other wires, other entries
     // Items shown on several sheets sit at their position on this one.
     auto apply = [this](PlacedItem *item) { applyPlacement(item); };
     std::for_each(m_connectors.cbegin(), m_connectors.cend(), apply);
@@ -381,6 +385,94 @@ QPointF SchematicScene::endReference(const WireEnd &end) const
     return {};
 }
 
+QPointF SchematicScene::farPoint(const WireEnd &end, const QPointF &from) const
+{
+    if (const auto *pin = std::get_if<PinRef>(&end)) {
+        if (auto *item = m_connectors.value(pin->connectorId))
+            return item->pinAnchor(item->rowOfPin(pin->pinId), from).point;
+        return {};
+    }
+    return endReference(end);
+}
+
+std::pair<QStringList, QStringList> SchematicScene::entryOrder(const QString &key) const
+{
+    const PlacedItem *item = m_splices.value(key);
+    if (!item)
+        item = m_freeEnds.value(key);
+    if (!item)
+        return {};
+    const QPointF here = item->scenePos();
+    struct End {
+        qreal y;
+        QString id;
+        bool right;
+    };
+    std::vector<End> ends;
+    const Harness &h = m_model->harness();
+    for (const QString &wireId : m_wiresByItem.values(key)) {
+        const Wire *wire = m_model->find<Wire>(wireId);
+        if (!wire)
+            continue;
+        const bool sameSheet = wireSheets(h, *wire).drawnOn(m_sheet);
+        for (const bool endB : {false, true}) {
+            const WireEnd &other = endB ? wire->endA : wire->endB;
+            if (endKeys(*wire).at(endB ? 1 : 0) != key || !isEndOnCurrentSheet(*wire, endB))
+                continue;
+            const WireLead lead = endB ? wire->leadB : wire->leadA;
+            // As endAnchor(): an off-sheet tag lies to the right.
+            const QPointF towards = sameSheet ? endReference(other) : here + QPointF(1e5, 0);
+            const bool right = lead == WireLead::Auto ? towards.x() >= here.x() : lead == WireLead::Right;
+            const qreal y = sameSheet ? farPoint(other, here).y() : here.y();
+            ends.push_back({y, wire->id + (endB ? u"/B"_s : u"/A"_s), right});
+        }
+    }
+    std::sort(ends.begin(), ends.end(), [](const End &a, const End &b) {
+        return a.y != b.y ? a.y < b.y : a.id < b.id;
+    });
+    std::pair<QStringList, QStringList> order;
+    for (const End &e : ends)
+        (e.right ? order.second : order.first) << e.id;
+    return order;
+}
+
+std::optional<SchematicScene::Entry> SchematicScene::entryOf(const Wire &wire, bool endB) const
+{
+    const auto [left, right] = entryOrder(endKeys(wire).at(endB ? 1 : 0));
+    const QString id = wire.id + (endB ? u"/B"_s : u"/A"_s);
+    for (const bool isRight : {false, true}) {
+        const QStringList &side = isRight ? right : left;
+        const qsizetype index = side.indexOf(id);
+        if (index >= 0 && side.size() >= 2)
+            return Entry{isRight, int(index), int(side.size())};
+    }
+    return std::nullopt;
+}
+
+void SchematicScene::refreshEntries(const QString &key)
+{
+    if (m_refreshingEntries.contains(key))
+        return;
+    const auto [left, right] = entryOrder(key);
+    if (SpliceItem *splice = m_splices.value(key))
+        splice->setEntries(int(left.size()), int(right.size()));
+    else if (FreeEndItem *end = m_freeEnds.value(key))
+        end->setEntries(int(left.size()), int(right.size()));
+    else
+        return;
+    const QStringList order = left + QStringList{u"|"_s} + right;
+    const auto known = m_entryOrder.constFind(key);
+    const bool changed = known != m_entryOrder.cend() && *known != order;
+    m_entryOrder.insert(key, order);
+    if (!changed)
+        return; // first time on this sheet: its wires are being routed with this order anyway
+    // A wire came, went or moved: the item's other wires take their new entries.
+    m_refreshingEntries.insert(key);
+    for (const QString &wireId : m_wiresByItem.values(key))
+        routeWire(wireId);
+    m_refreshingEntries.remove(key);
+}
+
 Anchor SchematicScene::endAnchor(const Wire &wire, bool endB) const
 {
     const WireEnd &end = endB ? wire.endB : wire.endA;
@@ -393,9 +485,14 @@ Anchor SchematicScene::endAnchor(const Wire &wire, bool endB) const
         if (auto *item = m_connectors.value(pin->connectorId))
             return item->pinAnchor(item->rowOfPin(pin->pinId), towards);
     } else if (const auto *splice = std::get_if<SpliceRef>(&end)) {
-        if (auto *item = m_splices.value(splice->spliceId))
+        if (auto *item = m_splices.value(splice->spliceId)) {
+            if (const std::optional<Entry> entry = entryOf(wire, endB))
+                return item->entryAnchor(entry->right, entry->index, entry->count);
             return item->anchor(lead);
+        }
     } else if (auto *item = m_freeEnds.value(std::get<FreeEndRef>(end).freeEndId)) {
+        if (const std::optional<Entry> entry = entryOf(wire, endB))
+            return item->entryAnchor(entry->right, entry->index, entry->count);
         return item->anchor(towards, lead);
     }
     return {};
@@ -421,17 +518,20 @@ void SchematicScene::routeWire(const QString &wireId)
         const std::optional<QPointF> route = h.schematic.positionOn(wireId, m_sheet);
         item->setRoute(endAnchor(*wire, false), endAnchor(*wire, true),
                        route ? std::optional(route->x()) : std::nullopt);
-        return;
+    } else {
+        const bool aHere = sheets.sheets.empty() && sheets.tagSheetA == m_sheet;
+        const bool bHere = sheets.sheets.empty() && sheets.tagSheetB == m_sheet && !aHere;
+        item->setVisible(aHere || bHere);
+        if (aHere || bHere) {
+            const WireEnd &far = aHere ? wire->endB : wire->endA;
+            const int farSheet = h.schematic.sheetIndex(aHere ? sheets.tagSheetB : sheets.tagSheetA);
+            item->setOffSheet(endAnchor(*wire, !aHere),
+                              QStringLiteral("%1 (%2)").arg(describeWireEnd(h, far),
+                                                            sheetDisplayName(h.schematic, farSheet)));
+        }
     }
-    const bool aHere = sheets.sheets.empty() && sheets.tagSheetA == m_sheet;
-    const bool bHere = sheets.sheets.empty() && sheets.tagSheetB == m_sheet && !aHere;
-    item->setVisible(aHere || bHere);
-    if (aHere || bHere) {
-        const WireEnd &far = aHere ? wire->endB : wire->endA;
-        const int farSheet = h.schematic.sheetIndex(aHere ? sheets.tagSheetB : sheets.tagSheetA);
-        item->setOffSheet(endAnchor(*wire, !aHere), QStringLiteral("%1 (%2)").arg(
-                                                         describeWireEnd(h, far), sheetDisplayName(h.schematic, farSheet)));
-    }
+    for (const QString &key : endKeys(*wire))
+        refreshEntries(key);
 }
 
 void SchematicScene::updateWiresOf(const QString &key)
@@ -517,9 +617,12 @@ void SchematicScene::onChanged(EntityKind kind, const QString &id)
         if (auto *item = m_wires.value(id)) {
             const Wire &wire = *m_model->find<Wire>(id);
             item->setWire(wire);
+            const QStringList before = m_wiresByItem.keys(id);
             unindexWire(id);
             indexWire(wire);
             updateWire(id);
+            for (const QString &key : before)
+                refreshEntries(key); // an end may have left this item
         }
         break;
     case EntityKind::Cable:
@@ -563,10 +666,14 @@ void SchematicScene::onRemoved(EntityKind kind, const QString &id)
     case EntityKind::FreeEnd:
         delete m_freeEnds.take(id);
         break;
-    case EntityKind::Wire:
+    case EntityKind::Wire: {
         delete m_wires.take(id);
+        const QStringList ends = m_wiresByItem.keys(id);
         unindexWire(id);
+        for (const QString &key : ends)
+            refreshEntries(key);
         break;
+    }
     case EntityKind::Cable:
         removeCable(id);
         applyShieldWires();

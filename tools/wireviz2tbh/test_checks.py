@@ -288,14 +288,15 @@ def test_wire_without_type_not_sized():
 
 
 def test_schematic_lines_clear():
-    # No wire drawn through another item, and no line touching or overlying a line of a
-    # different net: a +12 V run drawn through a ground eyelet reads as a dead short.
+    # No wire drawn through another item, and no line touching or overlying another wire's
+    # line: a +12 V run drawn through a ground eyelet reads as a dead short, and wires stacked
+    # on one line read as one wire with false splices.
     out = subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", EXAMPLE / "common.yml",
                           *[EXAMPLE / s for s in SHEETS], "-t", EXAMPLE / "topology.yml",
                           "-o", Path(tempfile.mkdtemp()) / "h.tbh"],
                          check=True, capture_output=True, text=True).stdout
     line = next(l for l in out.splitlines() if "wire runs placed" in l)
-    assert "crossing other items: 0 " in line and line.endswith("touching another net: 0"), line
+    assert "crossing other items: 0 " in line and line.endswith("touching another wire: 0"), line
 
 
 def main():

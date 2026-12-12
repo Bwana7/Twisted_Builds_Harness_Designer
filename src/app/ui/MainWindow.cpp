@@ -515,7 +515,7 @@ void MainWindow::createMenus()
     arrange->addAction(tr("Distribute Verti&cally"), view, [view] { view->distribute(Qt::Vertical); });
     arrange->addSeparator();
     QAction *untangle = arrange->addAction(tr("&Untangle Wire Runs"), view, [view] { view->untangleWireRuns(); });
-    untangle->setStatusTip(tr("Move wire runs clear of other items and other circuits (the selected wires, "
+    untangle->setStatusTip(tr("Move wire runs clear of other items and of each other (the selected wires, "
                               "or all on this sheet)"));
     arrange->addSeparator();
     QMenu *moveToSheet = arrange->addMenu(tr("Move to &Sheet"));

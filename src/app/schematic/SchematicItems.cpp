@@ -497,9 +497,42 @@ void SpliceItem::setHighlighted(bool on)
     update();
 }
 
+namespace {
+
+// Offset of entry `index` of `count` from the item's center line.
+qreal entryOffset(int index, int count)
+{
+    return (index - (count - 1) / 2.0) * SpliceItem::kEntryPitch;
+}
+
+} // namespace
+
+qreal SpliceItem::barHalf() const
+{
+    const int most = std::max(m_left, m_right);
+    return most >= 2 ? (most - 1) * kEntryPitch / 2 : 0;
+}
+
+void SpliceItem::setEntries(int left, int right)
+{
+    if (left == m_left && right == m_right)
+        return;
+    prepareGeometryChange();
+    m_left = left;
+    m_right = right;
+    update();
+}
+
+Anchor SpliceItem::entryAnchor(bool right, int index, int count) const
+{
+    const qreal x = kRadius + 1 + kStubLength;
+    return {mapToScene(QPointF(right ? x : -x, entryOffset(index, count))), right ? 1 : -1};
+}
+
 QRectF SpliceItem::boundingRect() const
 {
-    return QRectF(-60, -30, 120, 30 + kRadius + 4).united(symbolRect(kRadius + 1));
+    const qreal h = barHalf();
+    return QRectF(-60, -30 - h, 120, 30 + 2 * h + kRadius + 4).united(symbolRect(kRadius + 1 + h));
 }
 
 QRectF SpliceItem::stubRect(bool right)
@@ -532,13 +565,15 @@ WireLead SpliceItem::leadAt(const QPointF &itemPos) const
 
 QPainterPath SpliceItem::shape() const
 {
+    const qreal h = barHalf();
     QPainterPath path;
-    path.addEllipse(QPointF(0, 0), kRadius + 4, kRadius + 4);
-    path.addRect(QRectF(-40, -26, 80, 16));
+    path.addRoundedRect(QRectF(-kRadius - 4, -h - kRadius - 4, 2 * kRadius + 8, 2 * h + 2 * kRadius + 8),
+                        kRadius + 4, kRadius + 4);
+    path.addRect(QRectF(-40, -26 - h, 80, 16));
     path.addRect(stubRect(false));
     path.addRect(stubRect(true));
     if (m_splice.symbol != SchematicSymbol::None)
-        path.addRect(symbolRect(kRadius + 1));
+        path.addRect(symbolRect(kRadius + 1 + h));
     return path;
 }
 
@@ -546,27 +581,37 @@ void SpliceItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWid
 {
     const QPalette pal = paletteOf(this);
     const QColor text = pal.color(QPalette::Text);
+    const qreal h = barHalf();
     if (isSelected() || m_highlighted) {
         painter->setPen(Qt::NoPen);
         painter->setBrush(pal.color(QPalette::Highlight));
-        painter->drawEllipse(QPointF(0, 0), kRadius + 4, kRadius + 4);
+        painter->drawRoundedRect(QRectF(-kRadius - 4, -h - kRadius - 4, 2 * kRadius + 8, 2 * h + 2 * kRadius + 8),
+                                 kRadius + 4, kRadius + 4);
     }
-    // Leads on both sides: drag handles for drawing a wire.
+    // Leads on both sides: drag handles for drawing a wire. A side with several wires has one
+    // lead per wire, off the bar.
     painter->setPen(QPen(m_highlighted ? pal.color(QPalette::Highlight) : text, 2, Qt::SolidLine, Qt::FlatCap));
     for (bool right : {false, true}) {
         const QRectF r = stubRect(right);
-        painter->drawLine(QPointF(r.left(), 0), QPointF(r.right(), 0));
+        const int count = right ? m_right : m_left;
+        if (count < 2) {
+            painter->drawLine(QPointF(r.left(), 0), QPointF(r.right(), 0));
+            continue;
+        }
+        for (int i = 0; i < count; ++i)
+            painter->drawLine(QPointF(r.left(), entryOffset(i, count)), QPointF(r.right(), entryOffset(i, count)));
     }
     painter->setPen(QPen(pal.color(QPalette::Base), 1.5));
     painter->setBrush(text);
-    painter->drawEllipse(QPointF(0, 0), kRadius, kRadius);
-    paintSymbol(painter, m_splice.symbol, kRadius, text);
+    // The dot, stretched into a bar when a side has several wires: still one splice.
+    painter->drawRoundedRect(QRectF(-kRadius, -h - kRadius, 2 * kRadius, 2 * h + 2 * kRadius), kRadius, kRadius);
+    paintSymbol(painter, m_splice.symbol, kRadius + h, text);
     QFont font = painter->font();
     font.setPixelSize(11);
     font.setBold(true);
     painter->setFont(font);
     painter->setPen(text);
-    painter->drawText(QRectF(-60, -28, 120, 18), Qt::AlignCenter, m_splice.label);
+    painter->drawText(QRectF(-60, -28 - h, 120, 18), Qt::AlignCenter, m_splice.label);
 }
 
 // ---- FreeEndItem --------------------------------------------------------------
@@ -590,6 +635,33 @@ void FreeEndItem::setHighlighted(bool on)
         return;
     m_highlighted = on;
     update();
+}
+
+qreal FreeEndItem::barHalf(bool right) const
+{
+    const int count = right ? m_right : m_left;
+    return count >= 2 ? (count - 1) * SpliceItem::kEntryPitch / 2 : 0;
+}
+
+qreal FreeEndItem::labelLift() const
+{
+    return std::max(barHalf(false), barHalf(true));
+}
+
+void FreeEndItem::setEntries(int left, int right)
+{
+    if (left == m_left && right == m_right)
+        return;
+    prepareGeometryChange();
+    m_left = left;
+    m_right = right;
+    update();
+}
+
+Anchor FreeEndItem::entryAnchor(bool right, int index, int count) const
+{
+    const qreal x = kHalfWidth + kStubLength;
+    return {mapToScene(QPointF(right ? x : -x, entryOffset(index, count))), right ? 1 : -1};
 }
 
 Anchor FreeEndItem::anchor(const QPointF &towards, WireLead lead) const
@@ -618,16 +690,23 @@ WireLead FreeEndItem::leadAt(const QPointF &itemPos) const
 
 QRectF FreeEndItem::boundingRect() const
 {
-    return QRectF(-60, -30, 120, 30 + kHalfWidth + 4).united(symbolRect(kHalfWidth));
+    const qreal lift = labelLift();
+    return QRectF(-60, -30 - lift, 120, 30 + lift + std::max(kHalfWidth, lift) + 4).united(symbolRect(kHalfWidth));
 }
 
 QPainterPath FreeEndItem::shape() const
 {
     QPainterPath path;
     path.addRect(QRectF(-kHalfWidth - 2, -kHalfWidth - 2, 2 * kHalfWidth + 4, 2 * kHalfWidth + 4));
-    path.addRect(QRectF(-40, -28, 80, 16)); // label
+    path.addRect(QRectF(-40, -28 - labelLift(), 80, 16)); // label
     path.addRect(stubRect(false));
     path.addRect(stubRect(true));
+    for (bool right : {false, true}) {
+        if (const qreal h = barHalf(right)) {
+            const qreal x = kHalfWidth + kStubLength;
+            path.addRect(QRectF(right ? x - 3 : -x - 3, -h - 3, 6, 2 * h + 6));
+        }
+    }
     if (m_end.symbol != SchematicSymbol::None)
         path.addRect(symbolRect(kHalfWidth));
     return path;
@@ -649,6 +728,16 @@ void FreeEndItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWi
     for (bool right : {false, true}) {
         const QRectF r = stubRect(right);
         painter->drawLine(QPointF(r.left(), 0), QPointF(r.right(), 0));
+    }
+    // Several wires on one side: a bar across the lead's tip, one entry per wire.
+    for (bool right : {false, true}) {
+        if (const qreal h = barHalf(right)) {
+            const qreal x = right ? kHalfWidth + kStubLength : -kHalfWidth - kStubLength;
+            painter->save();
+            painter->setPen(QPen(text, 3, Qt::SolidLine, Qt::RoundCap));
+            painter->drawLine(QPointF(x, -h), QPointF(x, h));
+            painter->restore();
+        }
     }
 
     // The symbol, about 2 * kHalfWidth wide: insulation on the left, then what ends the wire.
@@ -700,7 +789,7 @@ void FreeEndItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWi
     font.setBold(true);
     painter->setFont(font);
     painter->setPen(text);
-    painter->drawText(QRectF(-60, -30, 120, 16), Qt::AlignCenter,
+    painter->drawText(QRectF(-60, -30 - labelLift(), 120, 16), Qt::AlignCenter,
                       m_end.label.isEmpty() ? freeEndKindName(m_end.kind) : m_end.label);
 }
 

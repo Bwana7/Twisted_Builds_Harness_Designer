@@ -140,6 +140,12 @@ public:
     void setHighlighted(bool on);
     // The dot (Auto), or the tip of the left or right lead.
     Anchor anchor(WireLead lead = WireLead::Auto) const;
+    // Wires on each side. With two or more on a side the dot becomes a bar (kEntryPitch per
+    // wire) and each of that side's wires gets its own lead, so no two share a line.
+    void setEntries(int left, int right);
+    // Tip of the lead for entry `index` of `count` on one side, top to bottom.
+    Anchor entryAnchor(bool right, int index, int count) const;
+    static constexpr qreal kEntryPitch = 20;
     // True if `itemPos` is on one of the short leads left and right of the dot, which
     // start a wire when dragged (the dot itself moves the splice).
     bool isStubAt(const QPointF &itemPos) const;
@@ -152,9 +158,12 @@ public:
 
 private:
     static QRectF stubRect(bool right);
+    qreal barHalf() const; // half the bar's length; 0 = a plain dot
 
     Splice m_splice;
     bool m_highlighted = false;
+    int m_left = 0;
+    int m_right = 0;
 };
 
 // A free end (flying lead, eyelet, ring terminal, bare end): a small symbol of its kind
@@ -175,6 +184,11 @@ public:
     void setHighlighted(bool on);
     // Tip of `lead`, or for Auto of the lead on the side facing `towards` (scene coords).
     Anchor anchor(const QPointF &towards, WireLead lead = WireLead::Auto) const;
+    // Wires on each side. With two or more on a side, a bar across that lead's tip gives each
+    // wire its own entry (SpliceItem::kEntryPitch apart), so no two share a line.
+    void setEntries(int left, int right);
+    // Entry `index` of `count` on one side, top to bottom.
+    Anchor entryAnchor(bool right, int index, int count) const;
     bool isStubAt(const QPointF &itemPos) const;
     // The lead at `itemPos`, Auto if none.
     WireLead leadAt(const QPointF &itemPos) const;
@@ -185,9 +199,13 @@ public:
 
 private:
     static QRectF stubRect(bool right);
+    qreal barHalf(bool right) const; // half the bar on that side; 0 = none
+    qreal labelLift() const;         // how far the label moves up to clear the bars
 
     FreeEnd m_end;
     bool m_highlighted = false;
+    int m_left = 0;
+    int m_right = 0;
 };
 
 // A wire drawn as an orthogonal route between two anchors: out of each end, then along one

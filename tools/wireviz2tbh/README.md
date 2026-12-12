@@ -126,9 +126,12 @@ stored run it puts the run halfway between the ends, which lands on whatever col
 between (a +12 V run through the engine-ground eyelet looked like a dead short). The bridge
 therefore stores every wire's run position (a schematic placement keyed by the wire id) and the
 sheet it is drawn on (`<wire id>#sheet`, the sheet whose YAML holds the connection). Runs are
-chosen so that no wire crosses another item and no line touches or overlies a line of a
-different net; splices, free ends or small connectors that still block are moved down and the
-runs chosen again. The bridge prints both counts; `test_checks.py` requires zero. `--quick-schematic`
+chosen so that no wire crosses another item and no two wires' lines touch or overlie, whatever
+their circuits (stacked wires read as one wire with false splices); splices, free ends or small
+connectors that still block are moved down and the runs chosen again (of two items each in the
+way of the other's wire, only the lower). A splice or free end with two or more wires on one side
+gives each its own entry, 20 px apart, as the app draws it (a splice bar; a bar across an eyelet's
+lead), ordered by where the wires' other ends are. The bridge prints both counts; `test_checks.py` requires zero. `--quick-schematic`
 skips the run search (tests that only read the checks use it). Geometry
 mirrors `src/app/schematic/SchematicItems` (item outlines plus 8 px), so a change there should be
 copied here. The app has the same rule as **Arrange > Untangle Wire Runs** (`calc::untangleRuns`); it

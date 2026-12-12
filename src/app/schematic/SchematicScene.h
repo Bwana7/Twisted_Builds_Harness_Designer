@@ -57,6 +57,17 @@ public:
     // Reference point of a wire end used to pick anchor sides.
     QPointF endReference(const WireEnd &end) const;
 
+    // A splice or free end with two or more wires on one side gives each its own entry
+    // (SpliceItem::setEntries), so no two wires share a line: the side's wires top to bottom
+    // in the order of where their other ends are (pin row, or item), then by wire id.
+    struct Entry {
+        bool right = false;
+        int index = 0;
+        int count = 0;
+    };
+    // The entry for this end of the wire; none on a pin or where it is the side's only wire.
+    std::optional<Entry> entryOf(const Wire &wire, bool endB) const;
+
     // Highlights pin rows whose label or circuit text contains `text`.
     void setSearchText(const QString &text);
     // (connector id, row) of every match, in model order.
@@ -114,6 +125,12 @@ private:
     void updateWiresOf(const QString &key);
     void routeWire(const QString &wireId); // updateWire() without its cables
     static QStringList endKeys(const Wire &wire);
+    // "wireId/A" or "/B" keys of the wire ends on a splice or free end, left side and right
+    // side, each top to bottom (see Entry).
+    std::pair<QStringList, QStringList> entryOrder(const QString &key) const;
+    // Updates the item's bar and, if its entry order changed, re-routes its wires.
+    void refreshEntries(const QString &key);
+    QPointF farPoint(const WireEnd &end, const QPointF &from) const;
 
     HarnessModel *m_model;
     SelectionModel *m_selection;
@@ -134,6 +151,8 @@ private:
     QMultiHash<QString, QString> m_cablesByWire; // conductor id -> cable id
     QSet<QString> m_autoPlaced; // items without a placement, laid out by nextFreePosition()
     QMultiHash<QString, QString> m_wiresByItem;   // connector/splice/free end id -> wire id
+    QHash<QString, QStringList> m_entryOrder;     // splice/free end id -> entry order last drawn
+    QSet<QString> m_refreshingEntries;
 };
 
 } // namespace tbh::app

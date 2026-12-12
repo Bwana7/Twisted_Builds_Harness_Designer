@@ -86,7 +86,7 @@ them. That is expected; the steps below get past it.
 | Pan / zoom | Left-drag on empty canvas (**Shift**+drag selects an area; middle-drag always pans; right-drag or **Space**+drag instead, set in Preferences) / mouse wheel or pinch (**Ctrl+wheel** over a scrolling connector; Preferences can make the wheel pan and **Ctrl+wheel** zoom), **Ctrl+0** fits |
 | Copy, paste, duplicate, delete | **Ctrl+C**, **Ctrl+V**, **Ctrl+D**, **Delete** |
 | Align / distribute | **Arrange** menu |
-| Untangle wire runs | **Arrange** > **Untangle Wire Runs**: moves the selected wires' vertical runs (all on the sheet when none is selected) clear of other items and other circuits' lines, as one undo step; any that still can't clear are left selected |
+| Untangle wire runs | **Arrange** > **Untangle Wire Runs**: moves the selected wires' vertical runs (all on the sheet when none is selected) clear of other items and of each other's lines, as one undo step; any that still can't clear are left selected. A splice or eyelet with two or more wires on one side draws a bar with its own entry for each wire |
 
 ## Using the layout editor and wire lengths
 
