@@ -255,6 +255,44 @@ private slots:
         QVERIFY(!QJsonDocument::fromJson(readRaw(file).at(QString(io::kHarnessEntry))).object().contains(u"modules"));
     }
 
+    void vehiclePlacementIsWrittenOnlyWhenSet()
+    {
+        Harness original = sampleHarness();
+        original.layoutNodes[0].vehiclePos = vehicle::Vec3{1200.5, -310, 640};
+        original.layoutNodes[2].vehiclePos = vehicle::Vec3{2400, 0, 700};
+        original.layoutSegments[0].vehiclePath = {{1300, -300, 600}, {1800, -200, 590.25}};
+        original.layoutSegments[0].grommetPanels = {u"firewall"_s};
+        const QString file = path(u"vehicle.tbh"_s);
+        QString error;
+        QVERIFY2(io::writeTbhFile(file, original, &error), qPrintable(error));
+        const QJsonObject layout = QJsonDocument::fromJson(readRaw(file).at(QString(io::kLayoutEntry))).object();
+        const QJsonArray nodes = layout.value(u"nodes").toArray();
+        QCOMPARE(nodes[0].toObject().value(u"vehicle").toArray(), (QJsonArray{1200.5, -310, 640}));
+        QVERIFY(!nodes[1].toObject().contains(u"vehicle"));
+        const QJsonArray segments = layout.value(u"segments").toArray();
+        QCOMPARE(segments[0].toObject().value(u"vehiclePath").toArray().size(), 2);
+        QCOMPARE(segments[0].toObject().value(u"grommetPanels").toArray(), (QJsonArray{u"firewall"_s}));
+        QVERIFY(!segments[1].toObject().contains(u"vehiclePath"));
+        QVERIFY(!segments[1].toObject().contains(u"grommetPanels"));
+
+        const auto loaded = io::readTbhFile(file, &error);
+        QVERIFY2(loaded, qPrintable(error));
+        QVERIFY(loaded->layoutNodes == original.layoutNodes);
+        QVERIFY(loaded->layoutSegments == original.layoutSegments);
+
+        // A position that is not three numbers is refused, naming where.
+        const QString bad = readErrorAfter([](io::ZipEntries &entries) {
+            QJsonObject layout = QJsonDocument::fromJson(entries.at(QString(io::kLayoutEntry))).object();
+            QJsonArray nodes = layout.value(u"nodes").toArray();
+            QJsonObject n = nodes[0].toObject();
+            n[u"vehicle"] = QJsonArray{1, 2};
+            nodes[0] = n;
+            layout[u"nodes"] = nodes;
+            entries[QString(io::kLayoutEntry)] = toBytes(layout);
+        });
+        QVERIFY2(bad.contains(u"vehicle"_s) && bad.contains(u"[x, y, z]"_s), qPrintable(bad));
+    }
+
     void manifestContents()
     {
         const QString file = path(u"manifest.tbh"_s);

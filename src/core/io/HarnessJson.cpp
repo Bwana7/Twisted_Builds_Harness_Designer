@@ -405,6 +405,18 @@ FreeEnd readFreeEnd(ObjectReader r)
     return f;
 }
 
+vehicle::Vec3 readVec3(const QJsonArray &a, const QString &context)
+{
+    if (a.size() != 3 || !a[0].isDouble() || !a[1].isDouble() || !a[2].isDouble())
+        fail(Tr::tr("%1 must be [x, y, z] in millimeters.").arg(context));
+    return {a[0].toDouble(), a[1].toDouble(), a[2].toDouble()};
+}
+
+QJsonArray writeVec3(const vehicle::Vec3 &v)
+{
+    return {v.x, v.y, v.z};
+}
+
 LayoutNode readLayoutNode(ObjectReader r)
 {
     LayoutNode n;
@@ -423,6 +435,8 @@ LayoutNode readLayoutNode(ObjectReader r)
     }
     ObjectReader pos(r.object("position"), r.context() + QStringLiteral(".position"));
     n.position = QPointF(pos.number("x", 0.0), pos.number("y", 0.0));
+    if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
+        n.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
     n.extra = r.extra();
     return n;
 }
@@ -441,6 +455,15 @@ LayoutSegment readLayoutSegment(ObjectReader r)
     if (const QJsonObject bend = r.object("bend"); !bend.isEmpty()) {
         ObjectReader b(bend, r.context() + QStringLiteral(".bend"));
         s.bend = QPointF(b.number("x", 0.0, true), b.number("y", 0.0, true));
+    }
+    const QJsonArray path = r.array("vehiclePath");
+    for (qsizetype i = 0; i < path.size(); ++i)
+        s.vehiclePath.push_back(readVec3(path[i].toArray(), indexed(r.context() + QStringLiteral(".vehiclePath"), i)));
+    const QJsonArray grommets = r.array("grommetPanels");
+    for (qsizetype i = 0; i < grommets.size(); ++i) {
+        if (!grommets[i].isString())
+            fail(Tr::tr("%1 must be a string.").arg(indexed(r.context() + QStringLiteral(".grommetPanels"), i)));
+        s.grommetPanels << grommets[i].toString();
     }
     s.extra = r.extra();
     return s;
@@ -848,6 +871,10 @@ QJsonObject writeLayoutNode(const LayoutNode &n)
         o[u"sharedRefIds"] = shared;
     }
     o[u"position"] = QJsonObject{{u"x"_s, n.position.x()}, {u"y"_s, n.position.y()}};
+    if (n.vehiclePos)
+        o[u"vehicle"] = writeVec3(*n.vehiclePos);
+    else
+        o.remove(u"vehicle");
     return o;
 }
 
@@ -880,6 +907,18 @@ QJsonObject writeLayoutSegment(const LayoutSegment &s)
         o[u"addOnSleeving"] = true;
     if (s.bend)
         o[u"bend"] = QJsonObject{{u"x"_s, s.bend->x()}, {u"y"_s, s.bend->y()}};
+    if (s.vehiclePath.empty()) {
+        o.remove(u"vehiclePath");
+    } else {
+        QJsonArray path;
+        for (const vehicle::Vec3 &v : s.vehiclePath)
+            path.append(writeVec3(v));
+        o[u"vehiclePath"] = path;
+    }
+    if (s.grommetPanels.isEmpty())
+        o.remove(u"grommetPanels");
+    else
+        o[u"grommetPanels"] = QJsonArray::fromStringList(s.grommetPanels);
     return o;
 }
 

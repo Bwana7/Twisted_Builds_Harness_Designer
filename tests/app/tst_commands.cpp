@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Document.h"
+#include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "LibraryStore.h"
 #include "Preferences.h"
@@ -732,6 +733,55 @@ private slots:
         QCOMPARE(nextBulkheadLabel(model->harness()), u"BH3"_s);
         doc.undoStack()->undo();
         QVERIFY(model->harness() == h2);
+
+        // In the vehicle: ECU in front of a firewall at x = 1000, ENGINE behind it, the
+        // segment routed through two points. The bulkhead goes where the route meets the
+        // firewall: both halves are placed there and the route points split between the
+        // segments on either side, so nothing crosses the panel any more.
+        vehicle::Package body;
+        body.id = u"test-body"_s;
+        for (const auto &[id, y, z] : {std::tuple{u"a"_s, -800.0, 250.0}, std::tuple{u"b"_s, 800.0, 250.0},
+                                       std::tuple{u"c"_s, 800.0, 950.0}, std::tuple{u"d"_s, -800.0, 950.0}}) {
+            vehicle::RefPoint p;
+            p.id = id;
+            p.mm = {1000, y, z};
+            body.points.push_back(p);
+        }
+        vehicle::Panel firewall;
+        firewall.id = u"firewall"_s;
+        firewall.name = u"Firewall"_s;
+        firewall.points = {u"a"_s, u"b"_s, u"c"_s, u"d"_s};
+        body.panels = {firewall};
+        Harness h3 = h;
+        h3.layoutNodes[0].vehiclePos = vehicle::Vec3{400, 0, 600};
+        h3.layoutNodes[1].vehiclePos = vehicle::Vec3{1600, 300, 600};
+        h3.layoutSegments[0].vehiclePath = {{800, 0, 600}, {1600, 0, 600}};
+        model->reset(h3);
+        const std::vector<calc::PanelCrossing> crossing = calc::panelCrossings(model->harness(), body);
+        QCOMPARE(crossing.size(), size_t(1));
+        QCOMPARE(crossing[0].alongMm, 600.0); // 400 to x 800, then 200 more
+        where.vehicleAlongMm = crossing[0].alongMm;
+        QSet<QString> inVehicle;
+        doc.undoStack()->push(insertBulkhead(model, plan, where, &inVehicle).release());
+        for (const LayoutNode &n : model->harness().layoutNodes) {
+            if (!inVehicle.contains(n.refId))
+                continue;
+            QVERIFY(n.vehiclePos);
+            QCOMPARE(n.vehiclePos->x, 1000.0);
+            QCOMPARE(n.vehiclePos->y, 0.0);
+            QCOMPARE(n.vehiclePos->z, 600.0);
+        }
+        const LayoutSegment *before = model->find<LayoutSegment>(u"seg"_s);
+        QCOMPARE(before->vehiclePath.size(), size_t(1));
+        QCOMPARE(before->vehiclePath[0].x, 800.0);
+        QCOMPARE(*calc::segmentLength3dMm(model->harness(), *before), 600.0);
+        const LayoutSegment &rest = model->harness().layoutSegments[1];
+        QCOMPARE(rest.vehiclePath.size(), size_t(1));
+        QCOMPARE(rest.vehiclePath[0].x, 1600.0);
+        QCOMPARE(*calc::segmentLength3dMm(model->harness(), rest), 600.0 + 300.0);
+        QVERIFY(calc::panelCrossings(model->harness(), body).empty());
+        doc.undoStack()->undo();
+        QVERIFY(model->harness() == h3);
     }
 
     void documentSaveOpenClearsHistory()

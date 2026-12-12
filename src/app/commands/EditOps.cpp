@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "commands/EditOps.h"
 
+#include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "commands/EntityCommands.h"
 #include "commands/HarnessCommands.h"
@@ -1488,11 +1489,17 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
     dir = dirLength > 0 ? dir / dirLength : QPointF(1, 0);
     const QPointF perp(-dir.y(), dir.x());
     const bool several = plan.housings.size() > 1;
+    // In the vehicle: the cut on the segment's route, if both its ends are placed.
+    const std::optional<std::vector<vehicle::Vec3>> route3d = calc::segmentRoute3d(h, *segment);
+    std::optional<calc::RouteCut> cut3d;
+    if (route3d)
+        cut3d = calc::cutRoute(*route3d, placement.vehicleAlongMm.value_or(t * calc::polylineLengthMm(*route3d)));
+    const std::optional<vehicle::Vec3> at3d = cut3d ? std::optional(cut3d->at) : std::nullopt;
     // The node each half of the segment ends on: the connector node, or a branch point.
     QString nearNodeId, farNodeId;
     if (several) {
-        LayoutNode x{newId(), LayoutNodeType::Branch, {}, cut - 8 * dir, {}, {}};
-        LayoutNode y{newId(), LayoutNodeType::Branch, {}, cut + 8 * dir, {}, {}};
+        LayoutNode x{newId(), LayoutNodeType::Branch, {}, cut - 8 * dir, {}, {}, at3d};
+        LayoutNode y{newId(), LayoutNodeType::Branch, {}, cut + 8 * dir, {}, {}, at3d};
         nearNodeId = x.id;
         farNodeId = y.id;
         new AddEntityCommand<LayoutNode>(model, x, {}, {}, macro.get());
@@ -1587,8 +1594,8 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
 
         // Layout: the connector nodes at the cut.
         const QPointF offset = several ? perp * (14.0 * double(k) - 7.0 * double(plan.housings.size() - 1)) : QPointF();
-        LayoutNode nearNode{newId(), LayoutNodeType::Connector, onA.id, cut - (several ? 20 : 8) * dir + offset, {}, {}};
-        LayoutNode farNode{newId(), LayoutNodeType::Connector, onB.id, cut + (several ? 20 : 8) * dir + offset, {}, {}};
+        LayoutNode nearNode{newId(), LayoutNodeType::Connector, onA.id, cut - (several ? 20 : 8) * dir + offset, {}, {}, at3d};
+        LayoutNode farNode{newId(), LayoutNodeType::Connector, onB.id, cut + (several ? 20 : 8) * dir + offset, {}, {}, at3d};
         new AddEntityCommand<LayoutNode>(model, nearNode, {}, {}, macro.get());
         new AddEntityCommand<LayoutNode>(model, farNode, {}, {}, macro.get());
         if (several) {
@@ -1650,6 +1657,10 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
     rest.extra = {};
     if (!rest.label.isEmpty())
         rest.label += u" (2)"_s;
+    if (cut3d) { // route3d holds node A, the route points, node B
+        first.vehiclePath.assign(route3d->begin() + 1, route3d->begin() + qsizetype(cut3d->before));
+        rest.vehiclePath.assign(route3d->begin() + qsizetype(cut3d->before), route3d->end() - 1);
+    }
     new UpdateEntityCommand<LayoutSegment>(model, first, {}, macro.get());
     new AddEntityCommand<LayoutSegment>(model, rest, {}, {}, macro.get());
     for (const LayoutAccessory &a : h.accessories) {

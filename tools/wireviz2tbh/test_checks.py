@@ -343,3 +343,29 @@ def test_design_currents_written_to_tbh():
                 assert "currentA" not in w and "currentSource" not in w
         # The file still validates.
         subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
+
+
+def test_vehicle_layout_keys_validated():
+    """layout.json "vehicle" on nodes and "vehiclePath" / "grommetPanels" on segments (the
+    app's Vehicle tab) validate like the app reads them."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        for f in ["common.yml", "topology.yml", *SHEETS]:
+            shutil.copy(EXAMPLE / f, d / f)
+        tbh = d / "h.tbh"
+        subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
+                        *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh, "--quick-schematic"],
+                       check=True, capture_output=True)
+
+        def placed(entries, bad=False):
+            layout = entries["layout.json"]
+            layout["nodes"][0]["vehicle"] = [1, 2] if bad else [1200.5, -310, 640]
+            layout["segments"][0]["vehiclePath"] = [[1300, -300, 600]]
+            layout["segments"][0]["grommetPanels"] = ["firewall"]
+
+        edit_tbh(tbh, placed)
+        subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
+        edit_tbh(tbh, lambda e: placed(e, bad=True))
+        r = subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], capture_output=True, text=True)
+        assert r.returncode != 0
+        assert "layout.nodes[0].vehicle must be [x, y, z]" in r.stdout + r.stderr

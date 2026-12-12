@@ -4,6 +4,7 @@
 // Wire routing through the layout graph and wire length (PROJECT_PLAN.md 5.5, 8.1).
 
 #include "model/Harness.h"
+#include "vehicle/VehiclePackage.h"
 
 #include <QHash>
 #include <QSet>
@@ -186,7 +187,8 @@ struct Problem
         CableFanOut,
         ModuleCrossing, // itemId: the wire, whose ends are in two modules
         UnknownModule,  // itemId: the connector, splice or free end naming a missing module
-        MateMismatch    // itemId: the connector whose mate is missing, one-sided or does not fit
+        MateMismatch,   // itemId: the connector whose mate is missing, one-sided or does not fit
+        PanelCrossing   // itemId: the layout segment routed through a body panel (vehicle view)
     };
     // Error: the harness cannot be built as drawn. Warning: it can, but should be looked at.
     // Incomplete: a check is waiting on data (a length, a setting).
@@ -218,7 +220,11 @@ struct Problem
 // an item naming a module that is not in the list, a warning. Mated connectors (mateId):
 // a missing mate, one that does not name this connector back, or a wired pin without a
 // mating cavity is an error; the same gender or a different cavity count, a warning.
-std::vector<Problem> findProblems(const Harness &harness, const Library &library);
+//
+// With the harness's vehicle package: a segment routed through a body panel with no bulkhead
+// or grommet there is an error (PanelCrossing, see calc::panelCrossings).
+std::vector<Problem> findProblems(const Harness &harness, const Library &library,
+                                  const vehicle::Package *package = nullptr);
 
 // The fix for a CableSplit problem that manual routes cause: the wires of `cableId` (its
 // conductors and shield) whose manual routes to clear, after which LayoutGraph routes the

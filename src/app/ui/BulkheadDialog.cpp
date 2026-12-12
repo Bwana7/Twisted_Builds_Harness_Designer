@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/BulkheadDialog.h"
 
+#include "calc/VehicleRoute.h"
 #include "model/Queries.h"
 #include "ui/Format.h"
 #include "ui/properties/PanelWidgets.h"
@@ -39,7 +40,8 @@ QString commonModule(const Harness &h, const std::vector<WireEnd> &ends)
 
 } // namespace
 
-BulkheadDialog::BulkheadDialog(HarnessModel *model, const QString &segmentId, QWidget *parent)
+BulkheadDialog::BulkheadDialog(HarnessModel *model, const QString &segmentId, const vehicle::Package *package,
+                               QWidget *parent)
     : QDialog(parent)
     , m_model(model)
     , m_segmentId(segmentId)
@@ -90,6 +92,28 @@ BulkheadDialog::BulkheadDialog(HarnessModel *model, const QString &segmentId, QW
     } else {
         m_distance->setEnabled(false);
         m_distance->setPlaceholderText(tr("the segment has no length yet"));
+    }
+    // Routed through a panel in the vehicle: the bulkhead goes there by default.
+    if (segment && package) {
+        const std::vector<calc::PanelCrossing> crossings = calc::segmentCrossings(h, *segment, *package);
+        const auto length3d = calc::segmentLength3dMm(h, *segment);
+        if (!crossings.empty() && length3d && *length3d > 0) {
+            const calc::PanelCrossing &c = crossings.front();
+            m_vehicleAlongMm = c.alongMm;
+            QString panelName = c.panelId;
+            for (const vehicle::Panel &p : package->panels) {
+                if (p.id == c.panelId && !p.name.isEmpty())
+                    panelName = p.name;
+            }
+            m_panel->setText(panelName);
+            if (m_distance->isEnabled()) {
+                m_vehicleDistanceText = formatLength(c.alongMm / *length3d * segment->lengthMm, units, false);
+                m_distance->setText(m_vehicleDistanceText);
+            }
+            m_distance->setToolTip(tr("Where the segment's route in the vehicle goes through the %1. Change it to put "
+                                      "the bulkhead elsewhere along the segment.")
+                                       .arg(panelName));
+        }
     }
     m_receptacleSide->addItem(tr("Toward %1").arg(nameA), true);
     m_receptacleSide->addItem(tr("Toward %1").arg(nameB), false);
@@ -196,6 +220,8 @@ BulkheadPlacement BulkheadDialog::placement() const
     p.moduleB = m_moduleB->currentData().toString();
     if (m_distance->isEnabled() && !m_distance->text().trimmed().isEmpty())
         p.distanceFromAMm = unitsToMm(QLocale().toDouble(m_distance->text()), m_model->harness().info.units);
+    if (m_vehicleAlongMm && (!m_distance->isEnabled() || m_distance->text() == m_vehicleDistanceText))
+        p.vehicleAlongMm = m_vehicleAlongMm;
     return p;
 }
 

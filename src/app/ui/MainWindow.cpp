@@ -17,6 +17,7 @@
 #include "ui/LibraryDialog.h"
 #include "model/Queries.h"
 #include "layout/LayoutView.h"
+#include "vehicle/VehicleView.h"
 #include "schematic/SchematicView.h"
 #include "schematic/SheetTabBar.h"
 #include "ui/Format.h"
@@ -150,6 +151,7 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
     });
     connect(m_schematic, &SchematicView::statusMessage, this, &MainWindow::postStatus);
     connect(m_layout->view(), &LayoutView::statusMessage, this, &MainWindow::postStatus);
+    connect(m_layout->vehicleView(), &VehicleView::statusMessage, this, &MainWindow::postStatus);
     connect(m_selection, &SelectionModel::selectionChanged, this, &MainWindow::showSelectionStatus);
 
     m_autosave = new Autosave(m_document, this);
@@ -319,6 +321,8 @@ void MainWindow::createDocks()
 
     auto *problems = new ProblemsPanel(m_document, this);
     problems->setAccessibleName(tr("Problems"));
+    problems->setVehiclePackage(m_layout->vehicleView()->package());
+    connect(m_layout->vehicleView(), &VehicleView::packageChanged, problems, &ProblemsPanel::setVehiclePackage);
     m_problemsPage = problems;
     m_statusLog = new StatusLog(this);
     m_status = new FoldablePanel(m_statusLog, tr("Status"), this);
@@ -393,9 +397,12 @@ void MainWindow::createDocks()
                         selection.layoutSegments.insert(id);
                     }
                 }
-                const bool inLayout = kind == calc::Problem::Kind::SegmentWithoutLength
+                const bool inVehicle = kind == calc::Problem::Kind::PanelCrossing;
+                const bool inLayout = inVehicle || kind == calc::Problem::Kind::SegmentWithoutLength
                                       || kind == calc::Problem::Kind::SleevingTooSmall;
                 showEditor(inLayout ? static_cast<QWidget *>(m_layout) : static_cast<QWidget *>(m_schematic));
+                if (inVehicle)
+                    m_layout->showVehicle(true);
                 m_selection->setSelection(selection);
             });
 }
@@ -778,7 +785,7 @@ void MainWindow::insertBulkhead()
         return;
     }
     HarnessModel *model = m_document->model();
-    BulkheadDialog dialog(model, *s.layoutSegments.begin(), this);
+    BulkheadDialog dialog(model, *s.layoutSegments.begin(), m_layout->vehicleView()->package(), this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     QSet<QString> added;

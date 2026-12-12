@@ -25,6 +25,9 @@ public:
     QStringList fixFor(int row) const;
     // Applies the line's fix as one undo step. False if it has none.
     bool applyFix(int row);
+    // The harness's vehicle package, for routes through body panels; null = none. The
+    // caller keeps it alive and sets it again when it changes.
+    void setVehiclePackage(const vehicle::Package *package);
 
 signals:
     // Number of problems (not lines), and how many of each severity.
@@ -40,6 +43,7 @@ private:
     void refresh();
 
     Document *m_document;
+    const vehicle::Package *m_package = nullptr;
     bool m_pending = false;
 };
 

@@ -25,7 +25,10 @@ class BulkheadDialog : public QDialog
     Q_OBJECT
 
 public:
-    BulkheadDialog(HarnessModel *model, const QString &segmentId, QWidget *parent = nullptr);
+    // With the vehicle package, where the segment's route goes through a panel there the
+    // panel and position default to that crossing.
+    BulkheadDialog(HarnessModel *model, const QString &segmentId, const vehicle::Package *package = nullptr,
+                   QWidget *parent = nullptr);
 
     const calc::BulkheadPlan &plan() const { return m_plan; }
     BulkheadPlacement placement() const;
@@ -51,6 +54,8 @@ private:
     QSpinBox *m_spares;
     QListWidget *m_families;
     QPlainTextEdit *m_preview;
+    std::optional<double> m_vehicleAlongMm; // the crossing in the vehicle, along the route
+    QString m_vehicleDistanceText;          // the position shown for it
     QDialogButtonBox *m_buttons;
 };
 

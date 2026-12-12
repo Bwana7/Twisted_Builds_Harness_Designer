@@ -1080,7 +1080,7 @@ LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidge
     layout->addWidget(m_strip);
     layout->addWidget(splitter, 1);
     // Form board (the flat layout drawn above) and Vehicle (the 3D body) as tabs.
-    m_vehicle = new VehicleView(document, this);
+    m_vehicle = new VehicleView(document, selection, this);
     m_stack = new QStackedWidget(this);
     m_stack->addWidget(formBoard);
     m_stack->addWidget(m_vehicle);

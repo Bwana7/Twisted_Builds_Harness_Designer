@@ -90,6 +90,11 @@ struct BulkheadPlacement
     QString moduleA;   // module of the connectors on the node A side; empty = none
     QString moduleB;
     QString label;     // base label, e.g. "BH1"; empty = nextBulkheadLabel(); more housings count on
+    // Where along the segment's vehicle route (node A and B placed in the Vehicle view) the
+    // bulkhead sits, e.g. where the route goes through the panel; unset = the same fraction of
+    // the way as distanceFromAMm. The new connector nodes are placed there and the route
+    // points split between the two halves.
+    std::optional<double> vehicleAlongMm;
 };
 
 // "BH1", "BH2"... the first n with no connector labeled "BHn-J" or "BHn-P".

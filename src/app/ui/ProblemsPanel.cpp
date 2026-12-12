@@ -37,6 +37,12 @@ ProblemsPanel::ProblemsPanel(Document *document, QWidget *parent)
     refresh();
 }
 
+void ProblemsPanel::setVehiclePackage(const vehicle::Package *package)
+{
+    m_package = package;
+    scheduleRefresh();
+}
+
 void ProblemsPanel::scheduleRefresh()
 {
     if (m_pending)
@@ -53,7 +59,7 @@ void ProblemsPanel::refresh()
     clear();
     using calc::Problem;
     std::vector<Problem> problems =
-        calc::findProblems(m_document->model()->harness(), m_document->model()->library());
+        calc::findProblems(m_document->model()->harness(), m_document->model()->library(), m_package);
     std::stable_sort(problems.begin(), problems.end(),
                      [](const Problem &a, const Problem &b) { return int(a.severity) < int(b.severity); });
     QStringList noLength;

@@ -3,6 +3,7 @@
 
 #include "calc/Bundle.h"
 #include "calc/PartFit.h"
+#include "calc/VehicleRoute.h"
 #include "model/Queries.h"
 
 #include <QCoreApplication>
@@ -742,7 +743,7 @@ void addMateProblems(const Harness &harness, std::vector<Problem> &problems)
 
 } // namespace
 
-std::vector<Problem> findProblems(const Harness &harness, const Library &library)
+std::vector<Problem> findProblems(const Harness &harness, const Library &library, const vehicle::Package *package)
 {
     std::vector<Problem> problems;
     const LayoutGraph graph(harness);
@@ -757,6 +758,24 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
     addPartProblems(harness, library, problems);
     addModuleProblems(harness, problems);
     addMateProblems(harness, problems);
+    if (package) {
+        for (const PanelCrossing &c : panelCrossings(harness, *package)) {
+            QString name;
+            for (const LayoutSegment &s : harness.layoutSegments) {
+                if (s.id == c.segmentId)
+                    name = s.label.isEmpty() ? Tr::tr("(unlabeled)") : s.label;
+            }
+            QString panel = c.panelId;
+            for (const vehicle::Panel &p : package->panels) {
+                if (p.id == c.panelId && !p.name.isEmpty())
+                    panel = p.name;
+            }
+            problems.push_back({Problem::Kind::PanelCrossing, c.segmentId,
+                                Tr::tr("Layout segment %1 goes through the %2 with no bulkhead or grommet there.")
+                                    .arg(name, panel),
+                                Problem::Severity::Error});
+        }
+    }
     QHash<QString, int> circuitUses;
     for (const Wire &w : harness.wires) {
         const QString id = w.circuitId.trimmed();

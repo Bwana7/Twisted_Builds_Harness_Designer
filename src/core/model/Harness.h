@@ -12,6 +12,9 @@
 #include <QPointF>
 #include <QSizeF>
 #include <QString>
+#include <QStringList>
+
+#include "vehicle/VehiclePackage.h" // vehicle::Vec3
 
 #include <map>
 #include <optional>
@@ -250,6 +253,9 @@ struct LayoutNode {
     // loom as `refId`: splices side by side (the same distance from a connector), or the two
     // cut ends of a cut wire.
     std::vector<QString> sharedRefIds;
+    // Where the point sits in the vehicle (millimeters, vehicle package axes); unset = not
+    // placed in the Vehicle view yet.
+    std::optional<vehicle::Vec3> vehiclePos;
 
     bool operator==(const LayoutNode &) const = default;
 };
@@ -271,6 +277,11 @@ struct LayoutSegment {
     // a cut and splice into the factory harness), so the BOM counts it. Without this, such a
     // segment's sleeving is taken to be the factory harness's own and is left out.
     bool addOnSleeving = false;
+    // In the vehicle: the points the loom runs through between its two ends (both ends must
+    // be placed, LayoutNode::vehiclePos), in order from node A.
+    std::vector<vehicle::Vec3> vehiclePath;
+    // Body panels (vehicle::Panel ids) the loom goes through by a grommet, not a bulkhead.
+    QStringList grommetPanels;
 
     bool operator==(const LayoutSegment &) const = default;
 };

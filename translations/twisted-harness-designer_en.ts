@@ -258,6 +258,33 @@
     </message>
 </context>
 <context>
+    <name>tbh::app::VehicleView</name>
+    <message numerus="yes">
+        <location filename="../src/app/vehicle/VehicleView.cpp" line="1"/>
+        <source>Routed %1 through %n point(s); it is %2 long in the vehicle.</source>
+        <translation>
+            <numerusform>Routed %1 through %n point; it is %2 long in the vehicle.</numerusform>
+            <numerusform>Routed %1 through %n points; it is %2 long in the vehicle.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/vehicle/VehicleView.cpp" line="1"/>
+        <source>Routed %1 through %n point(s); place both its ends to see its length.</source>
+        <translation>
+            <numerusform>Routed %1 through %n point; place both its ends to see its length.</numerusform>
+            <numerusform>Routed %1 through %n points; place both its ends to see its length.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/vehicle/VehicleView.cpp" line="1"/>
+        <source>Set the length of %n segment(s) from their routes in the vehicle.</source>
+        <translation>
+            <numerusform>Set the length of %n segment from its route in the vehicle.</numerusform>
+            <numerusform>Set the length of %n segments from their routes in the vehicle.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tbh::app::WirePanel</name>
     <message numerus="yes">
         <location filename="../src/app/ui/properties/WirePanel.cpp" line="200"/>

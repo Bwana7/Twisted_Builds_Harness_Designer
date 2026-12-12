@@ -105,6 +105,13 @@ class R:
         return self.o[key]
 
 
+def vec3(v, ctx):
+    """A vehicle position: [x, y, z] in millimeters (LayoutNode::vehiclePos and route points)."""
+    if not isinstance(v, list) or len(v) != 3 or any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in v):
+        fail(f"{ctx} must be [x, y, z] in millimeters")
+    return v
+
+
 def strings(arr, ctx):
     for i, v in enumerate(arr):
         if not isinstance(v, str):
@@ -232,6 +239,8 @@ def validate(path) -> dict:
             nodes.append((node_ids[-1], r.enum("type", "nodeType", "branch"), r.string("refId"), shared))
             pos = R(r.obj("position"), f"layout.nodes[{i}].position")
             pos.number("x"); pos.number("y")
+            if r.array("vehicle"):
+                vec3(r.o["vehicle"], f"layout.nodes[{i}].vehicle")
         for i, s in enumerate(lay.array("segments")):
             r = R(s, f"layout.segments[{i}]")
             seg_ids.append(r.id())
@@ -242,6 +251,9 @@ def validate(path) -> dict:
             if "bend" in r.o and r.obj("bend"):
                 b = R(r.obj("bend"), f"layout.segments[{i}].bend")
                 b.number("x", required=True); b.number("y", required=True)
+            for k, v in enumerate(r.array("vehiclePath")):
+                vec3(v, f"layout.segments[{i}].vehiclePath[{k}]")
+            strings(r.array("grommetPanels"), f"layout.segments[{i}].grommetPanels")
         node_set = unique(node_ids, "layout node")
         seg_set = unique(seg_ids, "layout segment")
         note_ids = []
