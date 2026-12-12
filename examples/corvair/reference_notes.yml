@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Text for the generated reference page (tools/wireviz2tbh/tbh_reference.py --notes).
+
+status: >-
+  Prototype P1. Connectivity is complete for the NA phase. Do not crimp until the open
+  items below are closed: pinouts marked VERIFY come from sources, not from your parts.
+
+open_items:
+  - title: Eaton 31S coil feed and cavity map
+    detail: >-
+      24 cavities = 16 outputs + 8 control pins, so one coil end per relay is internal,
+      most likely the + bus. Sheet 3 assumes ground-side triggers. With relays pulled, check
+      continuity from the BAT stud to each socket's coil terminal (87V), then assign cavities.
+  - title: Fuel pump output current vs. the 31S relay coil
+    detail: >-
+      The MS3/V3.57 manual rates the FP output (main pin 37) at 0.1 A. The Song Chuan 303
+      coil draws about 80 mA at 12 V plus about 18 mA through its 680 ohm resistor, about
+      0.1 A, more at charging voltage. Measure the coil current with the 87V. If it is over,
+      drive the pump relay through a small intermediate relay.
+  - title: MS3/V3.57 main DB37 pinout
+    detail: >-
+      Triangulated from manual pin-table excerpts, the Bowling & Grippo relay-board list and
+      DIYAutoTune's ground scheme. The manual itself could not be opened from the build
+      environment. Check every pin in the MS3/V3.57 hardware manual.
+  - title: MS3X DB37 pinout and output assignments
+    detail: >-
+      Pins from the DIYAutoTune and PMB MS3X harness tables (they agree). Provisional
+      TunerStudio assignments - oil temp on EGO2 (22), baro on external MAP (23), oil fan on
+      nitrous out 1 (24), tach on 26. Check whether the MS3X mid-current outputs want an
+      external diode on relay coils (MS3X hardware manual).
+  - title: Firing order, cylinder numbering and bank sides
+    detail: >-
+      Sheet 2 maps outputs A-F to cylinders 1-4-5-2-3-6 (firing order from a single source)
+      and puts 1-3-5 on one bank. Confirm in the 1965 shop manual (BOM M-03), and confirm
+      the MS3 output-to-cylinder rule in the MS3 Setting Up manual.
+  - title: Sensor, coil and controller pinouts
+    detail: >-
+      Crank and cam Hall sensors (pinout and 5 V or 12 V supply; sheets assume 12 V from the
+      EFI splice), Triumph TPS and stepper IAC pin pairs, wideband controller pins, baro
+      sensor, and coils (LS-family coils have a fourth pin).
+  - title: Lengths, gauges and colors
+    detail: >-
+      Every layout segment is a 0-length placeholder; measure on the car. Gauges and colors
+      are a proposed scheme; size final gauges from the measured loads in the Circuits tab.
+  - title: Open decisions this layout assumes
+    detail: >-
+      ECU location (D-09), Eaton 31S location (D-14), and the sealed pass-through (E-06),
+      which is drawn as a branch point, not a connector.
+
+sources:
+  - title: MS3/V3.57 hardware manual 1.4 (pin table)
+    url: https://www.msextra.com/doc/pdf/MS3baseV357_Hardware-1.4.pdf
+  - title: MS2/V3.57 hardware manual 3.4 (sensor inputs and returns)
+    url: https://www.msextra.com/doc/pdf/MS2V357_Hardware-3.4.pdf
+  - title: MS3X/V3.0 hardware manual 1.5 (MS3X outputs)
+    url: http://www.msextra.com/doc/pdf/MS3XV30_Hardware-1.5.pdf
+  - title: Bowling & Grippo relay board DB37 pin list
+    url: https://www.bgsoflex.com/mspower/mspower.html
+  - title: DIYAutoTune - MegaSquirt DB37 connector and grounds
+    url: https://diyautotune.com/?p=77831
+  - title: DIYAutoTune - MS3X harness pinout
+    url: https://diyautotune.com/products/MS3X-Hrn
+  - title: PMB Performance - MS3X wire bundle table
+    url: https://pmbperformance.com/products/megasquirt-3x-wiring-bundle-8-long
+  - title: Song Chuan 303 ultra-micro relay datasheet
+    url: https://static.chipdip.ru/lib/462/DOC027462680.pdf
+  - title: Twisted Builds Harness Designer - .tbh file format
+    url: https://github.com/twisted-builds-llc/Twisted_Builds_Harness_Designer/blob/main/docs/file-format.md
+  - title: WireViz - input syntax
+    url: https://github.com/wireviz/WireViz/blob/master/docs/syntax.md

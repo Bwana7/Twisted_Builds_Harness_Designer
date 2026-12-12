@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Loom topology for the Corvair EFI prototype: what WireViz does not model.
+# Read by tools/wireviz2tbh/wireviz2tbh.py --topology.
+#
+# EVERY LENGTH HERE IS A 0 PLACEHOLDER. Measure each branch on the car with a string line
+# and enter it in Harness Designer (or here, then re-run the bridge). Positions are drawing
+# coordinates only.
+#
+# Open decisions this layout assumes (change the attach lists when they are decided):
+#   - ECU location (D-09): drawn in the cabin, ahead of a sealed pass-through (E-06).
+#   - Eaton 31S location (D-14): drawn at the engine-bay end of the pass-through.
+#   - Which bank carries cylinders 1-3-5: [VERIFY] numbering in the 1965 shop manual.
+
+units: in
+
+branches:
+  B_ECU:       {x: 0,    y: 0}
+  B_PASSTHRU:  {x: 400,  y: 0}
+  B_ENGINE:    {x: 800,  y: 0}
+  B_BANK_ODD:  {x: 1200, y: -350}
+  B_BANK_EVEN: {x: 1200, y: 350}
+
+segments:
+  - {a: B_ECU,      b: B_PASSTHRU,  length: 0, label: "ECU to pass-through (E-06)"}
+  - {a: B_PASSTHRU, b: B_ENGINE,    length: 0, label: "Pass-through to engine hub"}
+  - {a: B_ENGINE,   b: B_BANK_ODD,  length: 0, label: "Hub to bank 1-3-5"}
+  - {a: B_ENGINE,   b: B_BANK_EVEN, length: 0, label: "Hub to bank 2-4-6"}
+
+side:            # which way attached items are drawn from their branch (-1 left, 1 right)
+  B_ECU: -1
+
+attach:          # item -> branch it breaks out of; each becomes a node + one 0-length segment
+  B_ECU:       [ECU-MAIN, MS3X, WBO2, BARO, KEY_TRIG, TACH_LEAD]
+  B_PASSTHRU:  [PDM, FP_LEAD]
+  B_ENGINE:    [SP_EFI12, SP_COIL12, SP_SGND, SP_5V, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD]
+  B_BANK_ODD:  [SP_INJ_ODD, SP_COIL_ODD, G_HEAD_ODD, INJ1, INJ3, INJ5, COIL1, COIL3, COIL5, TPS, CLT]
+  B_BANK_EVEN: [SP_INJ_EVEN, SP_COIL_EVEN, G_HEAD_EVEN, INJ2, INJ4, INJ6, COIL2, COIL4, COIL6]
+
+notes:
+  - {x: 0, y: -520, text: "PROTOTYPE P1: every segment length is a 0 placeholder. Measure on the car."}
+  - {x: 0, y: -480, text: "ECU location (D-09) and Eaton 31S location (D-14) are open decisions."}

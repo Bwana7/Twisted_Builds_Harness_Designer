@@ -1,0 +1,22 @@
+# 1965 Corvair EFI harness: prototype P1
+
+MegaSquirt MS3 (V3.57) + MS3X running six Bosch EV1 injectors sequentially and six smart coils
+on a flat-six with Triumph 955 individual throttle bodies; power distribution through an Eaton
+Bussmann 31S-002-0 sealed relay/fuse module. Naturally aspirated phase.
+
+**Prototype: do not crimp from this until the open items in `reference_notes.yml` are closed.**
+Pinouts marked [VERIFY] are triangulated from published sources, not checked against the parts.
+
+| File | What |
+|---|---|
+| `common.yml` | Every connector, splice, free end and wire bundle, with data status notes |
+| `01_ecu_sensors.yml` | Sheet 1: MS3 main DB37 to sensors (crank on shielded twisted pair) |
+| `02_injectors_coils.yml` | Sheet 2: MS3X to injectors, coils, cam sensor, oil temp, baro |
+| `03_power_grounds.yml` | Sheet 3: 31S relays, switched power splices, relay controls, ECU grounds |
+| `topology.yml` | Loom branches for Harness Designer; every length is a 0 placeholder |
+| `reference_notes.yml` | Status line, open items and sources for the reference page |
+| `build.sh` | Renders diagrams, builds and validates the `.tbh`, writes the reference page |
+| `build/` | Generated: SVG/HTML/TSV per sheet, `corvair_efi_P1.tbh`, `reference/index.html` |
+
+Rebuild: `./build.sh` (needs WireViz and Graphviz). Open `build/corvair_efi_P1.tbh` in Harness
+Designer, measure each loom branch on the car, and enter the lengths.

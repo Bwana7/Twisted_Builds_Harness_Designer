@@ -1,0 +1,25 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, Shielded twisted, built, 3 x 20 AWG shielded	0	m	W_CKP
+2	Connector, Crank sensor, Hall gear-tooth (part TBD), 3 pins	1		CKP
+3	Connector, GM-type thermistor (IAT), 2 pins	1		IAT
+4	Connector, Head-temp thermistor (CLT input), 2 pins	1		CLT
+5	Connector, MS3 on V3.57, main DB37, harness side (female), 37 pins	1		ECU-MAIN
+6	Connector, Ring terminal (ground), Engine ground point	1		
+7	Connector, Splice (ground), Sensor return (to ECU pin 7 only)	1		
+8	Connector, Splice (power), 5V VREF (TPS + baro)	1		
+9	Connector, Splice (power), EFI +12 switched	1		
+10	Connector, Stepper idle valve, 4-wire bipolar (Triumph TB), 4 pins	1		IAC
+11	Connector, TPS, Triumph 955 throttle body, 3 pins	1		TPS
+12	Connector, Wideband controller (model TBD), 4 pins	1		WBO2
+13	Wire, 18 AWG, BK	0	m	W_WBPWR
+14	Wire, 18 AWG, RD	0	m	W_WBPWR
+15	Wire, 20 AWG, BG	0	m	W_IAT
+16	Wire, 20 AWG, BKWH	0	m	W_CLT, W_IAT, W_O2, W_SGND, W_TPS
+17	Wire, 20 AWG, BN	0	m	W_IAC
+18	Wire, 20 AWG, BNWH	0	m	W_IAC
+19	Wire, 20 AWG, BU	0	m	W_TPS
+20	Wire, 20 AWG, GN	0	m	W_O2
+21	Wire, 20 AWG, GY	0	m	W_5V, W_TPS
+22	Wire, 20 AWG, OG	0	m	W_CLT
+23	Wire, 20 AWG, PK	0	m	W_IAC
+24	Wire, 20 AWG, PKWH	0	m	W_IAC

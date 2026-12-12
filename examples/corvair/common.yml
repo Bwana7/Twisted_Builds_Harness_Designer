@@ -1,0 +1,386 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# 1965 Corvair EFI harness, prototype P1 -- shared part and wire definitions.
+# Prepended to every sheet file (01_*.yml, 02_*.yml, 03_*.yml), the way `wireviz -p` does.
+# Sheet files hold only `metadata` and `connections`; everything they use is defined here.
+#
+# Status of the data in this file:
+#   - MS3/V3.57 main DB37 pins: MS3/V3.57 + MS2/V3.57 hardware manual pin tables (msextra.com),
+#     cross-checked against the Bowling & Grippo relay-board pin list and DIYAutoTune's
+#     ground scheme. [VERIFY] against the manual before crimping.
+#   - MS3X DB37 pins: DIYAutoTune and PMB Performance MS3X harness tables (agree).
+#     [VERIFY] against the MS3X hardware manual.
+#   - Sensor, coil, wideband and IAC pinouts are placeholders until parts are chosen: [VERIFY].
+#   - Eaton 31S cavity numbers are unknown until the coil-feed continuity check; the PDM is
+#     modelled by function (R1-OUT, R1-CTL, ...), not by cavity.
+#   - Wire gauges and colors are a proposed scheme, not a spec. Final gauges come from the
+#     Circuits tab loads in the build sheet.
+
+options:
+  color_mode: SHORT
+  mini_bom_mode: false
+  bgcolor: WH
+  bgcolor_node: WH
+
+connectors:
+  # ---------------------------------------------------------------- ECU
+  ECU-MAIN:
+    type: MS3 on V3.57, main DB37
+    subtype: harness side (female)
+    notes: Pins 1, 2 and 7-19 are tied to the ECU ground plane. DIYAutoTune scheme used here
+      (15-19 power ground, 7 sensor return, 1 VR-/shield drain). [VERIFY] all pins in the MS3/V3.57 manual.
+    pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+           26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
+    pinlabels: [GND / VR- shield drain, GND, SPR1 (CANH per B&G), SPR2 (CANL per B&G), SPR3, SPR4,
+                GND sensor return, GND, GND, GND, GND, GND, GND, GND,
+                GND power, GND power, GND power, GND power, GND power,
+                MAT (IAT), CLT, TPS signal, O2 (wideband out), Tach / crank in, IAC1A,
+                TPS VREF 5V (0.1 A), IAC1B, +12V in (under 1 A), IAC2A, FIdle, IAC2B,
+                INJ1 bank (unused), INJ1 bank (unused), INJ2 bank (unused), INJ2 bank (unused),
+                IGN high-current (unused), FP relay out (0.1 A)]
+    hide_disconnected_pins: true
+
+  MS3X:
+    type: MS3X expansion, DB37
+    subtype: harness side (female)
+    notes: Pin map from DIYAutoTune / PMB MS3X harness tables. Output assignments for fan,
+      tach and spare inputs are provisional TunerStudio settings. [VERIFY] in the MS3X manual.
+    pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+           26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
+    pinlabels: [INJ G, GND, GND, INJ F, Flex fuel in, Boost out, INJ E, GND, Idle out, INJ D,
+                Launch in, GND, INJ C, SPK A, SPK C, INJ B, GND, SPK G, INJ A, INJ H,
+                Spare ADC, EGO2 in, Ext MAP in, Nitrous out 1, Nitrous out 2, Tach out, VVT out,
+                Tableswitch in, Nitrous in, Datalog in, PT4 logic out, Cam in,
+                SPK B, SPK D, SPK E, SPK F, SPK H]
+    hide_disconnected_pins: true
+
+  # ---------------------------------------------------------------- power distribution
+  PDM:
+    type: Eaton Bussmann 31S-002-0 ssVEC
+    subtype: by function; cavities TBD
+    notes: Cavity numbers TBD after the coil-feed continuity check (BOM E-04). Relays are
+      Song Chuan 303 ultra-micro, 16-20 A. CTL = the one coil end brought out to a cavity.
+    pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, R4-OUT, R4-CTL]
+    pinlabels: [EFI main out, EFI main coil ctl, Coils out, Coils coil ctl,
+                Fuel pump out, Fuel pump coil ctl, Oil fan out, Oil fan coil ctl]
+
+  # ---------------------------------------------------------------- sensors (placeholders)
+  CKP:
+    type: Crank sensor, Hall gear-tooth (part TBD)
+    notes: Pinout and supply voltage per the chosen sensor's datasheet. [VERIFY]
+    pins: [1, 2, 3]
+    pinlabels: [+V supply, Signal, Ground]
+  CMP:
+    type: Cam sensor, Hall (part TBD)
+    notes: Single-tooth cam sync in the modified distributor (BOM T-04). [VERIFY] pinout.
+    pins: [1, 2, 3]
+    pinlabels: [+V supply, Signal, Ground]
+  TPS:
+    type: TPS, Triumph 955 throttle body
+    notes: 3-wire linear pot. [VERIFY] which pin is wiper by sweeping with the 87V.
+    pins: [A, B, C]
+    pinlabels: [VREF 5V, Signal, Ground]
+  IAT:
+    type: GM-type thermistor (IAT)
+    pins: [A, B]
+    pinlabels: [Signal, Return]
+  CLT:
+    type: Head-temp thermistor (CLT input)
+    notes: Head temp recommended for the CLT input (BOM S-01).
+    pins: [A, B]
+    pinlabels: [Signal, Return]
+  OILT:
+    type: GM-type thermistor (oil temp)
+    notes: Engine-out, ahead of cooler and thermostat (BOM S-06).
+    pins: [A, B]
+    pinlabels: [Signal, Return]
+  BARO:
+    type: External baro sensor (part TBD)
+    notes: Needed for real-time baro correction (BOM A-09). [VERIFY] pinout.
+    pins: [1, 2, 3]
+    pinlabels: [5V supply, Signal, Ground]
+  IAC:
+    type: Stepper idle valve, 4-wire bipolar (Triumph TB)
+    notes: Pair the coils with the 87V before wiring; A/B = one coil, C/D = the other. [VERIFY]
+    pins: [A, B, C, D]
+    pinlabels: [Coil 1 end, Coil 1 end, Coil 2 end, Coil 2 end]
+  WBO2:
+    type: Wideband controller (model TBD)
+    notes: Pin names per controller manual. [VERIFY]
+    pins: [1, 2, 3, 4]
+    pinlabels: [+12V switched, Power ground, Analog out 0-5V, Analog ground]
+
+  # ---------------------------------------------------------------- injectors (EV1, non-polar)
+  INJ1: &inj
+    type: Injector, Bosch 0 280 155 890
+    subtype: EV1 (Minitimer) 2-pin
+    notes: Non-polar coil. 12.0 ohm nominal (Bosch). [CONFIRMED] part number from photo.
+    pins: [1, 2]
+    pinlabels: [+12V, ECU driver]
+  INJ2: *inj
+  INJ3: *inj
+  INJ4: *inj
+  INJ5: *inj
+  INJ6: *inj
+
+  # ---------------------------------------------------------------- coils (type TBD)
+  COIL1: &coil
+    type: Smart coil, logic-level trigger (type TBD)
+    notes: Generic 3-function pinout. LS-family coils have 4 pins. [VERIFY] per coil chosen.
+    pins: [1, 2, 3]
+    pinlabels: [+12V, Power ground, Trigger (ECU)]
+  COIL2: *coil
+  COIL3: *coil
+  COIL4: *coil
+  COIL5: *coil
+  COIL6: *coil
+
+  # ---------------------------------------------------------------- splices (simple)
+  SP_EFI12:
+    style: simple
+    type: Splice (power)
+    subtype: EFI +12 switched
+  SP_INJ_ODD:
+    style: simple
+    type: Splice (power)
+    subtype: Injector +12, bank 1-3-5
+  SP_INJ_EVEN:
+    style: simple
+    type: Splice (power)
+    subtype: Injector +12, bank 2-4-6
+  SP_COIL12:
+    style: simple
+    type: Splice (power)
+    subtype: Coil +12
+  SP_COIL_ODD:
+    style: simple
+    type: Splice (power)
+    subtype: Coil +12, bank 1-3-5
+  SP_COIL_EVEN:
+    style: simple
+    type: Splice (power)
+    subtype: Coil +12, bank 2-4-6
+  SP_SGND:
+    style: simple
+    type: Splice (ground)
+    subtype: Sensor return (to ECU pin 7 only)
+  SP_5V:
+    style: simple
+    type: Splice (power)
+    subtype: 5V VREF (TPS + baro)
+
+  # ---------------------------------------------------------------- free ends (simple)
+  G_ENG:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Engine ground point
+  G_HEAD_ODD:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Coil ground, head 1-3-5
+  G_HEAD_EVEN:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Coil ground, head 2-4-6
+  KEY_TRIG:
+    style: simple
+    type: Flying lead
+    subtype: Key-run relay trigger (polarity per E-04 check)
+  FP_LEAD:
+    style: simple
+    type: Flying lead
+    subtype: To fuel pump, front, via inertia switch
+  FAN_LEAD:
+    style: simple
+    type: Flying lead
+    subtype: To oil cooler fan
+  TACH_LEAD:
+    style: simple
+    type: Flying lead
+    subtype: To tachometer
+
+cables:
+  # ---------------------------------------------------------------- sheet 1: ECU + sensors
+  W_IAT:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BG, BKWH]
+    wirelabels: [IAT signal, IAT return]
+  W_CLT:
+    category: bundle
+    gauge: 20 AWG
+    colors: [OG, BKWH]
+    wirelabels: [CLT signal, CLT return]
+  W_TPS:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BU, GY, BKWH]
+    wirelabels: [TPS signal, TPS VREF, TPS ground]
+  W_O2:
+    category: bundle
+    gauge: 20 AWG
+    colors: [GN, BKWH]
+    wirelabels: [Wideband analog out, Wideband analog ground]
+  W_WBPWR:
+    category: bundle
+    gauge: 18 AWG
+    colors: [RD, BK]
+    wirelabels: [Wideband +12, Wideband power ground]
+  W_IAC:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BNWH, BN, PKWH, PK]
+    wirelabels: [IAC1A, IAC1B, IAC2A, IAC2B]
+  W_CKP:
+    type: Shielded twisted, built
+    gauge: 20 AWG
+    colors: [WH, RD, BK]
+    wirelabels: [Crank signal, Crank +V, Crank ground]
+    shield: true
+    notes: Shield drained at the ECU end only (pin 1); cut back and insulated at the sensor.
+  W_SGND:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BKWH]
+    wirelabels: [Sensor return trunk]
+  W_5V:
+    category: bundle
+    gauge: 20 AWG
+    colors: [GY]
+    wirelabels: [5V VREF trunk]
+
+  # ---------------------------------------------------------------- sheet 2: MS3X, injectors, coils
+  W_INJDRV_ODD:
+    category: bundle
+    gauge: 20 AWG
+    colors: [WHBU, WHOG, WHGN]
+    wirelabels: [INJ1 driver (A), INJ3 driver (E), INJ5 driver (C)]
+  W_INJDRV_EVEN:
+    category: bundle
+    gauge: 20 AWG
+    colors: [WHBN, WHGY, WHVT]
+    wirelabels: [INJ2 driver (D), INJ4 driver (B), INJ6 driver (F)]
+  W_INJPWR_ODD:
+    category: bundle
+    gauge: 20 AWG
+    colors: [RDWH, RDWH, RDWH]
+    wirelabels: [INJ1 +12, INJ3 +12, INJ5 +12]
+  W_INJPWR_EVEN:
+    category: bundle
+    gauge: 20 AWG
+    colors: [RDWH, RDWH, RDWH]
+    wirelabels: [INJ2 +12, INJ4 +12, INJ6 +12]
+  W_SPK_ODD:
+    category: bundle
+    gauge: 20 AWG
+    colors: [YEBU, YEOG, YEGN]
+    wirelabels: [Coil 1 trigger (A), Coil 3 trigger (E), Coil 5 trigger (C)]
+  W_SPK_EVEN:
+    category: bundle
+    gauge: 20 AWG
+    colors: [YEBN, YEGY, YEVT]
+    wirelabels: [Coil 2 trigger (D), Coil 4 trigger (B), Coil 6 trigger (F)]
+  W_COILPWR_ODD:
+    category: bundle
+    gauge: 18 AWG
+    colors: [RDYE, RDYE, RDYE]
+    wirelabels: [Coil 1 +12, Coil 3 +12, Coil 5 +12]
+  W_COILPWR_EVEN:
+    category: bundle
+    gauge: 18 AWG
+    colors: [RDYE, RDYE, RDYE]
+    wirelabels: [Coil 2 +12, Coil 4 +12, Coil 6 +12]
+  W_COILGND_ODD:
+    category: bundle
+    gauge: 18 AWG
+    colors: [BK, BK, BK]
+    wirelabels: [Coil 1 ground, Coil 3 ground, Coil 5 ground]
+  W_COILGND_EVEN:
+    category: bundle
+    gauge: 18 AWG
+    colors: [BK, BK, BK]
+    wirelabels: [Coil 2 ground, Coil 4 ground, Coil 6 ground]
+  W_CMP:
+    type: Shielded twisted, built
+    gauge: 20 AWG
+    colors: [WH, RD, BK]
+    wirelabels: [Cam signal, Cam +V, Cam ground]
+    shield: true
+    notes: Shield drained at the MS3X end only (pin 2); cut back and insulated at the sensor.
+  W_OILT:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VTWH, BKWH]
+    wirelabels: [Oil temp signal, Oil temp return]
+  W_BARO:
+    category: bundle
+    gauge: 20 AWG
+    colors: [LB, GY, BKWH]
+    wirelabels: [Baro signal, Baro 5V, Baro ground]
+  W_MS3XGND:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BK, BK]
+    wirelabels: [MS3X ground, MS3X ground]
+  W_TACH:
+    category: bundle
+    gauge: 20 AWG
+    colors: [OL]
+    wirelabels: [Tach out]
+
+  # ---------------------------------------------------------------- sheet 3: power + grounds
+  W_EFIMAIN:
+    category: bundle
+    gauge: 16 AWG
+    colors: [RD]
+    wirelabels: [EFI main +12]
+  W_ECU12:
+    category: bundle
+    gauge: 20 AWG
+    colors: [RD]
+    wirelabels: [ECU +12 in]
+  W_INJFEED:
+    category: bundle
+    gauge: 18 AWG
+    colors: [RDWH, RDWH]
+    wirelabels: [Injector feed 1-3-5, Injector feed 2-4-6]
+  W_COILMAIN:
+    category: bundle
+    gauge: 14 AWG
+    colors: [RDYE]
+    wirelabels: [Coil main +12]
+  W_COILFEED:
+    category: bundle
+    gauge: 16 AWG
+    colors: [RDYE, RDYE]
+    wirelabels: [Coil feed 1-3-5, Coil feed 2-4-6]
+  W_FP:
+    category: bundle
+    gauge: 12 AWG
+    colors: [RDVT]
+    wirelabels: [Fuel pump +12]
+  W_FAN:
+    category: bundle
+    gauge: 14 AWG
+    colors: [RDBU]
+    wirelabels: [Oil fan +12]
+  W_TRIG:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VTWH, VTWH]
+    wirelabels: [EFI main trigger, Coils trigger]
+  W_FPCTL:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VT]
+    wirelabels: [Fuel pump relay control]
+  W_FANCTL:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VTYE]
+    wirelabels: [Oil fan relay control]
+  W_ECUGND:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BK, BK, BK, BK, BK]
+    wirelabels: [ECU power ground, ECU power ground, ECU power ground, ECU power ground, ECU power ground]

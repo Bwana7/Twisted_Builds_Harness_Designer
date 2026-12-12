@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Sheet 3: Eaton 31S relays, switched power splices, relay controls and ECU grounds.
+# Relay CTL wires assume the 31S coils are fed from the internal + bus (ground-side trigger).
+# That is an inference from the cavity count; settle it with the continuity check (BOM E-04).
+
+metadata:
+  title: Corvair EFI P1 - Sheet 3 - Power, relays and grounds
+  description: Eaton 31S-002-0 relay outputs to the EFI and coil splices. Prototype; see common.yml header.
+
+connections:
+  # EFI main relay -> EFI +12 splice -> ECU, injector bank splices
+  - - PDM: [R1-OUT]
+    - W_EFIMAIN: [1]
+    - SP_EFI12
+  - - SP_EFI12
+    - W_ECU12: [1]
+    - ECU-MAIN: [28]
+  - - SP_EFI12
+    - W_INJFEED: [1]
+    - SP_INJ_ODD
+  - - SP_EFI12
+    - W_INJFEED: [2]
+    - SP_INJ_EVEN
+  # Coil relay -> coil splices
+  - - PDM: [R2-OUT]
+    - W_COILMAIN: [1]
+    - SP_COIL12
+  - - SP_COIL12
+    - W_COILFEED: [1]
+    - SP_COIL_ODD
+  - - SP_COIL12
+    - W_COILFEED: [2]
+    - SP_COIL_EVEN
+  # Fuel pump and oil cooler fan outputs
+  - - PDM: [R3-OUT]
+    - W_FP: [1]
+    - FP_LEAD
+  - - PDM: [R4-OUT]
+    - W_FAN: [1]
+    - FAN_LEAD
+  # Relay controls
+  - - KEY_TRIG
+    - W_TRIG: [1]
+    - PDM: [R1-CTL]
+  - - KEY_TRIG
+    - W_TRIG: [2]
+    - PDM: [R2-CTL]
+  - - ECU-MAIN: [37]
+    - W_FPCTL: [1]
+    - PDM: [R3-CTL]
+  - - MS3X: [24]
+    - W_FANCTL: [1]
+    - PDM: [R4-CTL]
+  # ECU power grounds to the engine ground point
+  - - ECU-MAIN: [15, 16, 17, 18, 19]
+    - W_ECUGND: [1, 2, 3, 4, 5]
+    - G_ENG

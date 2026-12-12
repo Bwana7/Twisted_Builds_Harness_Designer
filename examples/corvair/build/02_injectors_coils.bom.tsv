@@ -1,0 +1,40 @@
+Id	Description	Qty	Unit	Designators
+1	Cable, Shielded twisted, built, 3 x 20 AWG shielded	0	m	W_CMP
+2	Connector, Cam sensor, Hall (part TBD), 3 pins	1		CMP
+3	Connector, External baro sensor (part TBD), 3 pins	1		BARO
+4	Connector, Flying lead, To tachometer	1		
+5	Connector, GM-type thermistor (oil temp), 2 pins	1		OILT
+6	Connector, Injector, Bosch 0 280 155 890, EV1 (Minitimer) 2-pin, 2 pins	6		INJ1, INJ2, INJ3, INJ4, INJ5, INJ6
+7	Connector, MS3X expansion, DB37, harness side (female), 37 pins	1		MS3X
+8	Connector, Ring terminal (ground), Coil ground, head 1-3-5	1		
+9	Connector, Ring terminal (ground), Coil ground, head 2-4-6	1		
+10	Connector, Ring terminal (ground), Engine ground point	1		
+11	Connector, Smart coil, logic-level trigger (type TBD), 3 pins	6		COIL1, COIL2, COIL3, COIL4, COIL5, COIL6
+12	Connector, Splice (ground), Sensor return (to ECU pin 7 only)	1		
+13	Connector, Splice (power), 5V VREF (TPS + baro)	1		
+14	Connector, Splice (power), Coil +12, bank 1-3-5	1		
+15	Connector, Splice (power), Coil +12, bank 2-4-6	1		
+16	Connector, Splice (power), EFI +12 switched	1		
+17	Connector, Splice (power), Injector +12, bank 1-3-5	1		
+18	Connector, Splice (power), Injector +12, bank 2-4-6	1		
+19	Wire, 18 AWG, BK	0	m	W_COILGND_EVEN, W_COILGND_ODD
+20	Wire, 18 AWG, RDYE	0	m	W_COILPWR_EVEN, W_COILPWR_ODD
+21	Wire, 20 AWG, BK	0	m	W_MS3XGND
+22	Wire, 20 AWG, BKWH	0	m	W_BARO, W_OILT
+23	Wire, 20 AWG, GY	0	m	W_BARO
+24	Wire, 20 AWG, LB	0	m	W_BARO
+25	Wire, 20 AWG, OL	0	m	W_TACH
+26	Wire, 20 AWG, RDWH	0	m	W_INJPWR_EVEN, W_INJPWR_ODD
+27	Wire, 20 AWG, VTWH	0	m	W_OILT
+28	Wire, 20 AWG, WHBN	0	m	W_INJDRV_EVEN
+29	Wire, 20 AWG, WHBU	0	m	W_INJDRV_ODD
+30	Wire, 20 AWG, WHGN	0	m	W_INJDRV_ODD
+31	Wire, 20 AWG, WHGY	0	m	W_INJDRV_EVEN
+32	Wire, 20 AWG, WHOG	0	m	W_INJDRV_ODD
+33	Wire, 20 AWG, WHVT	0	m	W_INJDRV_EVEN
+34	Wire, 20 AWG, YEBN	0	m	W_SPK_EVEN
+35	Wire, 20 AWG, YEBU	0	m	W_SPK_ODD
+36	Wire, 20 AWG, YEGN	0	m	W_SPK_ODD
+37	Wire, 20 AWG, YEGY	0	m	W_SPK_EVEN
+38	Wire, 20 AWG, YEOG	0	m	W_SPK_ODD
+39	Wire, 20 AWG, YEVT	0	m	W_SPK_EVEN

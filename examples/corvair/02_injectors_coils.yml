@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Sheet 2: MS3X DB37 to injectors, coils, cam sensor, oil temp and baro.
+# Output letters follow firing order (MS3 convention) with firing order 1-4-5-2-3-6:
+#   A=cyl 1, B=cyl 4, C=cyl 5, D=cyl 2, E=cyl 3, F=cyl 6.
+# [VERIFY] firing order and cylinder numbering in the 1965 shop manual (BOM M-03), and the
+# output-to-cylinder rule in the MS3 Setting Up manual, before pinning.
+
+metadata:
+  title: Corvair EFI P1 - Sheet 2 - MS3X, injectors and coils
+  description: Sequential injection and COP from the MS3X. Prototype; see common.yml header.
+
+connections:
+  # Injector drivers, bank 1-3-5
+  - - MS3X: [19]
+    - W_INJDRV_ODD: [1]
+    - INJ1: [2]
+  - - MS3X: [7]
+    - W_INJDRV_ODD: [2]
+    - INJ3: [2]
+  - - MS3X: [13]
+    - W_INJDRV_ODD: [3]
+    - INJ5: [2]
+  # Injector drivers, bank 2-4-6
+  - - MS3X: [10]
+    - W_INJDRV_EVEN: [1]
+    - INJ2: [2]
+  - - MS3X: [16]
+    - W_INJDRV_EVEN: [2]
+    - INJ4: [2]
+  - - MS3X: [4]
+    - W_INJDRV_EVEN: [3]
+    - INJ6: [2]
+  # Injector +12 from the bank splices
+  - - SP_INJ_ODD
+    - W_INJPWR_ODD: [1]
+    - INJ1: [1]
+  - - SP_INJ_ODD
+    - W_INJPWR_ODD: [2]
+    - INJ3: [1]
+  - - SP_INJ_ODD
+    - W_INJPWR_ODD: [3]
+    - INJ5: [1]
+  - - SP_INJ_EVEN
+    - W_INJPWR_EVEN: [1]
+    - INJ2: [1]
+  - - SP_INJ_EVEN
+    - W_INJPWR_EVEN: [2]
+    - INJ4: [1]
+  - - SP_INJ_EVEN
+    - W_INJPWR_EVEN: [3]
+    - INJ6: [1]
+  # Coil triggers (logic level)
+  - - MS3X: [14]
+    - W_SPK_ODD: [1]
+    - COIL1: [3]
+  - - MS3X: [35]
+    - W_SPK_ODD: [2]
+    - COIL3: [3]
+  - - MS3X: [15]
+    - W_SPK_ODD: [3]
+    - COIL5: [3]
+  - - MS3X: [34]
+    - W_SPK_EVEN: [1]
+    - COIL2: [3]
+  - - MS3X: [33]
+    - W_SPK_EVEN: [2]
+    - COIL4: [3]
+  - - MS3X: [36]
+    - W_SPK_EVEN: [3]
+    - COIL6: [3]
+  # Coil +12 and grounds
+  - - SP_COIL_ODD
+    - W_COILPWR_ODD: [1]
+    - COIL1: [1]
+  - - SP_COIL_ODD
+    - W_COILPWR_ODD: [2]
+    - COIL3: [1]
+  - - SP_COIL_ODD
+    - W_COILPWR_ODD: [3]
+    - COIL5: [1]
+  - - SP_COIL_EVEN
+    - W_COILPWR_EVEN: [1]
+    - COIL2: [1]
+  - - SP_COIL_EVEN
+    - W_COILPWR_EVEN: [2]
+    - COIL4: [1]
+  - - SP_COIL_EVEN
+    - W_COILPWR_EVEN: [3]
+    - COIL6: [1]
+  - - COIL1: [2]
+    - W_COILGND_ODD: [1]
+    - G_HEAD_ODD
+  - - COIL3: [2]
+    - W_COILGND_ODD: [2]
+    - G_HEAD_ODD
+  - - COIL5: [2]
+    - W_COILGND_ODD: [3]
+    - G_HEAD_ODD
+  - - COIL2: [2]
+    - W_COILGND_EVEN: [1]
+    - G_HEAD_EVEN
+  - - COIL4: [2]
+    - W_COILGND_EVEN: [2]
+    - G_HEAD_EVEN
+  - - COIL6: [2]
+    - W_COILGND_EVEN: [3]
+    - G_HEAD_EVEN
+  # Cam sensor: shielded twisted cable, shield drained at the MS3X only
+  - - MS3X: [32]
+    - W_CMP: [1]
+    - CMP: [2]
+  - - SP_EFI12
+    - W_CMP: [2]
+    - CMP: [1]
+  - - SP_SGND
+    - W_CMP: [3]
+    - CMP: [3]
+  - - MS3X: [2]
+    - W_CMP: [s]
+  # Oil temp on EGO2 (NA phase; wideband 2 optional) -- provisional assignment
+  - - MS3X: [22]
+    - W_OILT: [1]
+    - OILT: [A]
+  - - SP_SGND
+    - W_OILT: [2]
+    - OILT: [B]
+  # Baro sensor on the external MAP input -- provisional assignment
+  - - MS3X: [23]
+    - W_BARO: [1]
+    - BARO: [2]
+  - - SP_5V
+    - W_BARO: [2]
+    - BARO: [1]
+  - - SP_SGND
+    - W_BARO: [3]
+    - BARO: [3]
+  # MS3X grounds and tach
+  - - MS3X: [3, 8]
+    - W_MS3XGND: [1, 2]
+    - G_ENG
+  - - MS3X: [26]
+    - W_TACH: [1]
+    - TACH_LEAD
