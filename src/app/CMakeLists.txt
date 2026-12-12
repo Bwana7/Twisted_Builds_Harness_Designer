@@ -26,6 +26,9 @@ add_library(tbh_app_lib STATIC
     ui/PanelColumn.h ui/PanelColumn.cpp
     ui/StatusLog.h ui/StatusLog.cpp
     ui/BulkheadDialog.h ui/BulkheadDialog.cpp
+    vehicle/SoftRenderer.h vehicle/SoftRenderer.cpp
+    vehicle/VehicleLibrary.h vehicle/VehicleLibrary.cpp
+    vehicle/VehicleView.h vehicle/VehicleView.cpp
     ui/ConnectorEdits.h ui/ConnectorEdits.cpp
     ui/Format.h ui/Format.cpp
     ui/HelpDialog.h ui/HelpDialog.cpp
@@ -53,7 +56,8 @@ qt_add_resources(tbh_app_lib "default_library"
     PREFIX "/"
     BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES "${PROJECT_SOURCE_DIR}/resources/default-library/library.json"
-          "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png")
+          "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png"
+          "${PROJECT_SOURCE_DIR}/resources/vehicles/demo-body.json")
 target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets)
 tbh_set_warnings(tbh_app_lib)
 

@@ -1,0 +1,740 @@
+{
+  "formatVersion": 1,
+  "id": "demo-body",
+  "name": "Demo body",
+  "make": "",
+  "model": "",
+  "bodyStyle": "",
+  "yearFrom": 0,
+  "yearTo": 0,
+  "demo": true,
+  "notes": "Made-up test geometry for trying the Vehicle tab. Not a real vehicle.",
+  "sources": [
+    {
+      "id": "demo",
+      "title": "Made-up test geometry",
+      "detail": "For trying the app only. Not a real vehicle; nothing here comes from any manufacturer."
+    }
+  ],
+  "points": [
+    {
+      "id": "ffL",
+      "name": "front floor front L",
+      "mm": [
+        150,
+        -600,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "frL",
+      "name": "front floor rear L",
+      "mm": [
+        1000,
+        -600,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "afL",
+      "name": "apron top L",
+      "mm": [
+        150,
+        -600,
+        850
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ftL",
+      "name": "fender top rear L",
+      "mm": [
+        1000,
+        -600,
+        850
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ffR",
+      "name": "front floor front R",
+      "mm": [
+        150,
+        600,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "frR",
+      "name": "front floor rear R",
+      "mm": [
+        1000,
+        600,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "afR",
+      "name": "apron top R",
+      "mm": [
+        150,
+        600,
+        850
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ftR",
+      "name": "fender top rear R",
+      "mm": [
+        1000,
+        600,
+        850
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "wbL",
+      "name": "firewall base L",
+      "mm": [
+        1000,
+        -800,
+        250
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "wtL",
+      "name": "firewall top L",
+      "mm": [
+        1000,
+        -800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rbL",
+      "name": "rear bulkhead base L",
+      "mm": [
+        3300,
+        -800,
+        250
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rtL",
+      "name": "rear bulkhead top L",
+      "mm": [
+        3300,
+        -800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ktL",
+      "name": "rocker top front L",
+      "mm": [
+        1000,
+        -800,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "krL",
+      "name": "rocker top rear L",
+      "mm": [
+        3300,
+        -800,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "drL",
+      "name": "dash rear L",
+      "mm": [
+        1350,
+        -800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "wbR",
+      "name": "firewall base R",
+      "mm": [
+        1000,
+        800,
+        250
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "wtR",
+      "name": "firewall top R",
+      "mm": [
+        1000,
+        800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rbR",
+      "name": "rear bulkhead base R",
+      "mm": [
+        3300,
+        800,
+        250
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rtR",
+      "name": "rear bulkhead top R",
+      "mm": [
+        3300,
+        800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ktR",
+      "name": "rocker top front R",
+      "mm": [
+        1000,
+        800,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "krR",
+      "name": "rocker top rear R",
+      "mm": [
+        3300,
+        800,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "drR",
+      "name": "dash rear R",
+      "mm": [
+        1350,
+        800,
+        950
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "cfL",
+      "name": "rear floor front L",
+      "mm": [
+        3300,
+        -650,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "crL",
+      "name": "rear floor rear L",
+      "mm": [
+        4450,
+        -650,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ctL",
+      "name": "rear side top front L",
+      "mm": [
+        3300,
+        -650,
+        900
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "cuL",
+      "name": "rear side top rear L",
+      "mm": [
+        4450,
+        -650,
+        900
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "cfR",
+      "name": "rear floor front R",
+      "mm": [
+        3300,
+        650,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "crR",
+      "name": "rear floor rear R",
+      "mm": [
+        4450,
+        650,
+        450
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "ctR",
+      "name": "rear side top front R",
+      "mm": [
+        3300,
+        650,
+        900
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "cuR",
+      "name": "rear side top rear R",
+      "mm": [
+        4450,
+        650,
+        900
+      ],
+      "status": "verify",
+      "source": "demo"
+    }
+  ],
+  "panels": [
+    {
+      "id": "front-floor",
+      "name": "Front compartment floor",
+      "group": "Front compartment",
+      "points": [
+        "ffL",
+        "frL",
+        "frR",
+        "ffR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "front-apron",
+      "name": "Front apron",
+      "group": "Front compartment",
+      "points": [
+        "ffL",
+        "ffR",
+        "afR",
+        "afL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "fender-l",
+      "name": "Inner fender LH",
+      "group": "Front compartment",
+      "points": [
+        "ffL",
+        "frL",
+        "ftL",
+        "afL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "fender-r",
+      "name": "Inner fender RH",
+      "group": "Front compartment",
+      "points": [
+        "ffR",
+        "frR",
+        "ftR",
+        "afR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "firewall",
+      "name": "Firewall",
+      "group": "Body",
+      "points": [
+        "wbL",
+        "wbR",
+        "wtR",
+        "wtL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "floor",
+      "name": "Floor pan",
+      "group": "Underbody",
+      "points": [
+        "wbL",
+        "rbL",
+        "rbR",
+        "wbR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rocker-l",
+      "name": "Rocker LH",
+      "group": "Underbody",
+      "points": [
+        "wbL",
+        "rbL",
+        "krL",
+        "ktL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rocker-r",
+      "name": "Rocker RH",
+      "group": "Underbody",
+      "points": [
+        "wbR",
+        "rbR",
+        "krR",
+        "ktR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "dash",
+      "name": "Dash panel top",
+      "group": "Body",
+      "points": [
+        "wtL",
+        "drL",
+        "drR",
+        "wtR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-bulkhead",
+      "name": "Rear bulkhead",
+      "group": "Body",
+      "points": [
+        "rbL",
+        "rbR",
+        "rtR",
+        "rtL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-floor",
+      "name": "Rear compartment floor",
+      "group": "Rear compartment",
+      "points": [
+        "cfL",
+        "crL",
+        "crR",
+        "cfR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-panel",
+      "name": "Rear panel",
+      "group": "Rear compartment",
+      "points": [
+        "crL",
+        "crR",
+        "cuR",
+        "cuL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-side-l",
+      "name": "Rear compartment side LH",
+      "group": "Rear compartment",
+      "points": [
+        "cfL",
+        "crL",
+        "cuL",
+        "ctL"
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-side-r",
+      "name": "Rear compartment side RH",
+      "group": "Rear compartment",
+      "points": [
+        "cfR",
+        "crR",
+        "cuR",
+        "ctR"
+      ],
+      "status": "verify",
+      "source": "demo"
+    }
+  ],
+  "parts": [
+    {
+      "id": "battery",
+      "name": "Battery",
+      "group": "Front compartment",
+      "center": [
+        450,
+        400,
+        560
+      ],
+      "size": [
+        260,
+        175,
+        220
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "fuse-panel",
+      "name": "Fuse panel",
+      "group": "Interior",
+      "center": [
+        1150,
+        -450,
+        700
+      ],
+      "size": [
+        60,
+        200,
+        140
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "heater",
+      "name": "Heater box",
+      "group": "Interior",
+      "center": [
+        1090,
+        300,
+        700
+      ],
+      "size": [
+        160,
+        300,
+        250
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "cluster",
+      "name": "Gauge cluster",
+      "group": "Interior",
+      "center": [
+        1300,
+        -400,
+        890
+      ],
+      "size": [
+        120,
+        350,
+        110
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "engine",
+      "name": "Engine",
+      "group": "Rear compartment",
+      "center": [
+        3900,
+        0,
+        700
+      ],
+      "size": [
+        700,
+        800,
+        500
+      ],
+      "status": "verify",
+      "source": "demo"
+    }
+  ],
+  "looms": [
+    {
+      "id": "front-lamps",
+      "name": "Forward lamp harness",
+      "path": [
+        [
+          1150,
+          -450,
+          700
+        ],
+        [
+          1000,
+          -450,
+          750
+        ],
+        [
+          600,
+          -560,
+          800
+        ],
+        [
+          200,
+          -560,
+          650
+        ],
+        [
+          200,
+          560,
+          650
+        ]
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "rear-body",
+      "name": "Rear body harness",
+      "path": [
+        [
+          1150,
+          -450,
+          700
+        ],
+        [
+          1100,
+          -700,
+          300
+        ],
+        [
+          3200,
+          -700,
+          300
+        ],
+        [
+          3300,
+          -500,
+          600
+        ],
+        [
+          3600,
+          -300,
+          700
+        ]
+      ],
+      "status": "verify",
+      "source": "demo"
+    }
+  ],
+  "connectors": [
+    {
+      "id": "fw-pass",
+      "name": "Firewall pass-through",
+      "type": "demo bulkhead",
+      "at": [
+        1000,
+        -450,
+        750
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "lamp-l",
+      "name": "Headlamp LH",
+      "type": "demo",
+      "at": [
+        200,
+        -560,
+        650
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "lamp-r",
+      "name": "Headlamp RH",
+      "type": "demo",
+      "at": [
+        200,
+        560,
+        650
+      ],
+      "status": "verify",
+      "source": "demo"
+    },
+    {
+      "id": "eng-joint",
+      "name": "Engine harness joint",
+      "type": "demo",
+      "at": [
+        3300,
+        -500,
+        600
+      ],
+      "status": "verify",
+      "source": "demo"
+    }
+  ]
+}

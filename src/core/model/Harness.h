@@ -94,6 +94,8 @@ struct HarnessInfo {
     QString revision;
     QString author;
     Units units = Units::Inches;
+    // The vehicle package (vehicle::Package::id) the harness is for; empty = none.
+    QString vehiclePackage;
 
     bool operator==(const HarnessInfo &) const = default;
 };

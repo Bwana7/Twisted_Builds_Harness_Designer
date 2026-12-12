@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "layout/LayoutView.h"
+#include "vehicle/VehicleView.h"
 #include "ui/SideStrip.h"
 
 #include "Document.h"
@@ -21,6 +22,8 @@
 #include <QContextMenuEvent>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStackedWidget>
+#include <QTabBar>
 #include <QToolButton>
 #include <QSettings>
 #include <QHBoxLayout>
@@ -983,6 +986,16 @@ void LayoutView::revealSelection()
 
 // ---- LayoutEditor ---------------------------------------------------------------
 
+void LayoutEditor::showVehicle(bool vehicle)
+{
+    m_viewTabs->setCurrentIndex(vehicle ? 1 : 0);
+}
+
+bool LayoutEditor::isVehicleShown() const
+{
+    return m_viewTabs->currentIndex() == 1;
+}
+
 LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidget *parent)
     : QWidget(parent)
     , m_document(document)
@@ -1059,11 +1072,33 @@ LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidge
     splitter->setStretchFactor(1, 1);
     splitter->setCollapsible(0, false);
     splitter->setSizes({220, 900});
-    auto *layout = new QHBoxLayout(this);
+    auto *formBoard = new QWidget(this);
+    formBoard->setObjectName(QStringLiteral("formBoardPage"));
+    auto *layout = new QHBoxLayout(formBoard);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(m_strip);
     layout->addWidget(splitter, 1);
+    // Form board (the flat layout drawn above) and Vehicle (the 3D body) as tabs.
+    m_vehicle = new VehicleView(document, this);
+    m_stack = new QStackedWidget(this);
+    m_stack->addWidget(formBoard);
+    m_stack->addWidget(m_vehicle);
+    m_viewTabs = new QTabBar(this);
+    m_viewTabs->setObjectName(QStringLiteral("layoutViewTabs"));
+    m_viewTabs->setDocumentMode(true);
+    m_viewTabs->setExpanding(false);
+    m_viewTabs->setDrawBase(false);
+    m_viewTabs->addTab(tr("Form board"));
+    m_viewTabs->addTab(tr("Vehicle"));
+    m_viewTabs->setTabToolTip(0, tr("The flat harness layout, as built on the board"));
+    m_viewTabs->setTabToolTip(1, tr("The vehicle's factory body in 3D, for where things go"));
+    connect(m_viewTabs, &QTabBar::currentChanged, m_stack, &QStackedWidget::setCurrentIndex);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+    outer->addWidget(m_viewTabs);
+    outer->addWidget(m_stack, 1);
 
     m_unplaced->setAccessibleName(tr("Items not in the layout yet"));
     m_unplaced->setSelectionMode(QAbstractItemView::ExtendedSelection);

@@ -517,7 +517,7 @@ private slots:
     {
         Document doc;
         Harness h;
-        for (const QString id : {u"a"_s, u"b"_s, u"c"_s}) {
+        for (const QString &id : {u"a"_s, u"b"_s, u"c"_s}) {
             Connector c;
             c.id = id;
             c.label = id.toUpper();
@@ -584,7 +584,7 @@ private slots:
         HarnessModel *model = doc.model();
         model->setUserLibrary(libraryStore::defaultLibrary());
         Harness h;
-        for (const QString id : {u"ecu"_s, u"eng"_s}) {
+        for (const QString &id : {u"ecu"_s, u"eng"_s}) {
             Connector c;
             c.id = id;
             c.label = id.toUpper();

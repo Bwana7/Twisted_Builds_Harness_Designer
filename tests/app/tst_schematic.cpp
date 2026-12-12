@@ -1748,7 +1748,9 @@ private slots:
         auto *selection = window.findChild<SelectionModel *>();
         auto *action = window.findChild<QAction *>(u"insertBulkheadAction"_s);
         QVERIFY(action && !action->isEnabled());
-        selection->setSelection(Selection{.layoutSegments = {u"seg1"_s}}); // ECU to the branch: w1, w2, w4
+        Selection segment;
+        segment.layoutSegments = {u"seg1"_s}; // ECU to the branch: w1, w2, w4
+        selection->setSelection(segment);
         QVERIFY(action->isEnabled());
         QString preview;
         bool insertEnabled = false;
@@ -1814,7 +1816,10 @@ private slots:
         QVERIFY(modules->child(1)->text(0).startsWith(u"In no module"_s));
 
         // Select ECU and the splice; the Properties page offers a module for both.
-        selection->setSelection(Selection{.connectors = {u"ecu"_s}, .splices = {u"sp"_s}});
+        Selection two;
+        two.connectors = {u"ecu"_s};
+        two.splices = {u"sp"_s};
+        selection->setSelection(two);
         auto *multi = window.findChild<QComboBox *>();
         for (QComboBox *combo : window.findChildren<QComboBox *>()) {
             if (combo->accessibleName() == u"Module of the selected items"_s)

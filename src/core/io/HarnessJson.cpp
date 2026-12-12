@@ -1271,6 +1271,7 @@ ZipEntries serializeHarness(const Harness &h)
     harness[u"revision"] = h.info.revision;
     harness[u"author"] = h.info.author;
     harness[u"units"] = unitsSymbol(h.info.units);
+    setOrRemove(harness, u"vehiclePackage"_s, h.info.vehiclePackage);
     harness[u"settings"] = writeSettings(h.settings);
     if (h.modules.empty()) {
         harness.remove(u"modules");
@@ -1347,6 +1348,7 @@ std::optional<Harness> deserializeHarness(const ZipEntries &entries, QString *er
         h.info.partNumber = r.string("partNumber");
         h.info.revision = r.string("revision");
         h.info.author = r.string("author");
+        h.info.vehiclePackage = r.string("vehiclePackage");
         const QString units = r.string("units");
         if (!units.isEmpty()) {
             const auto parsed = unitsFromSymbol(units);

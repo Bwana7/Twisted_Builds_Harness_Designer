@@ -16,7 +16,12 @@ class QListWidget;
 class QListWidgetItem;
 class QSplitter;
 
+class QStackedWidget;
+class QTabBar;
+
 namespace tbh::app {
+
+class VehicleView;
 
 class Document;
 class SideStrip;
@@ -164,6 +169,10 @@ class LayoutEditor : public QWidget
 public:
     LayoutEditor(Document *document, SelectionModel *selection, QWidget *parent = nullptr);
     LayoutView *view() const { return m_view; }
+    VehicleView *vehicleView() const { return m_vehicle; }
+    // The Form board tab (the flat layout) or the Vehicle tab (3D).
+    void showVehicle(bool vehicle);
+    bool isVehicleShown() const;
 
     // The "Not in the layout yet" panel beside the canvas. Collapsed, it is a narrow strip
     // with the count. It opens by itself when something needs placing and closes when the
@@ -181,6 +190,9 @@ private:
 
     Document *m_document;
     LayoutView *m_view;
+    VehicleView *m_vehicle = nullptr;
+    QTabBar *m_viewTabs = nullptr;
+    QStackedWidget *m_stack = nullptr;
     QListWidget *m_unplaced;
     QWidget *m_side = nullptr;
     QLabel *m_listTitle = nullptr;
