@@ -1301,6 +1301,16 @@ void SchematicView::distribute(Qt::Orientation orientation)
     m_document->undoStack()->push(new SetPlacementsCommand(m_document->model(), changes, tr("Distribute")));
 }
 
+void SchematicView::revealSelection()
+{
+    QRectF bounds;
+    for (QGraphicsItem *item : m_scene->selectedItems()) {
+        if (item->isVisible())
+            bounds |= item->sceneBoundingRect();
+    }
+    reveal(bounds);
+}
+
 int SchematicView::untangleWireRuns()
 {
     const Harness &h = m_document->model()->harness();

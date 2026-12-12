@@ -16,6 +16,8 @@
 #include "schematic/SchematicView.h"
 #include "ui/ConnectorEdits.h"
 #include "ui/MainWindow.h"
+#include "ui/PanelColumn.h"
+#include "ui/SideStrip.h"
 #include "ui/Twist.h"
 #include "ui/theme/Theme.h"
 
@@ -24,6 +26,9 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QSettings>
+#include <QSplitter>
+#include <QTreeWidget>
+#include <QDockWidget>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -1611,6 +1616,86 @@ private slots:
         QCOMPARE(status.size(), 1);
         QVERIFY2(status.at(0).at(0).toString().contains(u"No wire crosses"_s), qPrintable(status.at(0).at(0).toString()));
         QCOMPARE(f.selection.selection().wires, QSet<QString>{u"w2"_s});
+    }
+
+    // The Inkscape-style panels: Project and Properties as tabs in one column right of the
+    // canvases, Problems along the bottom. Folding gives the canvases the room; F12 folds or
+    // opens them all; a strip opens the column on its panel; a panel can go to its own window
+    // and comes back when it closes. Clicking a Project group selects all of that kind (and
+    // their layout points) and shows them; clicking an item, that item.
+    void panelsFoldAndProjectLocates()
+    {
+        QSettings().clear();
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"panels.tbh"_s);
+        QVERIFY(io::writeTbhFile(file, placedSample(), nullptr));
+        Theme theme;
+        MainWindow window(&theme);
+        window.resize(1400, 860);
+        window.show();
+        QVERIFY(window.openFile(file));
+        QTest::qWait(20);
+        auto *column = window.findChild<PanelColumn *>(u"panelColumn"_s);
+        auto *problems = window.findChild<FoldablePanel *>(u"problemsPanel"_s);
+        auto *split = window.findChild<QSplitter *>(u"canvasPanelSplit"_s);
+        QVERIFY(column && problems && split);
+        QVERIFY(!window.findChild<QDockWidget *>()); // no Qt docks left
+        const int openWidth = split->sizes().at(1);
+        QVERIFY(openWidth > 200);
+
+        QAction *f12 = window.findChild<QAction *>(u"foldPanelsAction"_s);
+        QCOMPARE(f12->shortcut(), QKeySequence(Qt::Key_F12));
+        f12->trigger();
+        QTest::qWait(10);
+        QVERIFY(column->isFolded() && problems->isFolded());
+        QCOMPARE(split->sizes().at(1), SideStrip::kWidth); // the canvases got the rest
+        QVERIFY(problems->height() < 40);
+        f12->trigger();
+        QTest::qWait(10);
+        QVERIFY(!column->isFolded() && !problems->isFolded());
+        QCOMPARE(split->sizes().at(1), openWidth);
+
+        // Folded, the Project strip opens the column on Project.
+        auto *tree = window.findChild<QTreeWidget *>();
+        column->setFolded(true);
+        SideStrip *projectStrip = nullptr;
+        for (SideStrip *s : column->findChildren<SideStrip *>()) {
+            if (s->text() == u"Project"_s)
+                projectStrip = s;
+        }
+        QVERIFY(projectStrip && projectStrip->isVisible());
+        projectStrip->click();
+        QVERIFY(!column->isFolded());
+        QCOMPARE(column->currentPanel(), tree);
+
+        // Own window and back.
+        column->openInWindow(tree);
+        QVERIFY(column->isInWindow(tree) && tree->window() != &window);
+        tree->window()->close();
+        QTest::qWait(10);
+        QVERIFY(!column->isInWindow(tree) && tree->window() == &window);
+
+        // Locate: the Splices group, then one connector.
+        auto *selection = window.findChild<SelectionModel *>();
+        QTreeWidgetItem *root = tree->topLevelItem(0);
+        auto group = [&](const QString &prefix) -> QTreeWidgetItem * {
+            for (int i = 0; i < root->childCount(); ++i) {
+                if (root->child(i)->text(0).startsWith(prefix))
+                    return root->child(i);
+            }
+            return nullptr;
+        };
+        QTreeWidgetItem *splices = group(u"Splices"_s);
+        QVERIFY(splices && splices->childCount() == 1);
+        emit tree->itemClicked(splices, 0);
+        QCOMPARE(selection->selection().splices, QSet<QString>{u"sp"_s});
+        QCOMPARE(selection->selection().layoutNodes, QSet<QString>{u"n4"_s}); // the splice's layout point
+        QTreeWidgetItem *connectors = group(u"Connectors"_s);
+        emit tree->itemClicked(connectors->child(1), 0);
+        QCOMPARE(selection->selection().connectors.size(), qsizetype(1));
+        QVERIFY(selection->selection().splices.isEmpty());
+        emit tree->itemClicked(connectors, 0);
+        QCOMPARE(selection->selection().connectors.size(), qsizetype(3)); // ecu, sensor, lamp
     }
 
     void draggingWireMovesItsVerticalRun()

@@ -189,6 +189,18 @@ void CanvasView::zoomToFit()
     centerOn(bounds.center());
 }
 
+void CanvasView::reveal(const QRectF &sceneRect)
+{
+    if (sceneRect.isNull())
+        return;
+    m_fitPending = false;
+    const QRectF r = sceneRect.adjusted(-60, -60, 60, 60);
+    fitInView(r, Qt::KeepAspectRatio);
+    const qreal scale = std::clamp(transform().m11(), kMinScale, 1.0);
+    setTransform(QTransform::fromScale(scale, scale));
+    centerOn(r.center());
+}
+
 void CanvasView::fitWhenShown()
 {
     m_fitPending = true;

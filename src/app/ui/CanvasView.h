@@ -39,6 +39,10 @@ public:
     void zoomOut();
     // Fits the visible drawing in the view.
     void zoomToFit();
+    // Zooms and scrolls so `sceneRect` (with a margin) fills the view, at most at 100 %:
+    // one small item is shown at full size, a spread-out group is fitted. Nothing for an
+    // empty rect.
+    void reveal(const QRectF &sceneRect);
     // Fits the drawing once the view is shown at its real size (now, if it is showing),
     // and again whenever the view is resized, until the user zooms, pans or clicks in it.
     // For a newly opened harness or sheet.

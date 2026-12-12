@@ -83,6 +83,8 @@ them. That is expected; the steps below get past it.
 | Large connectors | Collapse with the header arrow, or set **Visible rows** to make the box scroll |
 | Rename | **F2** or double-click a title |
 | Find a pin or circuit | **Ctrl+F**, type, **Enter** for the next match |
+| Find items by kind | **Project** tab: click a group (e.g. **Splices (9)**) to select all of them, or one entry to select it; the schematic and layout zoom to show them |
+| Panels | Project and Properties are tabs in the column right of the canvas, Problems runs along the bottom (after Inkscape's dock). The column's arrow, a click on the line beside it, or **F12** folds it to a strip (click a strip entry to open it on that panel); Problems folds to its header, which keeps the counts. **≡** opens a panel in its own window (it comes back when that window closes) or hides it; **View** shows hidden panels |
 | Pan / zoom | Left-drag on empty canvas (**Shift**+drag selects an area; middle-drag always pans; right-drag or **Space**+drag instead, set in Preferences) / mouse wheel or pinch (**Ctrl+wheel** over a scrolling connector; Preferences can make the wheel pan and **Ctrl+wheel** zoom), **Ctrl+0** fits |
 | Copy, paste, duplicate, delete | **Ctrl+C**, **Ctrl+V**, **Ctrl+D**, **Delete** |
 | Align / distribute | **Arrange** menu |

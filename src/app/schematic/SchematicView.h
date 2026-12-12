@@ -68,6 +68,8 @@ public:
     // selected. One undo step. Wires that still cross an item or touch another wire are
     // left selected, with a status message. Returns the number of runs moved.
     int untangleWireRuns();
+    // Brings the selected items on this sheet into view (CanvasView::reveal).
+    void revealSelection();
     void setConnectorDisplay(const QString &connectorId, bool collapsed, int maxVisibleRows);
     // Highlights matches and moves to the next one. Returns the number of matches.
     int find(const QString &text);

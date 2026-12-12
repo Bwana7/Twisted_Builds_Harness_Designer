@@ -19,6 +19,7 @@
 #include "schematic/SchematicView.h"
 #include "schematic/SheetTabBar.h"
 #include "ui/Format.h"
+#include "ui/PanelColumn.h"
 #include "ui/ProblemsPanel.h"
 #include "ui/PreferencesDialog.h"
 #include "print/PdfExport.h"
@@ -30,7 +31,6 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDir>
-#include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFileOpenEvent>
@@ -53,11 +53,18 @@
 #include <QToolButton>
 #include <QTreeWidget>
 
+using namespace Qt::StringLiterals;
+
 namespace tbh::app {
 
 namespace {
 
 constexpr auto kRecentFilesKey = "recentFiles";
+constexpr auto kPanelsFoldedKey = "ui/panelsFolded";
+constexpr auto kPanelsWidthKey = "ui/panelsWidth";
+constexpr auto kPanelsTabKey = "ui/panelsTab";
+constexpr auto kProblemsFoldedKey = "ui/problemsFolded";
+constexpr auto kProblemsHeightKey = "ui/problemsHeight";
 constexpr int kMaxRecentFiles = 10;
 constexpr auto kSplitViewKey = "view/split";
 constexpr auto kSplitStackedKey = "view/splitStacked";
@@ -252,7 +259,8 @@ void MainWindow::styleButtons()
     QColor outline = palette.color(QPalette::ButtonText);
     outline.setAlphaF(0.35);
     const QString toolbar =
-        QStringLiteral("QToolButton { border: 1px solid %1; border-radius: 4px; padding: 2px 8px; margin: 2px 1px; }"
+        QStringLiteral("QToolBar { spacing: 1px; padding: 0px 2px; }"
+                       "QToolButton { border: 1px solid %1; border-radius: 3px; padding: 1px 6px; margin: 1px 1px; }"
                        "QToolButton:hover { background: %2; }"
                        "QToolButton:checked { background: %2; border-color: %3; }")
             .arg(outline.name(QColor::HexArgb), palette.color(QPalette::Button).name(),
@@ -286,16 +294,15 @@ void MainWindow::syncToolbars()
 
 void MainWindow::createDocks()
 {
-    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
-    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
-
+    // Inkscape-style: the panels in one column right of the canvases, as tabs, foldable to a
+    // strip; Problems along the bottom, foldable to its header. A click on either dividing
+    // line, or F12, folds and opens them.
     m_projectTree = new QTreeWidget(this);
     m_projectTree->setHeaderHidden(true);
     m_projectTree->setAccessibleName(tr("Project contents"));
-    auto *projectDock = new QDockWidget(tr("Project"), this);
-    projectDock->setObjectName(QStringLiteral("projectDock"));
-    projectDock->setWidget(m_projectTree);
-    addDockWidget(Qt::LeftDockWidgetArea, projectDock);
+    m_projectTree->setToolTip(tr("Click a group or an item to select it and show it in the schematic and layout"));
+    connect(m_projectTree, &QTreeWidget::itemClicked, this, &MainWindow::locateProjectItem);
+    connect(m_projectTree, &QTreeWidget::itemActivated, this, &MainWindow::locateProjectItem);
 
     auto *properties = new PropertiesPanel(m_document, m_selection, this);
     connect(properties->connectorPanel(), &ConnectorPanel::displayChangeRequested, m_schematic,
@@ -305,21 +312,44 @@ void MainWindow::createDocks()
     scroll->setWidget(properties);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
-    auto *propertiesDock = new QDockWidget(tr("Properties"), this);
-    propertiesDock->setObjectName(QStringLiteral("propertiesDock"));
-    propertiesDock->setWidget(scroll);
-    propertiesDock->setMinimumWidth(360);
-    addDockWidget(Qt::RightDockWidgetArea, propertiesDock);
+    m_propertiesPage = scroll;
+
+    m_panels = new PanelColumn(this);
+    m_panels->setObjectName(QStringLiteral("panelColumn"));
+    m_panels->addPanel(m_projectTree, tr("Project"));
+    m_panels->addPanel(scroll, tr("Properties"));
+    m_panels->showPanel(scroll);
 
     auto *problems = new ProblemsPanel(m_document, this);
     problems->setAccessibleName(tr("Problems"));
-    auto *problemsDock = new QDockWidget(tr("Problems"), this);
-    problemsDock->setObjectName(QStringLiteral("problemsDock"));
-    problemsDock->setWidget(problems);
-    addDockWidget(Qt::BottomDockWidgetArea, problemsDock);
-    resizeDocks({problemsDock}, {120}, Qt::Vertical);
-    connect(problems, &ProblemsPanel::summaryChanged, problemsDock,
-            [problemsDock](int errors, int warnings, int incomplete) {
+    m_problems = new FoldablePanel(problems, tr("Problems"), this);
+    m_problems->setObjectName(QStringLiteral("problemsPanel"));
+
+    QWidget *tabs = takeCentralWidget();
+    m_canvasSplit = new PanelSplitter(Qt::Horizontal, this);
+    m_canvasSplit->setObjectName(QStringLiteral("canvasPanelSplit"));
+    m_canvasSplit->addWidget(tabs);
+    m_canvasSplit->addWidget(m_panels);
+    m_canvasSplit->setStretchFactor(0, 1);
+    m_canvasSplit->setStretchFactor(1, 0);
+    m_canvasSplit->setChildrenCollapsible(false);
+    m_canvasSplit->setSizes({1040, 360});
+    m_bottomSplit = new PanelSplitter(Qt::Vertical, this);
+    m_bottomSplit->setObjectName(QStringLiteral("problemsSplit"));
+    m_bottomSplit->addWidget(m_canvasSplit);
+    m_bottomSplit->addWidget(m_problems);
+    m_bottomSplit->setStretchFactor(0, 1);
+    m_bottomSplit->setStretchFactor(1, 0);
+    m_bottomSplit->setChildrenCollapsible(false);
+    m_bottomSplit->setSizes({700, 120});
+    setCentralWidget(m_bottomSplit);
+    connect(m_canvasSplit, &PanelSplitter::handleClicked, this, [this] { m_panels->setFolded(!m_panels->isFolded()); });
+    connect(m_bottomSplit, &PanelSplitter::handleClicked, this,
+            [this] { m_problems->setFolded(!m_problems->isFolded()); });
+    restorePanelState();
+
+    connect(problems, &ProblemsPanel::summaryChanged, m_problems,
+            [this](int errors, int warnings, int incomplete) {
                 QStringList parts;
                 if (errors)
                     parts << tr("%n error(s)", nullptr, errors);
@@ -327,8 +357,7 @@ void MainWindow::createDocks()
                     parts << tr("%n warning(s)", nullptr, warnings);
                 if (incomplete)
                     parts << tr("%n incomplete", nullptr, incomplete);
-                problemsDock->setWindowTitle(parts.isEmpty() ? tr("Problems")
-                                                             : tr("Problems: %1").arg(parts.join(u", ")));
+                m_problems->setTitle(parts.isEmpty() ? tr("Problems") : tr("Problems: %1").arg(parts.join(u", ")));
             });
     connect(problems, &ProblemsPanel::problemActivated, this,
             [this](calc::Problem::Kind kind, const QStringList &ids) {
@@ -596,8 +625,17 @@ void MainWindow::createMenus()
     m_splitButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     m_tabs->setCornerWidget(m_splitButton, Qt::TopRightCorner);
     m_viewMenu->addSeparator();
-    for (QDockWidget *dock : findChildren<QDockWidget *>())
-        m_viewMenu->addAction(dock->toggleViewAction());
+    QAction *foldPanels = m_viewMenu->addAction(tr("&Fold Panels"), QKeySequence(Qt::Key_F12), this, [this] {
+        // As Inkscape's F12: fold everything, or open everything once all is folded.
+        const bool fold = !(m_panels->isFolded() && m_problems->isFolded());
+        m_panels->setFolded(fold);
+        m_problems->setFolded(fold);
+    });
+    foldPanels->setObjectName(QStringLiteral("foldPanelsAction"));
+    foldPanels->setStatusTip(tr("Fold the panels to strips for the most canvas, or open them again"));
+    m_viewMenu->addAction(m_panels->toggleAction(m_projectTree));
+    m_viewMenu->addAction(m_panels->toggleAction(m_propertiesPage));
+    m_viewMenu->addAction(m_problems->toggleAction());
     m_viewMenu->addSeparator();
     QMenu *themeMenu = m_viewMenu->addMenu(tr("&Theme"));
     auto *themeGroup = new QActionGroup(this);
@@ -627,6 +665,18 @@ void MainWindow::createMenus()
     schematicBar->setMovable(false);
     schematicBar->addActions({selectTool, wireTool});
     schematicBar->addSeparator();
+    // Short labels on the buttons ("Add:" says what they do); menus and the shortcut list
+    // keep the full names.
+    addConnector->setIconText(tr("Connector"));
+    addSplice->setIconText(tr("Splice"));
+    addFlyingLead->setIconText(tr("Flying Lead"));
+    addEyelet->setIconText(tr("Eyelet"));
+    addGround->setIconText(tr("Ground"));
+    fit->setIconText(tr("Fit"));
+    addBranch->setIconText(tr("Branch Point"));
+    auto *addLabel = new QLabel(tr("Add:"), schematicBar);
+    addLabel->setContentsMargins(4, 0, 2, 0);
+    schematicBar->addWidget(addLabel);
     schematicBar->addActions({addConnector, addSplice, addFlyingLead, addEyelet, addGround});
     schematicBar->addSeparator();
     schematicBar->addAction(fit);
@@ -635,7 +685,7 @@ void MainWindow::createMenus()
     m_find->setPlaceholderText(tr("Find pin or circuit (Enter = next)"));
     m_find->setClearButtonEnabled(true);
     m_find->setAccessibleName(tr("Find pin or circuit"));
-    m_find->setMaximumWidth(280);
+    m_find->setMaximumWidth(220);
     schematicBar->addWidget(m_find);
     connect(m_find, &QLineEdit::returnPressed, view, [this] { m_schematic->find(m_find->text()); });
     connect(m_find, &QLineEdit::textChanged, view, [this](const QString &text) {
@@ -648,6 +698,7 @@ void MainWindow::createMenus()
     layoutBar->setMovable(false);
     layoutBar->addActions({layoutSelect, segmentTool});
     layoutBar->addSeparator();
+    layoutBar->addWidget(new QLabel(tr("Add:"), layoutBar));
     layoutBar->addAction(addBranch);
     layoutBar->addSeparator();
     layoutBar->addAction(fit);
@@ -853,10 +904,42 @@ bool MainWindow::maybeSave()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (maybeSave())
+    if (maybeSave()) {
+        savePanelState();
         event->accept();
-    else
+    } else {
         event->ignore();
+    }
+}
+
+void MainWindow::savePanelState()
+{
+    QSettings settings;
+    const int width = m_panels->isFolded() ? m_panels->openWidth() : m_canvasSplit->sizes().value(1);
+    const int height = m_problems->isFolded() ? m_problems->openHeight() : m_bottomSplit->sizes().value(1);
+    settings.setValue(QLatin1String(kPanelsFoldedKey), m_panels->isFolded());
+    settings.setValue(QLatin1String(kPanelsWidthKey), width);
+    settings.setValue(QLatin1String(kPanelsTabKey), m_panels->currentPanel() == m_projectTree ? 0 : 1);
+    settings.setValue(QLatin1String(kProblemsFoldedKey), m_problems->isFolded());
+    settings.setValue(QLatin1String(kProblemsHeightKey), height);
+}
+
+void MainWindow::restorePanelState()
+{
+    const QSettings settings;
+    const int width = settings.value(QLatin1String(kPanelsWidthKey), 360).toInt();
+    const int height = settings.value(QLatin1String(kProblemsHeightKey), 120).toInt();
+    if (width > 0)
+        m_canvasSplit->setSizes({1400 - width, width});
+    if (height > 0)
+        m_bottomSplit->setSizes({860 - height, height});
+    m_panels->showPanel(settings.value(QLatin1String(kPanelsTabKey), 1).toInt() == 0 ? m_projectTree : m_propertiesPage);
+    if (settings.value(QLatin1String(kPanelsFoldedKey), false).toBool())
+        m_panels->setFolded(true);
+    if (settings.value(QLatin1String(kProblemsFoldedKey), false).toBool())
+        m_problems->setFolded(true);
+    m_panels->setOpenWidth(std::max(width, 160));
+    m_problems->setOpenHeight(std::max(height, 60));
 }
 
 void MainWindow::addRecentFile(const QString &path)
@@ -892,22 +975,104 @@ void MainWindow::rebuildRecentMenu()
     m_recentMenu->setEnabled(!files.isEmpty());
 }
 
+namespace {
+constexpr int kKindRole = Qt::UserRole; // "connectors", "splices", "freeEnds", "wires"
+constexpr int kIdRole = Qt::UserRole + 1; // the item's id; empty on a group
+} // namespace
+
 void MainWindow::refreshProjectTree()
 {
     const Harness &h = m_document->model()->harness();
+    // Groups stay open or closed as the user left them.
+    QSet<QString> known, open;
+    if (const QTreeWidgetItem *oldRoot = m_projectTree->topLevelItem(0)) {
+        for (int i = 0; i < oldRoot->childCount(); ++i) {
+            const QString kind = oldRoot->child(i)->data(0, kKindRole).toString();
+            known.insert(kind);
+            if (oldRoot->child(i)->isExpanded())
+                open.insert(kind);
+        }
+    }
     m_projectTree->clear();
     auto *root = new QTreeWidgetItem(m_projectTree, {h.info.name.isEmpty() ? tr("(unnamed)") : h.info.name});
+    auto group = [&](const QString &kind, const QString &text) {
+        auto *item = new QTreeWidgetItem(root, {text});
+        item->setData(0, kKindRole, kind);
+        item->setToolTip(0, tr("Click to select all of these and show them in the schematic and layout"));
+        return item;
+    };
+    auto entry = [](QTreeWidgetItem *parent, const QString &text, const QString &id) {
+        auto *item = new QTreeWidgetItem(parent, {text});
+        item->setData(0, kKindRole, parent->data(0, kKindRole));
+        item->setData(0, kIdRole, id);
+    };
 
-    auto *connectors = new QTreeWidgetItem(root, {tr("Connectors (%1)").arg(h.connectors.size())});
+    QTreeWidgetItem *connectors = group(u"connectors"_s, tr("Connectors (%1)").arg(h.connectors.size()));
     for (const Connector &c : h.connectors)
-        new QTreeWidgetItem(connectors, {tr("%1 - %n pin(s)", nullptr, int(c.pins.size())).arg(c.label)});
-    new QTreeWidgetItem(root, {tr("Wires (%1)").arg(h.wires.size())});
-    new QTreeWidgetItem(root, {tr("Splices (%1)").arg(h.splices.size())});
-    new QTreeWidgetItem(root, {tr("Flying leads and eyelets (%1)").arg(h.freeEnds.size())});
+        entry(connectors, tr("%1 - %n pin(s)", nullptr, int(c.pins.size())).arg(c.label), c.id);
+    QTreeWidgetItem *splices = group(u"splices"_s, tr("Splices (%1)").arg(h.splices.size()));
+    for (const Splice &s : h.splices)
+        entry(splices, s.label.isEmpty() ? tr("(no label)") : s.label, s.id);
+    QTreeWidgetItem *ends = group(u"freeEnds"_s, tr("Flying leads and eyelets (%1)").arg(h.freeEnds.size()));
+    for (const FreeEnd &f : h.freeEnds)
+        entry(ends,
+              f.label.isEmpty() ? freeEndKindName(f.kind) : tr("%1 (%2)").arg(f.label, freeEndKindName(f.kind).toLower()),
+              f.id);
+    QTreeWidgetItem *wires = group(u"wires"_s, tr("Wires (%1)").arg(h.wires.size()));
+    for (const Wire &w : h.wires)
+        entry(wires, w.circuitId.isEmpty() ? w.name : tr("%1 %2").arg(w.circuitId, w.name), w.id);
     new QTreeWidgetItem(root, {tr("Layout: %1 node(s), %2 segment(s)")
                                    .arg(h.layoutNodes.size())
                                    .arg(h.layoutSegments.size())});
-    m_projectTree->expandAll();
+    root->setExpanded(true);
+    for (int i = 0; i < root->childCount(); ++i) {
+        QTreeWidgetItem *item = root->child(i);
+        const QString kind = item->data(0, kKindRole).toString();
+        item->setExpanded(known.contains(kind) ? open.contains(kind) : kind != u"wires"_s); // wires: long
+    }
+}
+
+void MainWindow::locateProjectItem(QTreeWidgetItem *item)
+{
+    if (!item)
+        return;
+    const QString kind = item->data(0, kKindRole).toString();
+    if (kind.isEmpty())
+        return;
+    const QString id = item->data(0, kIdRole).toString();
+    const Harness &h = m_document->model()->harness();
+    Selection selection;
+    QSet<QString> *set = kind == u"connectors"_s ? &selection.connectors
+                         : kind == u"splices"_s  ? &selection.splices
+                         : kind == u"freeEnds"_s ? &selection.freeEnds
+                                                 : &selection.wires;
+    if (!id.isEmpty()) {
+        set->insert(id);
+    } else if (set == &selection.connectors) {
+        for (const Connector &c : h.connectors)
+            set->insert(c.id);
+    } else if (set == &selection.splices) {
+        for (const Splice &s : h.splices)
+            set->insert(s.id);
+    } else if (set == &selection.freeEnds) {
+        for (const FreeEnd &f : h.freeEnds)
+            set->insert(f.id);
+    } else {
+        for (const Wire &w : h.wires)
+            set->insert(w.id);
+    }
+    // In the layout, connectors, splices and free ends are points: select those too.
+    const QSet<QString> items = selection.connectors + selection.splices + selection.freeEnds;
+    for (const LayoutNode &n : h.layoutNodes) {
+        bool match = items.contains(n.refId);
+        for (const QString &shared : n.sharedRefIds)
+            match = match || items.contains(shared);
+        if (match)
+            selection.layoutNodes.insert(n.id);
+    }
+    m_selection->setSelection(selection);
+    m_schematic->revealSelection();
+    m_layout->view()->revealSelection();
 }
 
 void MainWindow::updateTitle()

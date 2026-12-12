@@ -43,6 +43,8 @@ class LayoutView : public CanvasView
     Q_OBJECT
 
 public:
+    // Brings the selected points, segments and notes into view (CanvasView::reveal).
+    void revealSelection();
     enum class Tool { Select, Segment };
 
     LayoutView(Document *document, SelectionModel *selection, QWidget *parent = nullptr);

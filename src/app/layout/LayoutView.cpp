@@ -971,6 +971,16 @@ void LayoutView::contextMenuEvent(QContextMenuEvent *event)
     CanvasView::contextMenuEvent(event);
 }
 
+void LayoutView::revealSelection()
+{
+    QRectF bounds;
+    for (QGraphicsItem *item : scene()->selectedItems()) {
+        if (item->isVisible())
+            bounds |= item->sceneBoundingRect();
+    }
+    reveal(bounds);
+}
+
 // ---- LayoutEditor ---------------------------------------------------------------
 
 LayoutEditor::LayoutEditor(Document *document, SelectionModel *selection, QWidget *parent)

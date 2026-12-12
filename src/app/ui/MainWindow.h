@@ -14,6 +14,7 @@ class QSplitter;
 class QToolBar;
 class QToolButton;
 class QTreeWidget;
+class QTreeWidgetItem;
 
 namespace tbh::app {
 
@@ -21,8 +22,11 @@ class Autosave;
 class BomView;
 class CanvasView;
 class Document;
+class FoldablePanel;
 class Highlighter;
 class LayoutEditor;
+class PanelColumn;
+class PanelSplitter;
 class SchematicView;
 class SheetTabBar;
 class SelectionModel;
@@ -61,6 +65,11 @@ private:
     void addRecentFile(const QString &path);
     void rebuildRecentMenu();
     void refreshProjectTree();
+    // A click on a Project group (e.g. "Splices (9)") selects all of that kind; on an item,
+    // that item. Either way the schematic and layout show what was selected.
+    void locateProjectItem(QTreeWidgetItem *item);
+    void savePanelState();
+    void restorePanelState();
     void updateTitle();
     void showAbout();
     void showSelectionStatus();
@@ -107,6 +116,11 @@ private:
     QMenu *m_recentMenu = nullptr;
     QMenu *m_viewMenu = nullptr;
     QTreeWidget *m_projectTree = nullptr;
+    QWidget *m_propertiesPage = nullptr;
+    PanelColumn *m_panels = nullptr;
+    FoldablePanel *m_problems = nullptr;
+    PanelSplitter *m_canvasSplit = nullptr; // canvases | panels
+    PanelSplitter *m_bottomSplit = nullptr; // (canvases | panels) over Problems
 };
 
 } // namespace tbh::app
