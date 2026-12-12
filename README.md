@@ -97,7 +97,7 @@ them. That is expected; the steps below get past it.
 | Change a branch length | Double-click the segment, or edit it in Properties |
 | Allowances, service loop, rounding | Select nothing; edit the harness settings in Properties |
 | See a wire's cut length | Select the wire: Properties and the status bar show the length and how it was calculated |
-| Fix unrouted wires | **Problems** panel lists them; click one to select it |
+| Fix unrouted wires | **Problems** panel lists them; click one to select it. Errors come first, then warnings, then checks waiting on data; segments without a length are one line |
 | Place a splice or cut in the loom | Drag it onto a segment or branch point, or type its stub length; **Position Along Bundle...** moves it along the run |
 | Labels and zip ties | Right-click a segment > **Add Label Here** / **Add Zip Tie Here** (or **Add Zip Tie at Branch** on a branch point); drag along the segment; set text, part number and a cover sleeve in Properties |
 | Factory harness | Factory-only parts are faded; **View > Show Factory Harness** hides them. Cut points show their distance from the nearest factory connector |

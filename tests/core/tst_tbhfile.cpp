@@ -26,6 +26,7 @@ Harness sampleHarness()
     h.settings.serviceLoopPercent = 2.5;
     h.settings.stripAllowanceMm = {{EndType::Pin, 6.0}, {EndType::RingTerminal, 8.5}};
     h.settings.lengthRoundingIncrementMm = 5.0;
+    h.settings.maxUntwistedMm = 50.0;
     h.createdAt = QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5, 678), QTimeZone::UTC);
 
     Connector ecu;

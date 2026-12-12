@@ -497,6 +497,9 @@ Settings readSettings(ObjectReader r)
     s.sleevingDiameterMarginPercent =
         r.number("sleevingDiameterMarginPercent", s.sleevingDiameterMarginPercent);
     s.twistTakeUpPercent = r.number("twistTakeUpPercent", s.twistTakeUpPercent);
+    s.maxUntwistedMm = r.optionalNumber("maxUntwistedMm");
+    if (s.maxUntwistedMm && *s.maxUntwistedMm <= 0)
+        fail(Tr::tr("settings.maxUntwistedMm must be greater than 0."));
     s.extra = r.extra();
     return s;
 }
@@ -882,6 +885,10 @@ QJsonObject writeSettings(const Settings &s)
     o[u"lengthRoundingIncrementMm"] = s.lengthRoundingIncrementMm;
     o[u"sleevingDiameterMarginPercent"] = s.sleevingDiameterMarginPercent;
     o[u"twistTakeUpPercent"] = s.twistTakeUpPercent;
+    if (s.maxUntwistedMm)
+        o[u"maxUntwistedMm"] = *s.maxUntwistedMm;
+    else
+        o.remove(u"maxUntwistedMm");
     return o;
 }
 

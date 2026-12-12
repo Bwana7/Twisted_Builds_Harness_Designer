@@ -308,26 +308,112 @@ private slots:
     void cableProblems()
     {
         Harness h = sample();
-        Cable split = cable(u"split"_s, u"TP1"_s, {u"w1"_s, u"w2"_s}); // w2 leaves at the branch
-        Cable pair = cable(u"pair"_s, u"TP2"_s, {u"w1"_s, u"w4"_s});   // same route: fine
+        // w1 (seg1, seg2) and w2 (seg1, seg3) share seg1 and part at the branch, each on a
+        // segment of its own: a normal breakout, not a split. w1 then runs 450 mm untwisted.
+        Cable breakout = cable(u"breakout"_s, u"TP1"_s, {u"w1"_s, u"w2"_s});
+        Cable pair = cable(u"pair"_s, u"TP2"_s, {u"w1"_s, u"w4"_s}); // same route, same ends: fine
         Cable bought = cable(u"bought"_s, u"CAN"_s, {u"w1"_s, u"w2"_s});
-        bought.twisted = false; // not twisted: a split is fine
+        bought.twisted = false; // neither twisted nor shielded: its run is not checked
         bought.source = CableSource::Bought;
         Cable withOd = bought;
         withOd.id = u"od"_s;
         withOd.jacketOdMm = 4.5;
-        h.cables = {split, pair, bought, withOd};
-        std::vector<Problem> found;
-        for (const Problem &p : findProblems(h, h.library)) {
-            if (p.kind == Problem::Kind::CableSplit || p.kind == Problem::Kind::CableWithoutDiameter)
-                found.push_back(p);
-        }
+        h.cables = {breakout, pair, bought, withOd};
+        auto cableProblemsOf = [](const Harness &harness) {
+            std::vector<Problem> found;
+            for (const Problem &p : findProblems(harness, harness.library)) {
+                if (p.kind == Problem::Kind::CableSplit || p.kind == Problem::Kind::CableWithoutDiameter
+                    || p.kind == Problem::Kind::CableFanOut)
+                    found.push_back(p);
+            }
+            return found;
+        };
+        std::vector<Problem> found = cableProblemsOf(h);
         QCOMPARE(found.size(), size_t(2));
-        QCOMPARE(found[0].kind, Problem::Kind::CableSplit);
-        QCOMPARE(found[0].itemId, u"split"_s);
-        QVERIFY(found[0].message.contains(u"TP1"_s));
+        QCOMPARE(found[0].kind, Problem::Kind::CableFanOut);
+        QCOMPARE(found[0].itemId, u"breakout"_s);
+        QCOMPARE(found[0].severity, Problem::Severity::Warning); // no limit set
+        QVERIFY(found[0].message.contains(u"450 mm"_s));
         QCOMPARE(found[1].kind, Problem::Kind::CableWithoutDiameter);
         QCOMPARE(found[1].itemId, u"bought"_s);
+
+        // With a limit: over it is an error, within it nothing.
+        h.settings.maxUntwistedMm = 400;
+        found = cableProblemsOf(h);
+        QCOMPARE(found[0].kind, Problem::Kind::CableFanOut);
+        QCOMPARE(found[0].severity, Problem::Severity::Error);
+        QVERIFY(found[0].message.contains(u"over the 400 mm limit"_s));
+        h.settings.maxUntwistedMm = 500;
+        QCOMPARE(cableProblemsOf(h).size(), size_t(1)); // only the jacket diameter
+
+        // A breakout segment without a length: the fan-out waits on it.
+        h.settings.maxUntwistedMm.reset();
+        h.layoutSegments[2].lengthMm = 0; // seg3
+        found = cableProblemsOf(h);
+        QCOMPARE(found[0].kind, Problem::Kind::CableFanOut);
+        QCOMPARE(found[0].severity, Problem::Severity::Incomplete);
+    }
+
+    // Past the branch w6 crosses seg3 and seg4 to its lead: outside the cable it shares with w1.
+    void cableBreaksOutEarly()
+    {
+        Harness h = sample();
+        h.connectors[0] = connector(u"ecu"_s, 6);
+        h.wires.push_back(wire(u"w6"_s, PinRef{u"ecu"_s, u"ecu5"_s}, FreeEndRef{u"fl"_s}));
+        h.cables = {cable(u"tp"_s, u"TP"_s, {u"w1"_s, u"w6"_s})};
+        std::vector<Problem> found;
+        for (const Problem &p : findProblems(h, h.library)) {
+            if (p.kind == Problem::Kind::CableSplit || p.kind == Problem::Kind::CableFanOut)
+                found.push_back(p);
+        }
+        QCOMPARE(found.size(), size_t(1));
+        QCOMPARE(found[0].kind, Problem::Kind::CableSplit);
+        QCOMPARE(found[0].severity, Problem::Severity::Error);
+        QVERIFY(found[0].message.contains(u"break out early"_s));
+        QVERIFY(found[0].message.contains(u"ECU : 5"_s));
+        QVERIFY(!found[0].message.contains(u"ECU : 1"_s));
+    }
+
+    /* a(na) -s1- m1 -s2- m2 -s3- b(nb), and a detour m1 -d1- x -d2- m2. w1 and w2 take s1 s2 s3;
+       w3's manual route takes s1 d1 d2 s3: it leaves the cable at m1 and rejoins it at m2. */
+    void cableSplitsMidRun()
+    {
+        Harness h;
+        h.connectors = {connector(u"a"_s, 3), connector(u"b"_s, 3)};
+        h.wires = {wire(u"w1"_s, PinRef{u"a"_s, u"a1"_s}, PinRef{u"b"_s, u"b1"_s}),
+                   wire(u"w2"_s, PinRef{u"a"_s, u"a2"_s}, PinRef{u"b"_s, u"b2"_s}),
+                   wire(u"w3"_s, PinRef{u"a"_s, u"a3"_s}, PinRef{u"b"_s, u"b3"_s})};
+        h.wires[2].routeSegmentIds = {u"s1"_s, u"d1"_s, u"d2"_s, u"s3"_s};
+        h.layoutNodes = {node(u"na"_s, LayoutNodeType::Connector, u"a"_s), node(u"m1"_s, LayoutNodeType::Branch, {}),
+                         node(u"m2"_s, LayoutNodeType::Branch, {}), node(u"nb"_s, LayoutNodeType::Connector, u"b"_s),
+                         node(u"x"_s, LayoutNodeType::Branch, {})};
+        h.layoutSegments = {segment(u"s1"_s, u"na"_s, u"m1"_s, 100), segment(u"s2"_s, u"m1"_s, u"m2"_s, 100),
+                            segment(u"s3"_s, u"m2"_s, u"nb"_s, 100), segment(u"d1"_s, u"m1"_s, u"x"_s, 100),
+                            segment(u"d2"_s, u"x"_s, u"m2"_s, 100)};
+        h.cables = {cable(u"tp"_s, u"TP"_s, {u"w1"_s, u"w2"_s, u"w3"_s})};
+        std::vector<Problem> found;
+        for (const Problem &p : findProblems(h, h.library)) {
+            if (p.kind == Problem::Kind::CableSplit || p.kind == Problem::Kind::CableFanOut)
+                found.push_back(p);
+        }
+        QCOMPARE(found.size(), size_t(1));
+        QCOMPARE(found[0].kind, Problem::Kind::CableSplit);
+        QCOMPARE(found[0].severity, Problem::Severity::Error);
+        QVERIFY(found[0].message.contains(u"splits mid-run"_s));
+        QVERIFY(found[0].message.contains(u"A : 3"_s));  // the detoured wire
+        QVERIFY(!found[0].message.contains(u"A : 1"_s)); // not the two that stay together
+    }
+
+    void problemSeverities()
+    {
+        Harness h = sample();
+        h.layoutSegments[3].lengthMm = 0;
+        for (const Problem &p : findProblems(h, h.library)) {
+            if (p.kind == Problem::Kind::UnroutedWire)
+                QCOMPARE(p.severity, Problem::Severity::Error);
+            if (p.kind == Problem::Kind::SegmentWithoutLength)
+                QCOMPARE(p.severity, Problem::Severity::Incomplete);
+        }
     }
 
     void duplicateCircuitIds()

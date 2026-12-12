@@ -166,6 +166,9 @@ def validate(path) -> dict:
                   "wasteFactorSleevingPercent", "lengthRoundingIncrementMm",
                   "sleevingDiameterMarginPercent", "twistTakeUpPercent"):
             settings.number(k)
+        limit = settings.o.get("maxUntwistedMm")
+        if limit is not None and (isinstance(limit, bool) or not isinstance(limit, (int, float)) or limit <= 0):
+            fail("settings.maxUntwistedMm must be greater than 0")
         for k, v in settings.obj("stripAllowanceMm").items():
             if k not in ENUMS["endType"]:
                 fail(f'settings.stripAllowanceMm: unknown end type "{k}"')

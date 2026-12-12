@@ -80,7 +80,8 @@ beside the user's parts library, run the trace in `calc`, and emit findings as p
 Harness Designer 0.1.1's `CableSplit` compares each conductor's whole route, breakout stubs
 included, so it reports every normal breakout where the conductors end on different items (a
 pin and two splices, say), and the 45 missing-length warnings sit in the same list with the
-same icon. The port should:
+same icon. Steps 1 and 2 are now in the app (`findProblems`, the Problems panel, and a
+`maxUntwistedMm` harness setting); 3 and 4 are next. The port should:
 
 1. **Classify.** A cable's run is the set of segments every conductor uses. Report as errors:
    *mid-run split* (a conductor leaves the run and rejoins it, or there is no common run; name

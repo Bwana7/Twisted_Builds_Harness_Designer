@@ -64,6 +64,10 @@ struct Settings {
     // Extra length a conductor of a built twisted cable needs for its twist, as a percentage
     // of its run. Approximate default; depends on the twist rate and wire size.
     double twistTakeUpPercent = 5.0;
+    // Longest run a twisted or shielded cable's wires may take untwisted and unshielded past
+    // the breakout at each end, to their pins or splices. Unset: not checked (the Problems
+    // panel says so). The value comes from the build standard or the device maker.
+    std::optional<double> maxUntwistedMm;
     QJsonObject extra;
 
     bool operator==(const Settings &) const = default;

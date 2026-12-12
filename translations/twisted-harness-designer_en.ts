@@ -64,6 +64,22 @@
 <context>
     <name>tbh::app::MainWindow</name>
     <message numerus="yes">
+        <location filename="../src/app/ui/MainWindow.cpp" line="325"/>
+        <source>%n error(s)</source>
+        <translation>
+            <numerusform>%n error</numerusform>
+            <numerusform>%n errors</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/ui/MainWindow.cpp" line="327"/>
+        <source>%n warning(s)</source>
+        <translation>
+            <numerusform>%n warning</numerusform>
+            <numerusform>%n warnings</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
         <location filename="../src/app/ui/MainWindow.cpp" line="656"/>
         <source>%n item(s) selected</source>
         <translation>

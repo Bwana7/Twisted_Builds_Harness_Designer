@@ -94,6 +94,10 @@ Loading fails with a message if:
 - `units`: `in` | `mm` | `cm` (display unit only; default `in` when absent).
 - `twistTakeUpPercent` (schema 4, default 5): extra length for the twist of a built twisted
   cable's conductors, as a percentage of each conductor's run (an approximate default).
+- `maxUntwistedMm` (optional, greater than 0; absent = not set): the longest run a twisted or
+  shielded cable's wires may take untwisted past the breakout at each end, checked in the
+  Problems panel. Added without a version bump: older builds keep it on save because unknown
+  `settings` keys are preserved.
 - `stripAllowanceMm` keys: `pin`, `splice`, `flyingLead`, `eyelet`, `ringTerminal`, `bare`.
   A missing key means 0 mm.
 

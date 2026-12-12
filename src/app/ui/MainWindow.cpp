@@ -318,30 +318,41 @@ void MainWindow::createDocks()
     problemsDock->setWidget(problems);
     addDockWidget(Qt::BottomDockWidgetArea, problemsDock);
     resizeDocks({problemsDock}, {120}, Qt::Vertical);
-    connect(problems, &ProblemsPanel::countChanged, problemsDock, [problemsDock](int count) {
-        problemsDock->setWindowTitle(count ? tr("Problems (%1)").arg(count) : tr("Problems"));
-    });
+    connect(problems, &ProblemsPanel::summaryChanged, problemsDock,
+            [problemsDock](int errors, int warnings, int incomplete) {
+                QStringList parts;
+                if (errors)
+                    parts << tr("%n error(s)", nullptr, errors);
+                if (warnings)
+                    parts << tr("%n warning(s)", nullptr, warnings);
+                if (incomplete)
+                    parts << tr("%n incomplete", nullptr, incomplete);
+                problemsDock->setWindowTitle(parts.isEmpty() ? tr("Problems")
+                                                             : tr("Problems: %1").arg(parts.join(u", ")));
+            });
     connect(problems, &ProblemsPanel::problemActivated, this,
-            [this](calc::Problem::Kind kind, const QString &id) {
+            [this](calc::Problem::Kind kind, const QStringList &ids) {
                 Selection selection;
-                if (kind == calc::Problem::Kind::PartMismatch) {
-                    if (m_document->model()->find<Connector>(id))
-                        selection.connectors.insert(id);
-                    else
-                        selection.freeEnds.insert(id);
-                    showEditor(m_schematic);
-                } else if (kind == calc::Problem::Kind::UnroutedWire
-                    || kind == calc::Problem::Kind::DuplicateCircuitId) {
-                    selection.wires.insert(id);
-                    showEditor(m_schematic);
-                } else if (kind == calc::Problem::Kind::CableSplit
-                           || kind == calc::Problem::Kind::CableWithoutDiameter) {
-                    selection.cables.insert(id);
-                    showEditor(m_schematic);
-                } else {
-                    selection.layoutSegments.insert(id);
-                    showEditor(m_layout);
+                for (const QString &id : ids) {
+                    if (kind == calc::Problem::Kind::PartMismatch) {
+                        if (m_document->model()->find<Connector>(id))
+                            selection.connectors.insert(id);
+                        else
+                            selection.freeEnds.insert(id);
+                    } else if (kind == calc::Problem::Kind::UnroutedWire
+                               || kind == calc::Problem::Kind::DuplicateCircuitId) {
+                        selection.wires.insert(id);
+                    } else if (kind == calc::Problem::Kind::CableSplit
+                               || kind == calc::Problem::Kind::CableWithoutDiameter
+                               || kind == calc::Problem::Kind::CableFanOut) {
+                        selection.cables.insert(id);
+                    } else {
+                        selection.layoutSegments.insert(id);
+                    }
                 }
+                const bool inLayout = kind == calc::Problem::Kind::SegmentWithoutLength
+                                      || kind == calc::Problem::Kind::SleevingTooSmall;
+                showEditor(inLayout ? static_cast<QWidget *>(m_layout) : static_cast<QWidget *>(m_schematic));
                 m_selection->setSelection(selection);
             });
 }

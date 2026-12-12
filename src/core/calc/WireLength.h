@@ -162,6 +162,7 @@ struct Problem
     // PartMismatch: itemId is the connector or free end whose part does not suit its wire
     // or housing (see calc/PartFit.h).
     // CableSplit / CableWithoutDiameter: itemId is the cable.
+    // CableFanOut: itemId is the cable; its wires run untwisted past a breakout (see below).
     enum class Kind {
         UnroutedWire,
         SegmentWithoutLength,
@@ -169,19 +170,34 @@ struct Problem
         DuplicateCircuitId,
         PartMismatch,
         CableSplit,
-        CableWithoutDiameter
+        CableWithoutDiameter,
+        CableFanOut
     };
+    // Error: the harness cannot be built as drawn. Warning: it can, but should be looked at.
+    // Incomplete: a check is waiting on data (a length, a setting).
+    enum class Severity { Error, Warning, Incomplete };
     Kind kind;
     QString itemId; // wire, segment, connector, free end or cable id
     QString message;
+    Severity severity = Severity::Warning;
 };
 
 // Issues the user should fix: unrouted wires, segments without a length, assigned
 // sleeving too small for its bundle (needs the effective library), and circuit ids used by
 // more than one wire (one problem per id, on its second wire), and connector parts that do
-// not suit their wires or housing (partProblems()), twisted cables whose routed conductors
-// do not all take the same route (the twist would split), and bought cables without a
-// jacket diameter.
+// not suit their wires or housing (partProblems()), twisted or shielded cables that do not
+// run whole (below), and bought cables without a jacket diameter. Each has a severity:
+// unrouted wires, duplicate circuit ids and cable splits are errors, missing lengths are
+// incomplete, the rest warnings unless stated.
+//
+// A twisted or shielded cable's conductors must share one unbroken run (the jacket, twist
+// and shield) and part only at a breakout at each end, each conductor then taking a single
+// segment to its own pin or splice. CableSplit errors: the conductors share no run; one
+// leaves the run and rejoins it (named: the conductors off the run most of them share; for a
+// pair, both); one breaks out early (past the breakout it crosses more than its own
+// segment); or the shield leaves the run. CableFanOut: past a breakout the wires run
+// untwisted; incomplete while a breakout segment has no length, an error over
+// Settings::maxUntwistedMm, a warning with no limit set.
 std::vector<Problem> findProblems(const Harness &harness, const Library &library);
 
 } // namespace tbh::calc

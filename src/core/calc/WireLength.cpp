@@ -406,6 +406,171 @@ QString routeStatusReason(const Harness &harness, const Wire &wire, RouteStatus 
     return {};
 }
 
+namespace {
+
+// The checks for one twisted or shielded cable (findProblems() documents them).
+void addCableRunProblems(const Harness &harness, const LayoutGraph &graph, const Cable &c, const QString &name,
+                         std::vector<Problem> &problems)
+{
+    if (!c.twisted && !c.shielded())
+        return;
+    const std::vector<Route> routes = conductorRoutes(graph, harness, c); // in wireIds order, all or none
+    if (routes.size() < 2)
+        return; // unrouted conductors are reported on their own
+    const QString what = c.twisted ? Tr::tr("twisted cable %1").arg(name) : Tr::tr("shielded cable %1").arg(name);
+    auto wireName = [&](size_t i) {
+        const auto it = std::find_if(harness.wires.begin(), harness.wires.end(),
+                                     [&](const Wire &w) { return w.id == c.wireIds[i]; });
+        return it == harness.wires.end() ? c.wireIds[i] : describeWire(harness, *it);
+    };
+    auto segmentSet = [](const std::vector<QString> &ids) { return QSet<QString>(ids.begin(), ids.end()); };
+    // The positions in `route` of the segments in `set` form one unbroken stretch.
+    auto unbroken = [](const std::vector<QString> &route, const QSet<QString> &set) {
+        int first = -1, last = -1, count = 0;
+        for (int i = 0; i < int(route.size()); ++i) {
+            if (set.contains(route[size_t(i)])) {
+                if (first < 0)
+                    first = i;
+                last = i;
+                ++count;
+            }
+        }
+        return first >= 0 && last - first + 1 == count;
+    };
+
+    QSet<QString> shared = segmentSet(routes.front().segmentIds);
+    for (size_t i = 1; i < routes.size(); ++i)
+        shared &= segmentSet(routes[i].segmentIds);
+    if (shared.isEmpty()) {
+        problems.push_back({Problem::Kind::CableSplit, c.id,
+                            Tr::tr("The wires of %1 share no run in the layout, so it cannot be built as one cable.")
+                                .arg(what)});
+        return;
+    }
+
+    // Mid-run split: a conductor leaves the shared run and comes back to it.
+    bool split = false;
+    for (const Route &r : routes)
+        split = split || !unbroken(r.segmentIds, shared);
+    if (split) {
+        // Name the conductors off the run most of them share (for a pair: both).
+        QHash<QString, int> uses;
+        for (const Route &r : routes) {
+            for (const QString &id : segmentSet(r.segmentIds))
+                ++uses[id];
+        }
+        QSet<QString> majority;
+        for (auto it = uses.cbegin(); it != uses.cend(); ++it) {
+            if (it.value() * 2 > int(routes.size()))
+                majority.insert(it.key());
+        }
+        QStringList off;
+        for (size_t i = 0; i < routes.size(); ++i) {
+            if (!segmentSet(routes[i].segmentIds).contains(majority) || !unbroken(routes[i].segmentIds, majority))
+                off << wireName(i);
+        }
+        problems.push_back({Problem::Kind::CableSplit, c.id,
+                            Tr::tr("%1 splits mid-run: %2 leave the cable and rejoin it, so the twist or "
+                                   "shield would separate. Route the wires along one run.")
+                                .arg(QString(what.at(0).toUpper()) + what.mid(1), off.join(QStringLiteral("; ")))});
+        return;
+    }
+
+    // The tails past each end of the shared run, keyed by the node where they leave it.
+    struct Tail
+    {
+        size_t conductor;
+        std::vector<QString> segmentIds;
+    };
+    QHash<QString, std::vector<Tail>> tails;
+    auto commonNode = [&](const QString &a, const QString &b) {
+        const auto [a1, a2] = graph.segmentNodes(a);
+        const auto [b1, b2] = graph.segmentNodes(b);
+        return (a1 == b1 || a1 == b2) ? a1 : a2;
+    };
+    for (size_t i = 0; i < routes.size(); ++i) {
+        const std::vector<QString> &r = routes[i].segmentIds;
+        size_t first = 0, last = r.size() - 1;
+        while (!shared.contains(r[first]))
+            ++first;
+        while (!shared.contains(r[last]))
+            --last;
+        if (first > 0)
+            tails[commonNode(r[first], r[first - 1])].push_back({i, {r.begin(), r.begin() + qsizetype(first)}});
+        if (last + 1 < r.size())
+            tails[commonNode(r[last], r[last + 1])].push_back({i, {r.begin() + qsizetype(last) + 1, r.end()}});
+    }
+    QStringList early;
+    for (const auto &list : tails) {
+        for (const Tail &t : list) {
+            if (t.segmentIds.size() > 1)
+                early << wireName(t.conductor);
+        }
+    }
+    if (!early.isEmpty()) {
+        early.sort();
+        problems.push_back({Problem::Kind::CableSplit, c.id,
+                            Tr::tr("The wires of %1 break out early: %2 run along other loom segments, outside "
+                                   "the cable, before reaching their pin or splice. Move the breakout to where "
+                                   "they end, or their splice to the breakout.")
+                                .arg(what, early.join(QStringLiteral("; ")))});
+        return;
+    }
+
+    if (c.shielded()) {
+        const auto it = std::find_if(harness.wires.begin(), harness.wires.end(),
+                                     [&](const Wire &w) { return w.id == c.shieldWireId; });
+        if (it != harness.wires.end()) {
+            const Route shield = graph.route(*it);
+            if (shield.status == RouteStatus::Ok && !segmentSet(shield.segmentIds).contains(shared)) {
+                problems.push_back({Problem::Kind::CableSplit, c.id,
+                                    Tr::tr("The shield of %1 leaves the cable's run.").arg(what)});
+                return;
+            }
+        }
+    }
+
+    // Fan-out: how far the wires run untwisted past each breakout.
+    const std::optional<double> limit = harness.settings.maxUntwistedMm;
+    bool unmeasured = false;
+    double longest = 0;
+    for (const auto &list : tails) {
+        for (const Tail &t : list) {
+            double mm = 0;
+            for (const QString &id : t.segmentIds) {
+                const double len = graph.segmentLengthMm(id);
+                unmeasured = unmeasured || len <= 0;
+                mm += len;
+            }
+            longest = std::max(longest, mm);
+        }
+    }
+    if (tails.isEmpty())
+        return; // every conductor ends on the same items at both ends
+    const QString mm = QString::number(longest, 'f', 0);
+    if (unmeasured) {
+        problems.push_back({Problem::Kind::CableFanOut, c.id,
+                            Tr::tr("The untwisted fan-out of %1 past its breakout cannot be checked until its "
+                                   "breakout segments have lengths.")
+                                .arg(what),
+                            Problem::Severity::Incomplete});
+    } else if (limit && longest > *limit) {
+        problems.push_back({Problem::Kind::CableFanOut, c.id,
+                            Tr::tr("The wires of %1 run %2 mm untwisted past a breakout, over the %3 mm limit. "
+                                   "Bring the pin or splice closer to the breakout, or carry the cable further.")
+                                .arg(what, mm, QString::number(*limit, 'f', 0)),
+                            Problem::Severity::Error});
+    } else if (!limit) {
+        problems.push_back({Problem::Kind::CableFanOut, c.id,
+                            Tr::tr("The wires of %1 run up to %2 mm untwisted past a breakout. Set a maximum "
+                                   "untwisted length in the harness properties to check it.")
+                                .arg(what, mm),
+                            Problem::Severity::Warning});
+    }
+}
+
+} // namespace
+
 std::vector<Problem> findProblems(const Harness &harness, const Library &library)
 {
     std::vector<Problem> problems;
@@ -437,20 +602,7 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
     }
     for (const Cable &c : harness.cables) {
         const QString name = c.label.isEmpty() ? Tr::tr("(unlabeled)") : c.label;
-        const std::vector<Route> routes = conductorRoutes(graph, harness, c);
-        auto sameSegments = [](std::vector<QString> a, std::vector<QString> b) {
-            std::sort(a.begin(), a.end());
-            std::sort(b.begin(), b.end());
-            return a == b;
-        };
-        if (c.twisted && !routes.empty()
-            && !std::all_of(routes.begin() + 1, routes.end(),
-                            [&](const Route &r) { return sameSegments(r.segmentIds, routes.front().segmentIds); })) {
-            problems.push_back({Problem::Kind::CableSplit, c.id,
-                                Tr::tr("The wires of twisted cable %1 take different routes in the layout, "
-                                       "so the twist would split.")
-                                    .arg(name)});
-        }
+        addCableRunProblems(harness, graph, c, name, problems);
         if (c.source == CableSource::Bought && !c.jacketOdMm) {
             problems.push_back({Problem::Kind::CableWithoutDiameter, c.id,
                                 Tr::tr("Bought cable %1 has no jacket diameter; bundle sizes count its "
@@ -470,6 +622,20 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
             problems.push_back({Problem::Kind::SleevingTooSmall, s.id,
                                 Tr::tr("Sleeving %1 %2 on segment %3 is too small for its bundle.")
                                     .arg(sleeving->family, sleeving->sizeLabel, name)});
+        }
+    }
+    for (Problem &p : problems) {
+        switch (p.kind) {
+        case Problem::Kind::UnroutedWire:
+        case Problem::Kind::DuplicateCircuitId:
+        case Problem::Kind::CableSplit:
+            p.severity = Problem::Severity::Error;
+            break;
+        case Problem::Kind::SegmentWithoutLength:
+            p.severity = Problem::Severity::Incomplete;
+            break;
+        default:
+            break; // CableFanOut sets its own; the rest are warnings
         }
     }
     return problems;
