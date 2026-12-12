@@ -16,7 +16,10 @@ void setAutosaveMinutes(int minutes);
 
 // Extra input that pans the schematic and layout canvases. A middle-button drag always pans.
 // Default: middle button only.
-enum class PanInput { MiddleDrag, RightDrag, SpaceDrag };
+// LeftDrag: a left drag that starts on empty canvas pans; Shift or Ctrl + left drag there
+// selects an area, and a left click there still clicks (clears the selection, places with a
+// tool). Default: LeftDrag.
+enum class PanInput { MiddleDrag, RightDrag, SpaceDrag, LeftDrag };
 PanInput panInput();
 void setPanInput(PanInput input);
 

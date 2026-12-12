@@ -265,17 +265,25 @@ bool CanvasView::panMouseEvent(QMouseEvent *event)
             return true; // other buttons do nothing during a pan
         const preferences::PanInput input = preferences::panInput();
         const Qt::MouseButton button = event->button();
+        const bool fromEmpty = button == Qt::LeftButton && !m_spaceHeld && !m_sendingTouchMouse
+                               && input == preferences::PanInput::LeftDrag
+                               && !(event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier
+                                                          | Qt::AltModifier | Qt::MetaModifier))
+                               && !interactiveItemAt(event->pos());
         const bool pans = button == Qt::MiddleButton
                           || (button == Qt::RightButton && input == preferences::PanInput::RightDrag)
-                          || (button == Qt::LeftButton && m_spaceHeld);
+                          || (button == Qt::LeftButton && m_spaceHeld) || fromEmpty;
         if (!pans)
             return false;
         closeEditor();
         m_panButton = button;
         m_panPress = m_panLast = event->pos();
-        // A right-click without movement still opens the context menu, so the right button
-        // pans only once it has moved.
-        m_panMoved = button != Qt::RightButton;
+        m_panFromEmpty = fromEmpty;
+        m_panPressType = event->type();
+        m_panPressGlobal = event->globalPosition();
+        // A right-click without movement still opens the context menu, and a left click on
+        // empty canvas still clicks, so those pan only once they have moved.
+        m_panMoved = button != Qt::RightButton && !fromEmpty;
         if (m_panMoved)
             setPanCursor(Qt::ClosedHandCursor);
         return true;
@@ -301,12 +309,22 @@ bool CanvasView::panMouseEvent(QMouseEvent *event)
         if (event->button() != m_panButton)
             return true;
         const bool click = !m_panMoved;
+        const bool fromEmpty = m_panFromEmpty;
         m_panButton = Qt::NoButton;
+        m_panFromEmpty = false;
         if (m_spaceHeld)
             setPanCursor(Qt::OpenHandCursor);
         else
             restoreCursor();
-        if (click) {
+        if (click && fromEmpty) {
+            // Replay the click that was held back, to the normal handlers.
+            QMouseEvent press(m_panPressType, QPointF(m_panPress), m_panPressGlobal, Qt::LeftButton,
+                              Qt::LeftButton, event->modifiers());
+            QGraphicsView::viewportEvent(&press);
+            QMouseEvent release(QEvent::MouseButtonRelease, event->position(), event->globalPosition(),
+                                Qt::LeftButton, Qt::NoButton, event->modifiers());
+            QGraphicsView::viewportEvent(&release);
+        } else if (click) {
             QContextMenuEvent menu(QContextMenuEvent::Mouse, event->pos(),
                                    event->globalPosition().toPoint(), event->modifiers());
             contextMenuEvent(&menu);
@@ -316,6 +334,18 @@ bool CanvasView::panMouseEvent(QMouseEvent *event)
     default:
         return false;
     }
+}
+
+bool CanvasView::interactiveItemAt(const QPoint &pos) const
+{
+    const QList<QGraphicsItem *> under = items(pos);
+    for (QGraphicsItem *item : under) {
+        for (QGraphicsItem *i = item; i; i = i->parentItem()) {
+            if (i->flags() & (QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemIsMovable))
+                return true;
+        }
+    }
+    return false;
 }
 
 bool CanvasView::handleTouch(QTouchEvent *event)
@@ -425,7 +455,11 @@ void CanvasView::sendTouchMouse(QEvent::Type type, QPointF pos)
     const Qt::MouseButtons buttons = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
     QMouseEvent mouse(type, pos, viewport()->mapToGlobal(pos), button, buttons,
                       QGuiApplication::keyboardModifiers());
+    // One finger keeps acting as the left button, also on empty canvas (two fingers pan).
+    const bool wasSending = m_sendingTouchMouse;
+    m_sendingTouchMouse = true;
     QCoreApplication::sendEvent(viewport(), &mouse);
+    m_sendingTouchMouse = wasSending;
 }
 
 void CanvasView::pinchTo(QPointF from, QPointF to, qreal factor)

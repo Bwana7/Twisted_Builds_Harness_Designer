@@ -22,8 +22,9 @@ QColor canvasBackgroundColor(const QPalette &palette);
 void drawCanvasBackground(QPainter *painter, const QRectF &rect, const QPalette &palette);
 
 // Shared canvas behaviour for the schematic and layout editors: wheel and pinch zoom around
-// the cursor, panning (middle drag, plus right drag or Space + left drag and wheel panning as
-// set in Preferences), zoom to fit, and a one-line text editor laid over the canvas.
+// the cursor, panning (middle drag, plus a left drag on empty canvas, right drag or Space +
+// left drag, and wheel panning, as set in Preferences), zoom to fit, and a one-line text
+// editor laid over the canvas.
 // Panning is handled before the subclasses see the mouse events.
 // Touchscreens: one finger acts as the left mouse button (tap = click, double tap = double
 // click, drag = drag); two fingers pinch zoom and pan together.
@@ -93,6 +94,14 @@ private:
     QPoint m_panPress;
     QPoint m_panLast;
     bool m_spaceHeld = false;
+    // Left drag on empty canvas (PanInput::LeftDrag): the press is held back until the pointer
+    // moves; a release without movement replays it, so a click still clicks.
+    bool m_panFromEmpty = false;
+    bool m_sendingTouchMouse = false; // a touch is being sent on as mouse events
+    QEvent::Type m_panPressType = QEvent::MouseButtonPress;
+    QPointF m_panPressGlobal;
+    // True if an item the user can select or move (or a child of one) is under `pos`.
+    bool interactiveItemAt(const QPoint &pos) const;
     bool m_cursorSaved = false;
     QCursor m_savedCursor;
     InlineEdit *m_editor = nullptr;

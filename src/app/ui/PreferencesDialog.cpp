@@ -37,6 +37,8 @@ PreferencesDialog::PreferencesDialog(QWidget *parent)
     m_autosave->setToolTip(tr("How often unsaved changes are saved to a recovery file, so they can be "
                               "recovered if the application closes unexpectedly."));
     form->addRow(tr("&Autosave for recovery every:"), m_autosave);
+    m_panInput->addItem(tr("Left drag on empty canvas (Shift + drag selects an area)"),
+                        int(preferences::PanInput::LeftDrag));
     m_panInput->addItem(tr("Middle-button drag"), int(preferences::PanInput::MiddleDrag));
     m_panInput->addItem(tr("Right-button drag (right-click still opens the menu)"),
                         int(preferences::PanInput::RightDrag));

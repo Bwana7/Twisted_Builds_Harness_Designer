@@ -51,12 +51,17 @@ PanInput panInput()
         return PanInput::RightDrag;
     if (value == QLatin1String("space"))
         return PanInput::SpaceDrag;
-    return PanInput::MiddleDrag;
+    if (value == QLatin1String("middle"))
+        return PanInput::MiddleDrag;
+    return PanInput::LeftDrag;
 }
 
 void setPanInput(PanInput input)
 {
-    const char *value = input == PanInput::RightDrag ? "right" : input == PanInput::SpaceDrag ? "space" : "middle";
+    const char *value = input == PanInput::RightDrag   ? "right"
+                        : input == PanInput::SpaceDrag ? "space"
+                        : input == PanInput::LeftDrag  ? "left"
+                                                       : "middle";
     QSettings().setValue(kPanInputKey, QString::fromLatin1(value));
 }
 

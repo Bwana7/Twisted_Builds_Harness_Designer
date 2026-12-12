@@ -3,6 +3,7 @@
 #include "ui/CanvasView.h"
 
 #include <QContextMenuEvent>
+#include <QGraphicsRectItem>
 #include <QGraphicsScene>
 #include <QNativeGestureEvent>
 #include <QPointingDevice>
@@ -61,20 +62,20 @@ private:
     int h() const { return m_view->horizontalScrollBar()->value(); }
     int v() const { return m_view->verticalScrollBar()->value(); }
 
-    void mouse(QEvent::Type type, Qt::MouseButton button, QPoint pos)
+    void mouse(QEvent::Type type, Qt::MouseButton button, QPoint pos, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
     {
         const Qt::MouseButtons buttons = type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::MouseButtons(button);
         QMouseEvent event(type, pos, viewport()->mapToGlobal(pos), type == QEvent::MouseMove ? Qt::NoButton : button,
-                          buttons, Qt::NoModifier);
+                          buttons, modifiers);
         QCoreApplication::sendEvent(viewport(), &event);
     }
 
     // Press at (100, 100), move to (60, 70), release there.
-    void drag(Qt::MouseButton button)
+    void drag(Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
     {
-        mouse(QEvent::MouseButtonPress, button, {100, 100});
-        mouse(QEvent::MouseMove, button, {60, 70});
-        mouse(QEvent::MouseButtonRelease, button, {60, 70});
+        mouse(QEvent::MouseButtonPress, button, {100, 100}, modifiers);
+        mouse(QEvent::MouseMove, button, {60, 70}, modifiers);
+        mouse(QEvent::MouseButtonRelease, button, {60, 70}, modifiers);
     }
 
     void wheel(QPoint pixelDelta, QPoint angleDelta, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
@@ -111,9 +112,54 @@ private slots:
         delete m_scene;
     }
 
-    void middleDragPansByDefault()
+    void leftDragOnEmptyCanvasPansByDefault()
     {
-        QCOMPARE(prefs::panInput(), prefs::PanInput::MiddleDrag);
+        QCOMPARE(prefs::panInput(), prefs::PanInput::LeftDrag);
+        drag(Qt::LeftButton);
+        QCOMPARE(h(), 1040);
+        QCOMPARE(v(), 1030);
+        QCOMPARE(m_view->leftPresses, 0); // no selection band or drawing started
+        QCOMPARE(viewport()->cursor().shape(), Qt::ArrowCursor);
+    }
+
+    void leftClickOnEmptyCanvasStillClicks()
+    {
+        // Moving less than the drag distance: the held-back press and the release reach the
+        // view as a click, and nothing pans.
+        mouse(QEvent::MouseButtonPress, Qt::LeftButton, {100, 100});
+        mouse(QEvent::MouseMove, Qt::LeftButton, {101, 100});
+        mouse(QEvent::MouseButtonRelease, Qt::LeftButton, {101, 100});
+        QCOMPARE(m_view->leftPresses, 1);
+        QCOMPARE(m_view->lastRelease, QPoint(101, 100));
+        QCOMPARE(h(), 1000);
+        // A double click still arrives as one.
+        mouse(QEvent::MouseButtonPress, Qt::LeftButton, {100, 100});
+        mouse(QEvent::MouseButtonRelease, Qt::LeftButton, {100, 100});
+        mouse(QEvent::MouseButtonDblClick, Qt::LeftButton, {100, 100});
+        mouse(QEvent::MouseButtonRelease, Qt::LeftButton, {100, 100});
+        QCOMPARE(m_view->doubleClicks, 1);
+        QCOMPARE(h(), 1000);
+    }
+
+    void leftDragOnAnItemOrWithShiftDoesNotPan()
+    {
+        // Starting on a selectable item: the item is pressed (selected, moved) as before.
+        QGraphicsRectItem *item = m_scene->addRect(QRectF(m_view->mapToScene(QPoint(90, 90)), QSizeF(30, 30)));
+        item->setFlag(QGraphicsItem::ItemIsSelectable);
+        drag(Qt::LeftButton);
+        QCOMPARE(h(), 1000);
+        QCOMPARE(m_view->leftPresses, 1);
+        // Shift + drag on empty canvas selects an area instead of panning.
+        mouse(QEvent::MouseButtonPress, Qt::LeftButton, {200, 200}, Qt::ShiftModifier);
+        mouse(QEvent::MouseMove, Qt::LeftButton, {160, 170}, Qt::ShiftModifier);
+        mouse(QEvent::MouseButtonRelease, Qt::LeftButton, {160, 170}, Qt::ShiftModifier);
+        QCOMPARE(h(), 1000);
+        QCOMPARE(m_view->leftPresses, 2);
+    }
+
+    void middleDragAlwaysPans()
+    {
+        prefs::setPanInput(prefs::PanInput::MiddleDrag);
         drag(Qt::MiddleButton);
         // Dragged by (-40, -30): the content follows the pointer, so the view scrolls by +40, +30.
         QCOMPARE(h(), 1040);
@@ -169,6 +215,7 @@ private slots:
 
     void spaceDoesNotPanWhenNotChosen()
     {
+        prefs::setPanInput(prefs::PanInput::MiddleDrag);
         m_view->setFocus();
         QTest::keyPress(m_view, Qt::Key_Space);
         drag(Qt::LeftButton);
