@@ -14,9 +14,10 @@ Pinouts marked [VERIFY] are triangulated from published sources, not checked aga
 | `02_injectors_coils.yml` | Sheet 2: MS3X to injectors, coils, cam sensor, oil temp, baro |
 | `03_power_grounds.yml` | Sheet 3: 31S relays, switched power splices, relay controls, ECU grounds |
 | `topology.yml` | Loom branches for Harness Designer; every length is a 0 placeholder |
+| `design.yml` | System voltage, insulation rating, fuel pressure, fuse in each 31S output |
 | `reference_notes.yml` | Status line, open items and sources for the reference page |
-| `build.sh` | Renders diagrams, builds and validates the `.tbh`, writes the reference page |
-| `build/` | Generated: SVG/HTML/TSV per sheet, `corvair_efi_P1.tbh`, `reference/index.html` |
+| `build.sh` | Renders diagrams, builds and validates the `.tbh`, runs the design checks, writes the reference page |
+| `build/` | Generated, not in git: SVG/HTML/TSV per sheet, `corvair_efi_P1.tbh`, `checks.json`, `reference/` |
 
 Rebuild: `./build.sh` (needs WireViz and Graphviz). Open `build/corvair_efi_P1.tbh` in Harness
 Designer, measure each loom branch on the car, and enter the lengths.

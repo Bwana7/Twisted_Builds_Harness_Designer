@@ -109,7 +109,7 @@ connections:
   - - MS3X: [32]
     - W_CMP: [1]
     - CMP: [2]
-  - - SP_EFI12
+  - - SP_ECU12
     - W_CMP: [2]
     - CMP: [1]
   - - SP_SGND

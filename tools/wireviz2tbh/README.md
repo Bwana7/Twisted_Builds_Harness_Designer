@@ -20,7 +20,9 @@ YAML sheets ──► wireviz ──────────► SVG/PNG diagrams
 |---|---|
 | `wireviz2tbh.py` | WireViz YAML sheets (+ shared `--prepend` file) + loom topology → `.tbh`. One schematic sheet per YAML file; items used on several sheets are shared (`alsoOn`). |
 | `validate_tbh.py` | Checks a `.tbh` against the reader's rules: field types, enums, ids, references, cable and layout integrity (a port of `src/core/io/HarnessJson.cpp` `checkIntegrity()`). |
-| `tbh_reference.py` | Writes an HTML reference from a `.tbh`: diagrams, pinouts, splices, cables, filterable cut list, open items, sources. |
+| `harness_checks.py` | Best-practice rules and current-based wire sizing over a `.tbh` (see below). Writes `checks.json`. |
+| `tbh_reference.py` | Writes an HTML reference from a `.tbh` (+ `checks.json`): diagrams, design checks, pinouts, splices, cables, cut list with current and minimum gauge. |
+| `test_checks.py` | Scenario tests: breaks the Corvair example on purpose and asserts the right rule fires. |
 
 Requires Python 3.10+, PyYAML, WireViz 0.4 and Graphviz.
 
@@ -40,6 +42,40 @@ Requires Python 3.10+, PyYAML, WireViz 0.4 and Graphviz.
 - Sheet files carry only `metadata` and `connections`; put every connector and cable in the
   prepended file (YAML concatenation would let a later `connectors:` key replace an earlier one).
 
+## Design checks (`harness_checks.py`)
+
+Inputs: the `.tbh`, `partslib.yml` (components), `tables.yml` (published tables) and the harness's
+`design.yml` (system voltage, insulation rating, operating point, fuses). Components are identified
+by `pn:` on the WireViz part, which the bridge stores as `partRef` in the `.tbh` (an extra key
+Harness Designer keeps on save).
+
+Each load's datasheet current is traced from its pins through splices to its source (relay output,
+ECU 5 V reference) and its return (ECU output or ground), and summed per wire. Rules:
+
+| Rule | Checks | Basis |
+|---|---|---|
+| CABLE-ROUTE | Twisted/shielded conductors share one trunk between breakouts | Best practice |
+| SHIELD-DRAIN | Shield connected at one end only, at an ECU ground | Best practice |
+| SENSOR-RETURN | Sensor returns end only at the ECU sensor ground | Best practice |
+| ECU-OUTPUT | Load on each ECU output / 5 V reference within its rating | ECU manual |
+| RELAY, PDM-TERMINAL | Relay contact and module terminal ratings | Relay datasheet, Eaton |
+| FUSE | Load within fuse; fuse at most 150% of Table 5 for every wire it protects | 33 CFR 183.455 |
+| AMPACITY | Current within Table 5 x engine-space factor x bundle factor; minimum AWG | 33 CFR 183.425 |
+| VOLTAGE-DROP | 3% critical / 10% non-critical, once loom lengths are measured | ABYC E-11, Southwire 50040 |
+| DATA | Parts with no datasheet current, listed instead of guessed | — |
+
+Data policy: datasheet values only, each with a source and status (`allow_calculated: false`).
+Advisory findings (e.g. fuse margin) are labelled as shop practice, not table rules.
+
+### Porting to Harness Designer (C++)
+
+The rules read only `.tbh` data plus the three YAML files, so they map onto `tbh_core/calc` and the
+Problems panel (`Problem::Kind`): add `partRef` to the model, load the parts library and tables
+beside the user's parts library, run the trace in `calc`, and emit findings as problems. Note
+Harness Designer's own `CableSplit` check compares full routes including breakout stubs;
+CABLE-ROUTE compares trunks, so the port should relax `CableSplit` the same way.
+`test_checks.py` scenarios become the unit-test fixtures.
+
 ## Topology file
 
 ```yaml
@@ -47,6 +83,7 @@ units: in
 branches: {B_ECU: {x: 0, y: 0}, B_ENGINE: {x: 800, y: 0}}
 segments: [{a: B_ECU, b: B_ENGINE, length: 0, label: "ECU to engine"}]
 attach:   {B_ECU: [ECU-MAIN], B_ENGINE: [SP_SGND, CKP]}   # item -> branch it breaks out of
+# branches may carry zone: engine (applies engine-space derating to wires routed through them)
 itemLengths: {CKP: 14}                                    # optional breakout lengths
 notes: [{x: 0, y: -400, text: "Lengths are placeholders"}]
 ```

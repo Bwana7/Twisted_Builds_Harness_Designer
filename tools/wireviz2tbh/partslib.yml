@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Component library for harness_checks.py. A part is referenced from WireViz with `pn:` (the bridge
+# stores it as `partRef` in the .tbh). Pins are keyed by the WireViz pin id.
+#
+# Data policy: datasheet values only, each with a source and a status. VERIFY = from a source, not
+# measured on your part. Where the datasheet gives no current, `current_a` stays null and the checks
+# list the part under "data needed". Values that could be calculated (e.g. current from coil
+# resistance) are not used while design.yml has allow_calculated: false.
+#
+# Pin roles:
+#   supply           load's + feed; current flows from a source to here
+#   switched_return  load's return, switched by an ECU low-side output
+#   power_return     load's return to a ground point
+#   sensor_supply    sensor feed (current from the sensor's datasheet, if any)
+#   sensor_return    must return to the ECU sensor ground, never to a power ground
+#   vref_in          sensor fed from the ECU 5 V reference
+#   signal / signal_in / signal_out / logic_in / logic_output / analog_in / stepper
+#   relay_output     relay contact output (source); relay_coil_ctl: the coil end brought out
+#   low_side_output  ECU output that grounds a load (sink, with a current rating)
+#   vref_out         ECU 5 V reference (source, with a current rating)
+#   power_in         ECU main feed (a load); ground / power_ground / sensor_ground: ECU grounds
+#   trigger          a switch input (key) that drives relay coils
+
+sources:
+  TI-GSS342G3-FLOW:
+    title: TI Automotive GSS342G3 flow vs. pressure data (10-piece average)
+    url: https://aftermarket.tiautomotive.com/wp-content/uploads/2024/06/GSS342G3-10-Piece-Average-Pump-Flow.pdf
+  MS3-V357-HW:
+    title: MS3/V3.57 hardware manual 1.4, DB37 pin table
+    url: https://www.msextra.com/doc/pdf/MS3baseV357_Hardware-1.4.pdf
+  MS3X-HW:
+    title: MS3X/V3.0 hardware manual 1.5 (injector outputs, mid-current outputs)
+    url: http://www.msextra.com/doc/pdf/MS3XV30_Hardware-1.5.pdf
+  SC-303:
+    title: Song Chuan 303 ultra-micro relay datasheet
+    url: https://static.chipdip.ru/lib/462/DOC027462680.pdf
+  SWECHECK-9026:
+    title: Swe-Check datasheet 9026 (Eaton ssVEC range, 303-series relay rating)
+    url: https://www.swe-check.com.au/catalog/9026.pdf
+  EATON-31S:
+    title: Eaton Series 31S ssVEC catalog page
+    url: https://www.eaton.com/us/en-us/catalog/emobility/series-31s-ssvec.html
+  BOSCH-DTEC:
+    title: Bosch injector technical data (DTEC reprint), 0 280 155 890
+    url: https://www.accurateis.com/images/23641354-Injectors-calc-flow-data.pdf
+
+parts:
+  # ------------------------------------------------------------------ ECU
+  MS3-V357-MAIN:
+    kind: ecu
+    description: MegaSquirt MS3 on V3.57, main DB37
+    pins:
+      "1": {role: ground, note: ground plane; used as shield drain}
+      "2": {role: ground}
+      "7": {role: sensor_ground}
+      "15": {role: power_ground}
+      "16": {role: power_ground}
+      "17": {role: power_ground}
+      "18": {role: power_ground}
+      "19": {role: power_ground}
+      "20": {role: signal_in}
+      "21": {role: signal_in}
+      "22": {role: signal_in}
+      "23": {role: signal_in}
+      "24": {role: signal_in}
+      "25": {role: stepper}
+      "27": {role: stepper}
+      "29": {role: stepper}
+      "31": {role: stepper}
+      "26": {role: vref_out, rating_a: 0.1, source: MS3-V357-HW, status: VERIFY}
+      "28": {role: power_in, current_a: 1.0, basis: "manual lists the main feed as under 1 A; used as an upper bound",
+             source: MS3-V357-HW, status: VERIFY}
+      "37": {role: low_side_output, rating_a: 0.1, source: MS3-V357-HW, status: VERIFY}
+
+  MS3X:
+    kind: ecu
+    description: MS3X expansion card DB37
+    pins:
+      # injector outputs
+      "19": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "16": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "13": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "10": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "7": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "4": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "1": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      "20": {role: low_side_output, rating_a: 5.0, source: MS3X-HW, status: VERIFY}
+      # mid-current outputs: 3 A seen in the manual's row for pin 26; the others are the same class
+      "26": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY}
+      "6": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY, note: rating assumed same as pin 26}
+      "9": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY, note: rating assumed same as pin 26}
+      "24": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY, note: rating assumed same as pin 26}
+      "25": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY, note: rating assumed same as pin 26}
+      "27": {role: low_side_output, rating_a: 3.0, source: MS3X-HW, status: VERIFY, note: rating assumed same as pin 26}
+      # spark outputs (logic level)
+      "14": {role: logic_output}
+      "33": {role: logic_output}
+      "15": {role: logic_output}
+      "34": {role: logic_output}
+      "35": {role: logic_output}
+      "36": {role: logic_output}
+      "18": {role: logic_output}
+      "37": {role: logic_output}
+      "21": {role: analog_in}
+      "22": {role: analog_in}
+      "23": {role: analog_in}
+      "32": {role: signal_in}
+      "2": {role: ground}
+      "3": {role: ground}
+      "8": {role: ground}
+      "12": {role: ground}
+      "17": {role: ground}
+
+  # ------------------------------------------------------------------ power distribution
+  EATON-31S-002-0:
+    kind: pdm
+    description: Eaton Bussmann 31S-002-0 ssVEC, 8 relays + 16 fuses
+    terminal_rating_a: {value: 30, source: EATON-31S, status: VERIFY}
+    relay: SC-303-1AH-C-R1-12V
+    pins:
+      R1-OUT: {role: relay_output}
+      R1-CTL: {role: relay_coil_ctl}
+      R2-OUT: {role: relay_output}
+      R2-CTL: {role: relay_coil_ctl}
+      R3-OUT: {role: relay_output}
+      R3-CTL: {role: relay_coil_ctl}
+      R4-OUT: {role: relay_output}
+      R4-CTL: {role: relay_coil_ctl}
+
+  SC-303-1AH-C-R1-12V:
+    kind: relay
+    description: Song Chuan 303-1AH-C-R1-U01, ultra-micro ISO 280, SPNO
+    coil_current_a: {value: 0.080, condition: 12 V coil, source: SC-303, status: VERIFY}
+    contact_rating_a: {value: 20, condition: resistive, 14 VDC, source: SC-303, status: VERIFY}
+    motor_rating_a: {value: 16, condition: 303 series, 80 A in-rush (distributor datasheet), source: SWECHECK-9026, status: VERIFY}
+    note: >-
+      R1 version has a 680 ohm resistor across the coil. Its current is not part of the datasheet coil
+      rating and is not counted while calculated values are off.
+
+  # ------------------------------------------------------------------ loads
+  BOSCH-0280155890:
+    kind: load
+    description: Bosch 0 280 155 890 injector, EV1, high impedance
+    pins: {"1": {role: supply}, "2": {role: switched_return}}
+    current_a: null
+    resistance_ohm: {value: 12.0, source: BOSCH-DTEC, status: VERIFY}
+    data_gap: Bosch publishes coil resistance, not current.
+    vdrop_class: critical
+    load_type: inductive
+
+  TI-GSS342G3:
+    kind: load
+    description: TI Automotive (Walbro) GSS342 in-tank fuel pump
+    pins: {"1": {role: supply}}
+    current_by:
+      variable: fuel_pressure_psi
+      source: TI-GSS342G3-FLOW
+      status: VERIFY
+      columns: {v12: 12 V, v13_5: 13.5 V}
+      rows:
+        - {at: 60, v12: 9.20, v13_5: 9.28}
+        - {at: 70, v12: 10.20, v13_5: 10.16}
+        - {at: 80, v12: 11.23, v13_5: 11.10}
+    vdrop_class: critical
+    load_type: motor
+
+  TBD-OIL-FAN:
+    kind: load
+    description: Oil cooler fan (not chosen)
+    pins: {"1": {role: supply}}
+    current_a: null
+    data_gap: Fan not chosen yet.
+    vdrop_class: non_critical
+    load_type: motor
+
+  TBD-COIL-SMART:
+    kind: load
+    description: Smart ignition coil (type not chosen)
+    pins: {"1": {role: supply}, "2": {role: power_return}, "3": {role: logic_in}}
+    current_a: null
+    data_gap: Coil not chosen yet.
+    vdrop_class: critical
+    load_type: inductive
+
+  TBD-WBO2:
+    kind: load
+    description: Wideband controller (model not chosen)
+    pins: {"1": {role: supply}, "2": {role: power_return}, "3": {role: signal_out}, "4": {role: sensor_return}}
+    current_a: null
+    data_gap: Controller not chosen yet.
+    vdrop_class: critical
+
+  TRIUMPH-955-IAC:
+    kind: actuator
+    description: Triumph 955 TB stepper idle valve
+    pins: {A: {role: stepper}, B: {role: stepper}, C: {role: stepper}, D: {role: stepper}}
+    current_a: null
+    data_gap: No published coil current found.
+
+  # ------------------------------------------------------------------ sensors
+  TBD-HALL:
+    kind: sensor
+    description: Hall gear-tooth sensor (part not chosen)
+    pins: {"1": {role: sensor_supply}, "2": {role: signal}, "3": {role: sensor_return}}
+    current_a: null
+    data_gap: Sensor not chosen yet.
+  GM-THERMISTOR:
+    kind: sensor
+    description: GM-type 2-wire thermistor
+    pins: {A: {role: signal}, B: {role: sensor_return}}
+  TBD-HEADTEMP:
+    kind: sensor
+    description: Head-temperature thermistor (part not chosen)
+    pins: {A: {role: signal}, B: {role: sensor_return}}
+  TRIUMPH-955-TPS:
+    kind: sensor
+    description: Triumph 955 throttle position sensor
+    pins: {A: {role: vref_in}, B: {role: signal}, C: {role: sensor_return}}
+  TBD-BARO:
+    kind: sensor
+    description: Baro sensor (part not chosen)
+    pins: {"1": {role: vref_in}, "2": {role: signal}, "3": {role: sensor_return}}
+
+  # ------------------------------------------------------------------ switches
+  KEY-TRIGGER:
+    kind: switch
+    description: Key-run relay trigger lead
+    pins: {"1": {role: trigger}}

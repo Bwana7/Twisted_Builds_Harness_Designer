@@ -160,10 +160,12 @@ class Bridge:
         self.cable_meta: dict[str, object] = {}
         self.warnings: list[str] = []
         self._circuit = 0
+        self._current_sheet = "sheet1"
 
     # ---------------------------------------------------------------- reading sheets
     def add_sheet(self, yaml_text: str, sheet_name: str) -> None:
         sheet_id = f"sheet{len(self.sheets) + 1}"
+        self._current_sheet = sheet_id
         # Shared definitions make WireViz warn about every part a sheet doesn't use; drop that.
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -194,7 +196,10 @@ class Bridge:
         subtype = conn.subtype or ""
         item = {"kind": kind, "id": sid("item", name), "name": name, "type": type_text, "subtype": subtype}
         self.items[name] = item
-        label = f"{name}: {subtype}" if subtype and kind != "connector" else name
+        # Splices and free ends show their subtype (what WireViz draws); connectors their designator.
+        label = subtype if subtype and kind != "connector" else name
+        part_ref = str(conn.pn or "")          # library key for harness_checks.py
+        part_number = str(conn.mpn or "")      # manufacturer part number
         if kind == "connector":
             pins = []
             labels = list(conn.pinlabels or [])
@@ -218,18 +223,23 @@ class Bridge:
                 "label": name,
                 "manufacturer": conn.manufacturer or "",
                 "notes": str(conn.notes or ""),
-                "partNumber": str(conn.mpn or conn.pn or ""),
+                "partNumber": part_number,
                 "pins": pins,
             }
+            if part_ref:
+                self.connectors[name]["partRef"] = part_ref
         elif kind == "splice":
-            s = {"id": item["id"], "label": label, "partNumber": str(conn.mpn or conn.pn or "")}
+            s = {"id": item["id"], "label": label, "partNumber": part_number}
+            if part_ref:
+                s["partRef"] = part_ref
             sym = symbol_of(type_text)
             if sym:
                 s["symbol"] = sym
             self.splices[name] = s
         else:
-            f = {"id": item["id"], "kind": fe_kind, "label": label,
-                 "terminalPartNumber": str(conn.mpn or conn.pn or "")}
+            f = {"id": item["id"], "kind": fe_kind, "label": label, "terminalPartNumber": part_number}
+            if part_ref:
+                f["partRef"] = part_ref
             sym = symbol_of(type_text)
             if sym:
                 f["symbol"] = sym
@@ -251,6 +261,7 @@ class Bridge:
             self.free_ends[key] = {"id": fid, "kind": "bare", "label": label, "terminalPartNumber": ""}
             self.items[key] = {"kind": "free", "id": fid, "name": key, "type": "Bare", "subtype": "",
                                "openOf": cname}
+            self.sheet_members[key] = [self._current_sheet]
         return {"type": "free", "freeEndId": self.free_ends[key]["id"]}
 
     def _add_cable_wires(self, cname: str, cable) -> None:
@@ -338,16 +349,21 @@ class Bridge:
             fe = self.free_ends[item["name"]]
             return "eyelet" if fe["kind"] in ("eyelet", "ringTerminal") else "flyingLead"
 
-        def add_segment(a, b, length, label=""):
-            segments.append({"id": sid("seg", a, b), "label": label, "lengthMm": round(length * scale, 3),
-                             "nodeA": node_of[a], "nodeB": node_of[b],
-                             "sleevingCoverage": "full", "sleevingId": ""})
+        zone_of = {bname: (b.get("zone") or "") for bname, b in (topo.get("branches") or {}).items()}
+
+        def add_segment(a, b, length, label="", zone=""):
+            seg = {"id": sid("seg", a, b), "label": label, "lengthMm": round(length * scale, 3),
+                   "nodeA": node_of[a], "nodeB": node_of[b], "sleevingCoverage": "full", "sleevingId": ""}
+            if zone:
+                seg["zone"] = zone   # extra key, kept by Harness Designer; read by harness_checks.py
+            segments.append(seg)
 
         for seg in topo.get("segments") or []:
             for end in (seg["a"], seg["b"]):
                 if end not in node_of:
                     raise SystemExit(f"topology: segment end {end} is not a branch")
-            add_segment(seg["a"], seg["b"], float(seg.get("length", 0)), seg.get("label", ""))
+            add_segment(seg["a"], seg["b"], float(seg.get("length", 0)), seg.get("label", ""),
+                        seg.get("zone") or zone_of.get(seg["b"], ""))
 
         lengths = topo.get("itemLengths") or {}
         for bname, members in (topo.get("attach") or {}).items():
@@ -367,7 +383,7 @@ class Bridge:
                 pos[name] = (bx + side * dx, by + dy)
                 nodes.append({"id": nid, "position": {"x": pos[name][0], "y": pos[name][1]},
                               "refId": item["id"], "type": node_type(item)})
-                add_segment(bname, name, float(lengths.get(name, 0)))
+                add_segment(bname, name, float(lengths.get(name, 0)), zone=zone_of.get(bname, ""))
 
         # open ends (e.g. a shield cut back at the sensor): place them at the cable's far item
         for key, item in list(self.items.items()):
@@ -394,7 +410,8 @@ class Bridge:
             ax, ay = pos[anchor]
             nodes.append({"id": nid, "position": {"x": ax + 60, "y": ay + 40},
                           "refId": item["id"], "type": "flyingLead"})
-            add_segment(anchor, key, 0, "shield cut-back")
+            add_segment(anchor, key, 0, "shield cut-back", zone=next(
+                (sg.get("zone", "") for sg in segments if sg["nodeB"] == node_of[anchor]), ""))
 
         for i, n in enumerate(topo.get("notes") or []):
             notes.append({"id": sid("layoutnote", i), "position": {"x": n.get("x", 0), "y": n.get("y", 0)},

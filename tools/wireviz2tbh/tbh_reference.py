@@ -53,11 +53,14 @@ def main(argv=None) -> int:
     ap.add_argument("tbh", type=Path)
     ap.add_argument("--svg", action="append", type=Path, default=[], help="WireViz sheet SVGs, in sheet order")
     ap.add_argument("--notes", type=Path)
+    ap.add_argument("--checks", type=Path, help="checks.json from harness_checks.py")
     ap.add_argument("-o", "--outdir", type=Path, required=True)
     args = ap.parse_args(argv)
 
     d = load(args.tbh)
     notes = yaml.safe_load(args.notes.read_text()) if args.notes else {}
+    checks = json.loads(args.checks.read_text()) if args.checks else None
+    wire_check = {w["id"]: w for w in (checks or {}).get("wires", [])}
     h = d["harness.json"]
     conns = d.get("connectors.json", [])
     wires = d.get("wires.json", [])
@@ -133,11 +136,48 @@ def main(argv=None) -> int:
                 f'<th>Other end</th></tr></thead><tbody>{rows}</tbody></table></article>')
 
     # ---- cut list
+    def amps_cell(w):
+        c = wire_check.get(w["id"])
+        if not c:
+            return "<td></td><td></td>"
+        txt = f'{c["current_a"]:g} A' if c["current_a"] else ""
+        if c["unknown_loads"]:
+            txt += (" + " if txt else "") + f'{len(c["unknown_loads"])} unknown'
+        cls = {"over": "bad", "unrated": "warn", "incomplete": "mut"}.get(c["status"], "")
+        mn = f'{c["min_awg"]}' if c["min_awg"] else ""
+        return f'<td class="{cls}">{e(txt)}</td><td>{e(mn)}</td>'
+
     cut_rows = "".join(
         f'<tr><td>{e(w["circuitId"])}</td><td>{e(w["name"])}</td><td>{e(end_text(w["endA"], True))}</td>'
-        f'<td>{e(end_text(w["endB"], True))}</td><td>{gauge(w["gauge"])}</td>'
+        f'<td>{e(end_text(w["endB"], True))}</td><td>{gauge(w["gauge"])}</td>{amps_cell(w)}'
         f'<td>{swatch(w["baseColor"], w["stripeColor"])}</td><td>{e(cable_of.get(w["id"], ""))}</td></tr>'
         for w in wires)
+
+    # design checks
+    checks_html = ""
+    if checks:
+        sev_names = {"error": "Errors", "warning": "Warnings", "advice": "Advice", "info": "Info", "ok": "Passed"}
+        counts = "".join(f'<div class="ck {k}"><b>{checks["summary"].get(k, 0)}</b><span>{v}</span></div>'
+                         for k, v in sev_names.items())
+
+        def finding(f):
+            items = "".join(f"<li>{e(i)}</li>" for i in f["items"])
+            cite = f'<p class="cite">Basis: {e(f["cite"])}</p>' if f.get("cite") else ""
+            det = f'<p>{e(f["detail"])}</p>' if f["detail"] else ""
+            return (f'<article class="fd {f["severity"]}"><h3><span class="tag">{e(f["severity"])}</span>'
+                    f'{e(f["title"])}</h3>{det}{"<ul>" + items + "</ul>" if items else ""}{cite}</article>')
+        top = [f for f in checks["findings"] if f["severity"] in ("error", "warning", "advice")]
+        info = [f for f in checks["findings"] if f["severity"] == "info"]
+        ok = [f for f in checks["findings"] if f["severity"] == "ok"]
+        d = checks.get("design", {})
+        op = ", ".join(f"{k} = {v}" for k, v in (d.get("operating_point") or {}).items())
+        checks_html = (f'<div class="cks">{counts}</div>'
+                       f'<p class="lede">Rules re-run on every build from the parts library, the published tables and '
+                       f'design.yml ({d.get("system_voltage", 12)} V system, {checks["insulation_rating_c"]} C insulation'
+                       f'{", " + e(op) if op else ""}). Datasheet values only.</p>'
+                       f'{"".join(finding(f) for f in top)}'
+                       f'<details><summary>Info ({len(info)}): data needed and pending checks</summary>{"".join(finding(f) for f in info)}</details>'
+                       f'<details><summary>Passed ({len(ok)})</summary>{"".join(finding(f) for f in ok)}</details>')
 
     # ---- cables
     cable_rows = "".join(
@@ -176,6 +216,7 @@ def main(argv=None) -> int:
         "{{TABS}}": "".join(tabs),
         "{{PANES}}": "".join(panes),
         "{{OPEN}}": open_html,
+        "{{CHECKS}}": checks_html or "<p class='lede'>No checks file given.</p>",
         "{{BIG}}": "".join(pinout(c) for c in big),
         "{{SMALL}}": "".join(pinout(c) for c in small),
         "{{SPLICES}}": "".join(junction(s, "Splice") for s in splices),
@@ -231,7 +272,7 @@ nav a:hover,nav a:focus-visible{color:var(--acc)}
 <p class="status">{{STATUS}}</p>
 <div class="figs">{{FIGURES}}</div>
 </div></header>
-<nav class="scroll wrap" aria-label="Sections"><a href="#diagrams">Diagrams</a><a href="#open">Before you crimp</a><a href="#pinouts">ECU and PDM pinouts</a><a href="#devices">Device pinouts</a><a href="#junctions">Splices and grounds</a><a href="#cutlist">Cut list</a><a href="#build">Rebuild</a><a href="#sources">Sources</a></nav>
+<nav class="scroll wrap" aria-label="Sections"><a href="#diagrams">Diagrams</a><a href="#checks">Design checks</a><a href="#open">Before you crimp</a><a href="#pinouts">ECU and PDM pinouts</a><a href="#devices">Device pinouts</a><a href="#junctions">Splices and grounds</a><a href="#cutlist">Cut list</a><a href="#build">Rebuild</a><a href="#sources">Sources</a></nav>
 
 <style>
 section{padding:34px 0}section h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}.lede{color:var(--mut);margin:0 0 18px;max-width:70ch}
@@ -249,6 +290,22 @@ section{padding:34px 0}section h2{font-size:clamp(24px,3vw,32px);margin-bottom:6
 <p class="lede">Rendered by WireViz from the YAML sheets. Stripes show tracer colors; the dashed boxes are wire bundles, the solid ones shielded twisted cables.</p>
 <div class="tabs" role="tablist">{{TABS}}<button type="button" class="fit" id="fit" aria-pressed="false">Actual size</button></div>
 {{PANES}}
+</div></section>
+
+<style>
+.cks{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.ck{display:flex;align-items:baseline;gap:6px;padding:8px 12px;border-radius:6px;background:var(--zone)}
+.ck b{font:600 24px "Space Grotesk",sans-serif}.ck span{font-size:14px;color:var(--mut)}
+.ck.error b,.fd.error .tag{color:#c81e1e}.ck.warning b,.fd.warning .tag{color:#b45309}.ck.advice b,.fd.advice .tag{color:#1240e0}.ck.ok b,.fd.ok .tag{color:#15803d}
+.fd{border:1px solid var(--line);border-inline-start:4px solid var(--line);border-radius:6px;padding:12px 14px;margin:10px 0}
+.fd.error{border-inline-start-color:#c81e1e}.fd.warning{border-inline-start-color:#d97706}.fd.advice{border-inline-start-color:#1240e0}.fd.ok{border-inline-start-color:#15803d}
+.fd h3{font-size:18px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.tag{font:600 13px Inter,sans-serif;text-transform:capitalize}
+.fd p{margin:6px 0;font-size:15px}.fd ul{margin:6px 0;padding-inline-start:20px;font-size:14px}.cite{color:var(--mut);font-size:13px!important}
+details{margin:10px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+td.bad{color:#c81e1e;font-weight:600}td.warn{color:#b45309;font-weight:600}td.mut{color:var(--mut)}
+</style>
+<section id="checks"><div class="wrap">
+<h2>Design checks</h2>
+{{CHECKS}}
 </div></section>
 
 <style>
@@ -299,7 +356,7 @@ section{padding:34px 0}section h2{font-size:clamp(24px,3vw,32px);margin-bottom:6
 <h2>Cut list</h2>
 <p class="lede">All {{NWIRES}} circuits. Lengths come from Harness Designer once the loom segments are measured.</p>
 <div class="filter"><label for="q" class="sub" style="margin:0">Filter</label><input id="q" type="search" placeholder="Circuit, wire, connector, color" autocomplete="off"><span id="count"></span></div>
-<table class="stack" id="cut"><thead><tr><th>Circuit</th><th>Wire</th><th>From</th><th>To</th><th>AWG</th><th>Color</th><th>Cable</th></tr></thead><tbody>{{CUT}}</tbody></table>
+<table class="stack" id="cut"><thead><tr><th>Circuit</th><th>Wire</th><th>From</th><th>To</th><th>AWG</th><th>Current</th><th>Min AWG</th><th>Color</th><th>Cable</th></tr></thead><tbody>{{CUT}}</tbody></table>
 </div></section>
 
 <style>

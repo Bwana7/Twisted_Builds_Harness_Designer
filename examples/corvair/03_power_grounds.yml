@@ -14,6 +14,9 @@ connections:
     - SP_EFI12
   - - SP_EFI12
     - W_ECU12: [1]
+    - SP_ECU12
+  - - SP_ECU12
+    - W_ECU28: [1]
     - ECU-MAIN: [28]
   - - SP_EFI12
     - W_INJFEED: [1]

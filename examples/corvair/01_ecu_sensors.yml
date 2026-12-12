@@ -47,11 +47,11 @@ connections:
   - - ECU-MAIN: [25, 27, 29, 31]
     - W_IAC: [1, 2, 3, 4]
     - IAC: [A, B, C, D]
-  # Crank sensor: shielded twisted cable, shield drained at the ECU only
+  # Crank sensor: shielded twisted cable fed entirely from the ECU end, shield drained at the ECU only
   - - ECU-MAIN: [24]
     - W_CKP: [1]
     - CKP: [2]
-  - - SP_EFI12
+  - - SP_ECU12
     - W_CKP: [2]
     - CKP: [1]
   - - SP_SGND

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Harness-level inputs for tools/wireviz2tbh/harness_checks.py.
+
+system_voltage: 12
+insulation_rating_c: 125        # SAE J1128 TXL/GXL XLPE (Southwire Spec 50040)
+
+operating_point:
+  fuel_pressure_psi: 58         # NA phase base pressure (decision D-16); turbo phase: 58 + boost
+
+# Fuse in each Eaton 31S relay output. The module ships with 10 A in every position.
+fuses:
+  PDM:R1-OUT: 10
+  PDM:R2-OUT: 10
+  PDM:R3-OUT: 10
+  PDM:R4-OUT: 10
+
+allow_calculated: false         # datasheet values only

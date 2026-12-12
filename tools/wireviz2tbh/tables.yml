@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Published sizing tables used by harness_checks.py. Every value carries its source.
+# Do not add a number here without a citation; the checks quote these sources in their findings.
+
+sources:
+  CFR183-425:
+    title: "33 CFR 183.425 Conductors: General - Table 5, Allowable amperage of conductors (US Coast Guard)"
+    url: https://www.govinfo.gov/content/pkg/CFR-2012-title33-vol2/pdf/CFR-2012-title33-vol2-sec183-420.pdf
+    alt_url: https://www.law.cornell.edu/cfr/text/33/183.425
+    note: >-
+      Same values as ABYC E-11 (Ancor's reprint matches the 105 C column and the 0.85 engine-space
+      factor). Electronic circuits under 1 A are exempt (183.425(g)).
+  CFR183-455:
+    title: "33 CFR 183.455 Overcurrent protection: General"
+    url: https://www.law.cornell.edu/cfr/text/33/183.455
+  ABYC-E11-VD:
+    title: "ABYC E-11 voltage drop categories: 3% critical, 10% non-critical (ABYC: What is voltage drop)"
+    url: https://abycinc.org/what-is-voltage-drop
+    alt_url: https://www.westmarine.com/WestAdvisor/Marine-Wire-Size-And-Ampacity
+  SW-50040:
+    title: "Southwire Spec 50040 - SAE J1128 TXL/GXL/SXL primary wire, 125 C XLPE, Table 1 DC resistance"
+    url: https://cabletechsupport.southwire.com/tile/53/spec/50040/?country=US
+
+# Allowable amperage by insulation temperature rating (C) -> AWG -> amps. 33 CFR 183.425 Table 5.
+ampacity:
+  source: CFR183-425
+  by_rating:
+    105: {18: 20, 16: 25, 14: 35, 12: 45, 10: 60, 8: 80, 6: 120, 4: 160}
+    125: {18: 25, 16: 30, 14: 40, 12: 50, 10: 70, 8: 90, 6: 125, 4: 170}
+    200: {18: 25, 16: 35, 14: 45, 12: 55, 10: 70, 8: 100, 6: 135, 4: 180}
+  engine_space_factor:      # Table 5 note 1, by insulation rating
+    105: 0.85
+    125: 0.89
+    200: 1.00
+  bundle_factor:            # Table 5 note 2, by number of current-carrying conductors
+    - {min: 1, max: 2, factor: 1.00}
+    - {min: 3, max: 3, factor: 0.70}
+    - {min: 4, max: 6, factor: 0.60}
+    - {min: 7, max: 24, factor: 0.50}
+    - {min: 25, max: 9999, factor: 0.40}
+  smallest_rated_awg: 18
+  exempt_below_amps: 1.0    # 183.425(g): electronic circuits with current flow under 1 A
+
+overcurrent:
+  source: CFR183-455
+  max_fuse_percent_of_table: 150    # circuits under 50 V, 183.455(c)(1)
+
+voltage_drop:
+  source: ABYC-E11-VD
+  limits_percent: {critical: 3, non_critical: 10}
+
+# Conductor resistance, ohms per 1000 ft, SAE J1128 TXL/GXL. Southwire Spec 50040 Table 1.
+# r75 is the sheet's 75 C column (used for voltage drop, conservative). The sheet's 22 AWG 75 C value
+# (16.890) is lower than its 25 C value scaled by the other rows' ratio; treat 22 AWG drops as approximate.
+resistance:
+  source: SW-50040
+  ohm_per_kft:
+    22: {r25: 16.400, r75: 16.890}
+    20: {r25: 11.319, r75: 13.638}
+    18: {r25: 7.148, r75: 8.613}
+    16: {r25: 4.487, r75: 5.406}
+    14: {r25: 2.814, r75: 3.391}
+    12: {r25: 1.774, r75: 2.137}
+    10: {r25: 1.081, r75: 1.302}
+    8: {r25: 0.679, r75: 0.818}

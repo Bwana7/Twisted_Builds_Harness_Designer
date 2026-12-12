@@ -23,6 +23,8 @@ python3 "$TOOLS/wireviz2tbh.py" -p common.yml \
 
 python3 "$TOOLS/validate_tbh.py" "$OUT"
 
+python3 "$TOOLS/harness_checks.py" "$OUT" --design design.yml -o build/checks.json
+
 python3 "$TOOLS/tbh_reference.py" "$OUT" \
   --svg build/01_ecu_sensors.svg --svg build/02_injectors_coils.svg --svg build/03_power_grounds.svg \
-  --notes reference_notes.yml -o build/reference
+  --notes reference_notes.yml --checks build/checks.json -o build/reference
