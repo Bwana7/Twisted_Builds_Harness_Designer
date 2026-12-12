@@ -2,6 +2,7 @@
 #include "../core/SampleHarness.h"
 #include "Autosave.h"
 #include "calc/Highlight.h"
+#include "calc/WireRuns.h"
 #include "Document.h"
 #include "SelectionModel.h"
 #include "Preferences.h"
@@ -23,6 +24,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QDir>
@@ -1536,6 +1538,62 @@ private slots:
         QCOMPARE(f.scene()->wireItem(u"w4"_s)->zValue(), 0.0);
         drag();
         QCOMPARE(runs(), (QList<qreal>{490, 490, 450, 490}));
+    }
+
+    // Arrange > Untangle Wire Runs. Halfway, both runs lie on top of each other and through a
+    // splice between the connectors. Untangled, neither crosses the splice and the two circuits
+    // are a full run gap apart; one undo step puts both back. With a wire selected, only it moves.
+    void untangleWireRunsClearsItemsAndOtherCircuits()
+    {
+        Fixture f;
+        Harness h;
+        Connector a = makeConnector(u"A"_s, 2);
+        Connector b = makeConnector(u"B"_s, 2);
+        const Splice splice{u"sp"_s, u"S1"_s, {}, SchematicSymbol::None, {}};
+        h.schematic.placements[a.id] = SchematicPlacement{QPointF(0, 0), false, 0, {}, {}};
+        h.schematic.placements[b.id] = SchematicPlacement{QPointF(700, 200), false, 0, {}, {}};
+        h.schematic.placements[splice.id] = SchematicPlacement{QPointF(500, 150), false, 0, {}, {}};
+        for (size_t i = 0; i < 2; ++i) {
+            Wire w;
+            w.id = u"w%1"_s.arg(i + 1);
+            w.endA = PinRef{a.id, a.pins[i].id};
+            w.endB = PinRef{b.id, b.pins[i].id};
+            w.baseColor = u"RED"_s;
+            w.gauge = {20, GaugeSystem::Awg};
+            h.wires.push_back(w);
+        }
+        h.connectors = {a, b};
+        h.splices = {splice};
+        f.reset(h);
+        WireItem *w1 = f.scene()->wireItem(u"w1"_s);
+        WireItem *w2 = f.scene()->wireItem(u"w2"_s);
+        const qreal half = w1->runX();
+        QCOMPARE(w2->runX(), half);
+        const QRectF box = f.scene()->placedItem(u"sp"_s)->sceneBoundingRect();
+        auto throughSplice = [&](const WireItem *w) { return w->runX() > box.left() && w->runX() < box.right(); };
+        QVERIFY(throughSplice(w1) && throughSplice(w2));
+
+        QCOMPARE(f.view.untangleWireRuns(), 2);
+        QVERIFY(!throughSplice(w1) && !throughSplice(w2));
+        QVERIFY2(std::abs(w1->runX() - w2->runX()) >= calc::kRunGap,
+                 qPrintable(u"runs at %1 and %2"_s.arg(w1->runX()).arg(w2->runX())));
+        QCOMPARE(f.document.undoStack()->undoText(), u"Untangle Wire Runs"_s);
+        f.document.undoStack()->undo();
+        QCOMPARE(w1->runX(), half);
+        QCOMPARE(w2->runX(), half);
+
+        Selection selected;
+        selected.wires.insert(u"w2"_s);
+        f.selection.setSelection(selected);
+        QSignalSpy status(&f.view, &SchematicView::statusMessage);
+        QCOMPARE(f.view.untangleWireRuns(), 1);
+        QCOMPARE(w1->runX(), half);
+        QVERIFY(!throughSplice(w2));
+        QVERIFY(std::abs(w1->runX() - w2->runX()) >= calc::kRunGap);
+        // w1 still runs through the splice, but it was not asked to move; w2 is clear.
+        QCOMPARE(status.size(), 1);
+        QVERIFY2(status.at(0).at(0).toString().contains(u"No wire crosses"_s), qPrintable(status.at(0).at(0).toString()));
+        QCOMPARE(f.selection.selection().wires, QSet<QString>{u"w2"_s});
     }
 
     void draggingWireMovesItsVerticalRun()

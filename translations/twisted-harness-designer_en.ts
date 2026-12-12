@@ -139,6 +139,33 @@
     </message>
 </context>
 <context>
+    <name>tbh::app::SchematicView</name>
+    <message numerus="yes">
+        <location filename="../src/app/schematic/SchematicView.cpp" line="1372"/>
+        <source>Moved %n wire run(s). No wire crosses another item or touches another circuit.</source>
+        <translation>
+            <numerusform>Moved %n wire run. No wire crosses another item or touches another circuit.</numerusform>
+            <numerusform>Moved %n wire runs. No wire crosses another item or touches another circuit.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/schematic/SchematicView.cpp" line="1374"/>
+        <source>Moved %n wire run(s). </source>
+        <translation>
+            <numerusform>Moved %n wire run. </numerusform>
+            <numerusform>Moved %n wire runs. </numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/schematic/SchematicView.cpp" line="1375"/>
+        <source>%n selected wire(s) still cross an item or touch another circuit: move an item to make room.</source>
+        <translation>
+            <numerusform>%n selected wire still crosses an item or touches another circuit: move an item to make room.</numerusform>
+            <numerusform>%n selected wires still cross an item or touch another circuit: move an item to make room.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tbh::app::SegmentPanel</name>
     <message numerus="yes">
         <location filename="../src/app/ui/properties/LayoutPanels.cpp" line="143"/>

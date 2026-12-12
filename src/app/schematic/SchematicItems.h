@@ -241,6 +241,8 @@ public:
     // Orthogonal route between anchors with rounded bends; also used for the rubber-band
     // wire while drawing.
     static QPainterPath routePath(const Anchor &a, const Anchor &b, std::optional<qreal> runX = {});
+    // Where the route turns towards its vertical run: a short straight run out of the anchor.
+    static QPointF turnPoint(const Anchor &anchor);
     // Polyline through `points` with each bend rounded off by up to `radius` (less where a
     // leg is shorter than twice the radius).
     static QPainterPath roundedPath(const std::vector<QPointF> &points, qreal radius);

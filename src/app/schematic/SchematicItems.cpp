@@ -760,6 +760,11 @@ QPainterPath WireItem::roundedPath(const std::vector<QPointF> &points, qreal rad
     return path;
 }
 
+QPointF WireItem::turnPoint(const Anchor &anchor)
+{
+    return stubEnd(anchor);
+}
+
 QPainterPath WireItem::routePath(const Anchor &a, const Anchor &b, std::optional<qreal> runX)
 {
     const QPointF pa = stubEnd(a);

@@ -14,6 +14,7 @@ add_library(tbh_core STATIC
     calc/Highlight.h calc/Highlight.cpp
     calc/PartFit.h calc/PartFit.cpp
     calc/WireLength.h calc/WireLength.cpp
+    calc/WireRuns.h calc/WireRuns.cpp
     io/FileFormat.h
     io/HarnessJson.h io/HarnessJson.cpp
     io/Migrations.h io/Migrations.cpp

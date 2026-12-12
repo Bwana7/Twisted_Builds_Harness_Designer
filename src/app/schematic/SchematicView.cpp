@@ -6,6 +6,7 @@
 #include "SelectionModel.h"
 #include "calc/Highlight.h"
 #include "calc/WireLength.h"
+#include "calc/WireRuns.h"
 #include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "commands/UndoBatch.h"
@@ -25,6 +26,7 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGraphicsPathItem>
+#include <QHash>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
@@ -1298,6 +1300,81 @@ void SchematicView::distribute(Qt::Orientation orientation)
             items[i]->pos() + (orientation == Qt::Horizontal ? QPointF(delta, 0) : QPointF(0, delta)));
     }
     m_document->undoStack()->push(new SetPlacementsCommand(m_document->model(), changes, tr("Distribute")));
+}
+
+int SchematicView::untangleWireRuns()
+{
+    const Harness &h = m_document->model()->harness();
+    // Nets: wires joined at a pin, splice or free end.
+    QHash<QString, QString> parent;
+    auto root = [&parent](const QString &k) {
+        QString r = k;
+        while (parent.contains(r) && parent.value(r) != r)
+            r = parent.value(r);
+        return r;
+    };
+    auto node = [](const WireEnd &end) {
+        if (const auto *pin = std::get_if<PinRef>(&end))
+            return pin->pinId;
+        if (const auto *splice = std::get_if<SpliceRef>(&end))
+            return splice->spliceId;
+        return std::get<FreeEndRef>(end).freeEndId;
+    };
+    auto item = [](const WireEnd &end) {
+        if (const auto *pin = std::get_if<PinRef>(&end))
+            return pin->connectorId;
+        if (const auto *splice = std::get_if<SpliceRef>(&end))
+            return splice->spliceId;
+        return std::get<FreeEndRef>(end).freeEndId;
+    };
+    for (const Wire &w : h.wires) {
+        const QString a = root(node(w.endA));
+        const QString b = root(node(w.endB));
+        if (a != b)
+            parent[a] = b;
+    }
+
+    const QSet<QString> chosen = m_selection->selection().wires;
+    std::vector<calc::RunWire> wires;
+    for (const Wire &w : h.wires) {
+        const WireItem *wire = m_scene->wireItem(w.id);
+        if (!wire || !wire->isVisible() || wire->isOffSheet())
+            continue;
+        wires.push_back({w.id, root(node(w.endA)), WireItem::turnPoint(wire->anchorA()),
+                         WireItem::turnPoint(wire->anchorB()), {item(w.endA), item(w.endB)}, wire->runX(),
+                         chosen.isEmpty() || chosen.contains(w.id)});
+    }
+    std::vector<calc::RunObstacle> obstacles;
+    for (QGraphicsItem *it : m_scene->items()) {
+        const int type = it->type();
+        if (it->isVisible() && (type == ConnectorItemType || type == SpliceItemType || type == FreeEndItemType)) {
+            const qreal grow = calc::kItemClearance;
+            obstacles.push_back({static_cast<PlacedItem *>(it)->placementKey(),
+                                 it->sceneBoundingRect().adjusted(-grow, -grow, grow, grow)});
+        }
+    }
+
+    std::map<QString, std::optional<SchematicPlacement>> changes;
+    Selection left;
+    for (const calc::PlacedRun &run : calc::untangleRuns(wires, obstacles)) {
+        if (std::abs(run.x - m_scene->wireItem(run.wireId)->runX()) > 0.5)
+            changes[run.wireId] = placementAt(run.wireId, QPointF(run.x, 0));
+        if (!run.crosses.isEmpty() || run.touches)
+            left.wires.insert(run.wireId);
+    }
+    if (!changes.empty())
+        m_document->undoStack()->push(
+            new SetPlacementsCommand(m_document->model(), changes, tr("Untangle Wire Runs")));
+    if (!left.wires.isEmpty())
+        m_selection->setSelection(left);
+    const int moved = int(changes.size());
+    emit statusMessage(left.wires.isEmpty()
+                           ? tr("Moved %n wire run(s). No wire crosses another item or touches another circuit.",
+                                nullptr, moved)
+                           : tr("Moved %n wire run(s). ", nullptr, moved)
+                                 + tr("%n selected wire(s) still cross an item or touch another circuit: "
+                                      "move an item to make room.", nullptr, int(left.wires.size())));
+    return moved;
 }
 
 int SchematicView::find(const QString &text)

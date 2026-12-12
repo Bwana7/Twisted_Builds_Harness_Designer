@@ -131,7 +131,8 @@ different net; splices, free ends or small connectors that still block are moved
 runs chosen again. The bridge prints both counts; `test_checks.py` requires zero. `--quick-schematic`
 skips the run search (tests that only read the checks use it). Geometry
 mirrors `src/app/schematic/SchematicItems` (item outlines plus 8 px), so a change there should be
-copied here. The app's own wire router should get the same rule (port note).
+copied here. The app has the same rule as **Arrange > Untangle Wire Runs** (`calc::untangleRuns`); it
+moves wire runs only, never items.
 
 ## Topology file
 

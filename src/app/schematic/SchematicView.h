@@ -63,6 +63,11 @@ public:
     // Qt::AlignLeft/Right/Top/Bottom/HCenter/VCenter.
     void align(Qt::Alignment alignment);
     void distribute(Qt::Orientation orientation);
+    // Moves wire runs on this sheet clear of other items and of other circuits' lines (see
+    // calc::untangleRuns): the selected wires, or every wire on the sheet when none is
+    // selected. One undo step. Wires that still cross an item or touch another circuit are
+    // left selected, with a status message. Returns the number of runs moved.
+    int untangleWireRuns();
     void setConnectorDisplay(const QString &connectorId, bool collapsed, int maxVisibleRows);
     // Highlights matches and moves to the next one. Returns the number of matches.
     int find(const QString &text);
