@@ -13,6 +13,7 @@
 #include "layout/LayoutScene.h"
 #include "schematic/SchematicScene.h"
 #include "ui/HelpDialog.h"
+#include "ui/BulkheadDialog.h"
 #include "ui/LibraryDialog.h"
 #include "model/Queries.h"
 #include "layout/LayoutView.h"
@@ -560,6 +561,17 @@ void MainWindow::createMenus()
     untangle->setStatusTip(tr("Move wire runs clear of other items and of each other (the selected wires, "
                               "or all on this sheet)"));
     arrange->addSeparator();
+    m_insertBulkhead = arrange->addAction(tr("Insert &Bulkhead..."), this, &MainWindow::insertBulkhead);
+    m_insertBulkhead->setObjectName(u"insertBulkheadAction"_s);
+    m_insertBulkhead->setStatusTip(tr("Carry the wires of the selected layout segment through a panel on a mated "
+                                      "connector pair, splitting the harness into two modules"));
+    auto updateBulkhead = [this] {
+        const Selection &s = m_selection->selection();
+        m_insertBulkhead->setEnabled(s.layoutSegments.size() == 1);
+    };
+    connect(m_selection, &SelectionModel::selectionChanged, this, updateBulkhead);
+    updateBulkhead();
+    arrange->addSeparator();
     QMenu *moveToSheet = arrange->addMenu(tr("Move to &Sheet"));
     connect(moveToSheet, &QMenu::aboutToShow, view, [view, moveToSheet] {
         moveToSheet->clear();
@@ -756,6 +768,34 @@ void MainWindow::showHelp(HelpDialog::Page page)
     const auto shortcuts = HelpDialog::collectShortcuts(
         this, {{m_schematic, tr("Schematic")}, {m_layout->view(), tr("Layout")}});
     HelpDialog(shortcuts, page, this).exec();
+}
+
+void MainWindow::insertBulkhead()
+{
+    const Selection &s = m_selection->selection();
+    if (s.layoutSegments.size() != 1) {
+        postStatus(tr("Select one layout segment, where the harness goes through the panel."));
+        return;
+    }
+    HarnessModel *model = m_document->model();
+    BulkheadDialog dialog(model, *s.layoutSegments.begin(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    QSet<QString> added;
+    auto command = app::insertBulkhead(model, dialog.plan(), dialog.placement(), &added);
+    if (!command)
+        return;
+    m_document->undoStack()->push(command.release());
+    QStringList parts;
+    for (const calc::BulkheadHousing &h : dialog.plan().housings)
+        parts << tr("%1 / %2").arg(h.receptacle.partNumber, h.plug.partNumber);
+    int wires = 0;
+    for (const calc::BulkheadHousing &h : dialog.plan().housings)
+        wires += int(h.cavities.size());
+    postStatus(tr("Inserted a bulkhead: %1, carrying %n wire(s).", nullptr, wires).arg(parts.join(u", ")));
+    Selection selection;
+    selection.connectors = added;
+    m_selection->setSelection(selection);
 }
 
 void MainWindow::editLibrary()

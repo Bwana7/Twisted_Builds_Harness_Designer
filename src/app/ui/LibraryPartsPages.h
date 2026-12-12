@@ -8,6 +8,7 @@
 
 #include <QWidget>
 
+class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -50,6 +51,10 @@ private:
     QLineEdit *m_terminals;
     QLineEdit *m_seals;
     QLineEdit *m_plugs;
+    QLineEdit *m_contactSize = nullptr;
+    QCheckBox *m_panelMount = nullptr;
+    QLineEdit *m_matingPart = nullptr;
+    QLineEdit *m_source = nullptr;
 };
 
 // Terminals, seals and plugs in one table, filterable.
@@ -59,7 +64,7 @@ class PinPartsPage : public QWidget
 
 public:
     enum Column { Kind, PartNumber, Manufacturer, Description, WireMin, WireMax, InsulationMin,
-                  InsulationMax, Approximate, ColumnCount };
+                  InsulationMax, ContactSize, RatedCurrent, Approximate, ColumnCount };
 
     explicit PinPartsPage(QWidget *parent = nullptr);
 

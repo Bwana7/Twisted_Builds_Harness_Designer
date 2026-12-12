@@ -10,6 +10,7 @@ add_library(tbh_core STATIC
     bom/Bom.h bom/Bom.cpp
     bom/BomCsv.h bom/BomCsv.cpp
     bom/BuildSheets.h bom/BuildSheets.cpp
+    calc/Bulkhead.h calc/Bulkhead.cpp
     calc/Bundle.h calc/Bundle.cpp
     calc/Highlight.h calc/Highlight.cpp
     calc/PartFit.h calc/PartFit.cpp

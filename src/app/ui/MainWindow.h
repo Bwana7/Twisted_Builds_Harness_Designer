@@ -78,6 +78,8 @@ private:
     void showAbout();
     void showSelectionStatus();
     void editLibrary();
+    // Arrange > Insert Bulkhead on the one selected layout segment.
+    void insertBulkhead();
     void showHelp(HelpDialog::Page page);
     // Offers unsaved work from sessions that ended unexpectedly. `quietIfNone` skips the
     // "nothing to recover" message (used at startup).
@@ -112,6 +114,7 @@ private:
     QTabWidget *m_tabs = nullptr;
     QSplitter *m_splitter = nullptr;
     QAction *m_splitAction = nullptr;
+    QAction *m_insertBulkhead = nullptr;
     QToolButton *m_splitButton = nullptr;
     CanvasView *m_lastCanvas = nullptr;
     QToolBar *m_schematicBar = nullptr;

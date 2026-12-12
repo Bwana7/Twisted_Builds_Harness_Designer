@@ -11,6 +11,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 namespace tbh::app::libraryStore {
 
 namespace {
@@ -43,6 +45,72 @@ Library withSeedConnectorParts(const Library &library)
     return library; // not saved: try again next time
 }
 
+// Revision of the seed's part data the user library has been brought up to (see
+// withSeedUpdates). 2: contact sizes, ratings, mating parts and flange receptacles.
+constexpr auto kSeedRevisionKey = "library/seedRevision";
+constexpr int kSeedRevision = 2;
+
+} // namespace
+
+Library withSeedUpdates(const Library &library, const Library &seed)
+{
+    Library updated = library;
+    for (const ConnectorPart &s : seed.connectorParts) {
+        auto it = std::find_if(updated.connectorParts.begin(), updated.connectorParts.end(),
+                               [&](const ConnectorPart &p) { return p.partNumber == s.partNumber; });
+        if (it == updated.connectorParts.end()) {
+            updated.connectorParts.push_back(s);
+            continue;
+        }
+        if (it->contactSize.isEmpty())
+            it->contactSize = s.contactSize;
+        if (it->matingPart.isEmpty())
+            it->matingPart = s.matingPart;
+        if (it->source.isEmpty())
+            it->source = s.source;
+        it->panelMount = it->panelMount || s.panelMount;
+        for (const QString &t : s.terminals) {
+            if (!it->terminals.contains(t))
+                it->terminals << t;
+        }
+    }
+    for (const PinPart &s : seed.pinParts) {
+        auto it = std::find_if(updated.pinParts.begin(), updated.pinParts.end(), [&](const PinPart &p) {
+            return p.kind == s.kind && p.partNumber == s.partNumber;
+        });
+        if (it == updated.pinParts.end()) {
+            updated.pinParts.push_back(s);
+            continue;
+        }
+        if (it->contactSize.isEmpty())
+            it->contactSize = s.contactSize;
+        if (!it->ratedCurrentA)
+            it->ratedCurrentA = s.ratedCurrentA;
+        if (it->source.isEmpty())
+            it->source = s.source;
+        if (!it->insulationMinMm && !it->insulationMaxMm) {
+            it->insulationMinMm = s.insulationMinMm;
+            it->insulationMaxMm = s.insulationMaxMm;
+        }
+    }
+    return updated;
+}
+
+namespace {
+
+// Brings a user library up to the seed's current part data, once per revision.
+Library withSeedRevision(const Library &library)
+{
+    if (QSettings().value(QLatin1StringView(kSeedRevisionKey)).toInt() >= kSeedRevision)
+        return library;
+    const Library merged = withSeedUpdates(library, defaultLibrary());
+    if (merged == library || saveUserLibrary(merged, nullptr)) {
+        QSettings().setValue(QLatin1StringView(kSeedRevisionKey), kSeedRevision);
+        return merged;
+    }
+    return library; // not saved: try again next time
+}
+
 } // namespace
 
 QString userLibraryPath()
@@ -63,6 +131,7 @@ Library loadUserLibrary(QString *warning)
     QFile file(userLibraryPath());
     if (!file.exists()) {
         QSettings().setValue(QLatin1StringView(kConnectorPartsSeededKey), true); // the seed has them
+        QSettings().setValue(QLatin1StringView(kSeedRevisionKey), kSeedRevision);
         return defaultLibrary();
     }
     QString error;
@@ -70,7 +139,7 @@ Library loadUserLibrary(QString *warning)
         error = file.errorString();
     } else if (auto library = io::deserializeLibrary(file.readAll(), &error)) {
         file.close();
-        return withSeedConnectorParts(*library);
+        return withSeedRevision(withSeedConnectorParts(*library));
     }
     if (warning)
         *warning = Tr::tr("Your parts library (%1) could not be read: %2. Using the default library for now; "

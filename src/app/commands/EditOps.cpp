@@ -13,8 +13,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace tbh::app {
+
+using namespace Qt::StringLiterals;
 
 namespace {
 // Translation context for this file (picked up by lupdate).
@@ -1401,6 +1404,262 @@ std::unique_ptr<QUndoCommand> removeModule(HarnessModel *model, const QString &m
     std::vector<Module> modules = h.modules;
     std::erase_if(modules, [&](const Module &m) { return m.id == moduleId; });
     new SetModulesCommand(model, std::move(modules), {}, macro.get());
+    return macro;
+}
+
+QString nextBulkheadLabel(const Harness &harness, int skip)
+{
+    QSet<QString> used;
+    for (const Connector &c : harness.connectors)
+        used.insert(c.label);
+    for (int n = 1;; ++n) {
+        const QString base = u"BH"_s + QString::number(n);
+        if (used.contains(base + u"-J"_s) || used.contains(base + u"-P"_s))
+            continue;
+        if (skip-- == 0)
+            return base;
+    }
+}
+
+std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::BulkheadPlan &plan,
+                                             const BulkheadPlacement &placement, QSet<QString> *newConnectorIds)
+{
+    const Harness &h = model->harness();
+    const LayoutSegment *segment = model->find<LayoutSegment>(placement.segmentId);
+    if (!plan.usable() || !segment)
+        return nullptr;
+    const LayoutNode *nodeA = model->find<LayoutNode>(segment->nodeA);
+    const LayoutNode *nodeB = model->find<LayoutNode>(segment->nodeB);
+    if (!nodeA || !nodeB)
+        return nullptr;
+    QHash<QString, bool> endAOnNodeASide;
+    for (const calc::CrossingWire &c : calc::wiresThroughSegment(h, placement.segmentId))
+        endAOnNodeASide.insert(c.wireId, c.endAOnNodeASide);
+
+    auto macro = std::make_unique<QUndoCommand>(QCoreApplication::translate("tbh::app::EditOps", "Insert bulkhead"));
+    Harness scratch = h; // numbers the new wires' circuit ids
+    const bool rOnA = placement.receptacleOnNodeASide;
+
+    // Schematic: next to the cut wires, on the sheet of the first.
+    QString sheet;
+    double sumA = 0, sumB = 0, top = std::numeric_limits<double>::max();
+    int countA = 0, countB = 0;
+    auto itemPosition = [&](const WireEnd &end) -> std::optional<QPointF> {
+        QString key;
+        if (const auto *pin = std::get_if<PinRef>(&end))
+            key = pin->connectorId;
+        else if (const auto *splice = std::get_if<SpliceRef>(&end))
+            key = splice->spliceId;
+        else
+            key = std::get<FreeEndRef>(end).freeEndId;
+        const auto it = h.schematic.placements.find(key);
+        return it == h.schematic.placements.end() ? std::nullopt : std::optional(it->second.position);
+    };
+    for (const calc::BulkheadHousing &housing : plan.housings) {
+        for (const calc::BulkheadCavity &cv : housing.cavities) {
+            const Wire *w = model->find<Wire>(cv.wireId);
+            if (!w)
+                return nullptr;
+            if (sheet.isEmpty()) {
+                if (const SchematicPlacement *p = model->placement(Schematic::wireSheetKey(w->id)))
+                    sheet = p->sheetId;
+            }
+            const bool aOnA = endAOnNodeASide.value(w->id, true);
+            for (const auto &[end, onA] : {std::pair{&w->endA, aOnA}, std::pair{&w->endB, !aOnA}}) {
+                if (const auto pos = itemPosition(*end)) {
+                    (onA ? sumA : sumB) += pos->x();
+                    ++(onA ? countA : countB);
+                    top = std::min(top, pos->y());
+                }
+            }
+        }
+    }
+    const double xA = countA ? sumA / countA : 0, xB = countB ? sumB / countB : 600;
+    const double midX = (xA + xB) / 2;
+    const double baseY = top == std::numeric_limits<double>::max() ? 0 : top;
+
+    // Layout geometry of the cut.
+    const double length = segment->lengthMm;
+    const double distance = length <= 0 ? 0 : std::clamp(placement.distanceFromAMm < 0 ? length / 2 : placement.distanceFromAMm, 0.0, length);
+    const double t = length > 0 ? distance / length : 0.5;
+    const QPointF cut = nodeA->position + t * (nodeB->position - nodeA->position);
+    QPointF dir = nodeB->position - nodeA->position;
+    const double dirLength = std::hypot(dir.x(), dir.y());
+    dir = dirLength > 0 ? dir / dirLength : QPointF(1, 0);
+    const QPointF perp(-dir.y(), dir.x());
+    const bool several = plan.housings.size() > 1;
+    // The node each half of the segment ends on: the connector node, or a branch point.
+    QString nearNodeId, farNodeId;
+    if (several) {
+        LayoutNode x{newId(), LayoutNodeType::Branch, {}, cut - 8 * dir, {}, {}};
+        LayoutNode y{newId(), LayoutNodeType::Branch, {}, cut + 8 * dir, {}, {}};
+        nearNodeId = x.id;
+        farNodeId = y.id;
+        new AddEntityCommand<LayoutNode>(model, x, {}, {}, macro.get());
+        new AddEntityCommand<LayoutNode>(model, y, {}, {}, macro.get());
+    }
+
+    QHash<QString, QString> halfOnA, halfOnB; // cut wire -> its half on each side
+    for (size_t k = 0; k < plan.housings.size(); ++k) {
+        const calc::BulkheadHousing &housing = plan.housings[k];
+        const QString base = placement.label.isEmpty()
+                                 ? nextBulkheadLabel(h, int(k))
+                                 : (k == 0 ? placement.label : placement.label + u'-' + QString::number(k + 1));
+        auto makeConnector = [&](const ConnectorPart &part, bool receptacle) {
+            Connector c;
+            c.id = newId();
+            c.label = base + (receptacle ? u"-J"_s : u"-P"_s);
+            c.partNumber = part.partNumber;
+            c.manufacturer = part.manufacturer;
+            c.description = QStringList{part.family, part.description}.filter(QRegularExpression(u"\\S"_s)).join(u", "_s);
+            c.gender = part.gender;
+            c.moduleId = receptacle == rOnA ? placement.moduleA : placement.moduleB;
+            if (receptacle)
+                c.panel = placement.panel;
+            for (const QString &label : part.cavityLabels) {
+                Pin p;
+                p.id = newId();
+                p.label = label;
+                p.isCavityPlug = !part.plugs.isEmpty();
+                p.plugPartNumber = part.plugs.isEmpty() ? QString() : part.plugs.front();
+                c.pins.push_back(p);
+            }
+            return c;
+        };
+        Connector receptacle = makeConnector(housing.receptacle, true);
+        Connector plug = makeConnector(housing.plug, false);
+        receptacle.mateId = plug.id;
+        plug.mateId = receptacle.id;
+        Connector &onA = rOnA ? receptacle : plug;
+        Connector &onB = rOnA ? plug : receptacle;
+        auto pinOf = [](Connector &c, const QString &label) -> Pin & {
+            return *std::find_if(c.pins.begin(), c.pins.end(), [&](const Pin &p) { return p.label == label; });
+        };
+
+        std::vector<Wire> updated, added;
+        for (const calc::BulkheadCavity &cv : housing.cavities) {
+            const Wire &w = *model->find<Wire>(cv.wireId);
+            const bool aOnA = endAOnNodeASide.value(w.id, true);
+            Connector &near = aOnA ? onA : onB; // on end A's side
+            Connector &far = aOnA ? onB : onA;
+            for (Connector *c : {&near, &far}) {
+                Pin &p = pinOf(*c, cv.cavity);
+                p.isCavityPlug = false;
+                p.plugPartNumber.clear();
+                p.circuitText = w.name;
+                p.terminalPartNumber = c == &receptacle ? cv.pinTerminal : cv.socketTerminal;
+            }
+            Wire first = w;
+            first.endB = PinRef{near.id, pinOf(near, cv.cavity).id};
+            first.leadB = WireLead::Auto;
+            first.routeSegmentIds.clear();
+            first.lengthOverrideMm.reset();
+            Wire second = w;
+            second.id = newId();
+            second.endA = PinRef{far.id, pinOf(far, cv.cavity).id};
+            second.leadA = WireLead::Auto;
+            second.routeSegmentIds.clear();
+            second.lengthOverrideMm.reset();
+            second.factory = false;
+            second.circuitId = nextCircuitId(scratch);
+            scratch.wires.push_back(second);
+            (aOnA ? halfOnA : halfOnB).insert(w.id, first.id);
+            (aOnA ? halfOnB : halfOnA).insert(w.id, second.id);
+            updated.push_back(first);
+            added.push_back(second);
+        }
+
+        const double y = baseY - 120 - 160 * double(k);
+        Placements rp{{receptacle.id, SchematicPlacement{QPointF(rOnA ? midX - 220 : midX + 60, y), false, 0, sheet, {}, {}}}};
+        Placements pp{{plug.id, SchematicPlacement{QPointF(rOnA ? midX + 60 : midX - 220, y), false, 0, sheet, {}, {}}}};
+        new AddEntityCommand<Connector>(model, receptacle, rp, {}, macro.get());
+        new AddEntityCommand<Connector>(model, plug, pp, {}, macro.get());
+        if (newConnectorIds)
+            *newConnectorIds << receptacle.id << plug.id;
+        for (const Wire &w : updated)
+            new UpdateEntityCommand<Wire>(model, w, {}, macro.get());
+        for (const Wire &w : added) {
+            Placements wp;
+            if (const SchematicPlacement *p = model->placement(Schematic::wireSheetKey(halfOnA.key(w.id, halfOnB.key(w.id)))))
+                wp[Schematic::wireSheetKey(w.id)] = *p;
+            new AddEntityCommand<Wire>(model, w, wp, {}, macro.get());
+        }
+
+        // Layout: the connector nodes at the cut.
+        const QPointF offset = several ? perp * (14.0 * double(k) - 7.0 * double(plan.housings.size() - 1)) : QPointF();
+        LayoutNode nearNode{newId(), LayoutNodeType::Connector, onA.id, cut - (several ? 20 : 8) * dir + offset, {}, {}};
+        LayoutNode farNode{newId(), LayoutNodeType::Connector, onB.id, cut + (several ? 20 : 8) * dir + offset, {}, {}};
+        new AddEntityCommand<LayoutNode>(model, nearNode, {}, {}, macro.get());
+        new AddEntityCommand<LayoutNode>(model, farNode, {}, {}, macro.get());
+        if (several) {
+            LayoutSegment toNear;
+            toNear.id = newId();
+            toNear.nodeA = nearNodeId;
+            toNear.nodeB = nearNode.id;
+            LayoutSegment toFar;
+            toFar.id = newId();
+            toFar.nodeA = farNode.id;
+            toFar.nodeB = farNodeId;
+            new AddEntityCommand<LayoutSegment>(model, toNear, {}, {}, macro.get());
+            new AddEntityCommand<LayoutSegment>(model, toFar, {}, {}, macro.get());
+        } else {
+            nearNodeId = nearNode.id;
+            farNodeId = farNode.id;
+        }
+    }
+
+    // Cables through the cut: node A side halves stay, node B side halves form a new cable.
+    for (const Cable &c : h.cables) {
+        bool crosses = halfOnA.contains(c.shieldWireId);
+        for (const QString &id : c.wireIds)
+            crosses = crosses || halfOnA.contains(id);
+        if (!crosses)
+            continue;
+        Cable kept = c;
+        Cable other = c;
+        other.id = newId();
+        other.label = c.label.isEmpty() ? QString() : c.label + u'\'';
+        other.wireIds.clear();
+        for (QString &id : kept.wireIds) {
+            if (halfOnA.contains(id)) {
+                other.wireIds.push_back(halfOnB.value(id));
+                id = halfOnA.value(id);
+            }
+        }
+        if (halfOnA.contains(c.shieldWireId)) {
+            other.shieldWireId = halfOnB.value(c.shieldWireId);
+            kept.shieldWireId = halfOnA.value(c.shieldWireId);
+        } else {
+            other.shieldWireId.clear();
+        }
+        new UpdateEntityCommand<Cable>(model, kept, {}, macro.get());
+        if (other.wireIds.size() >= 2)
+            new AddEntityCommand<Cable>(model, other, {}, {}, macro.get());
+    }
+
+    // The segment ends at the cut; a new one carries the rest to node B.
+    LayoutSegment first = *segment;
+    first.nodeB = nearNodeId;
+    first.lengthMm = distance;
+    first.bend.reset();
+    LayoutSegment rest = *segment;
+    rest.id = newId();
+    rest.nodeA = farNodeId;
+    rest.lengthMm = length > 0 ? length - distance : 0;
+    rest.bend.reset();
+    rest.extra = {};
+    if (!rest.label.isEmpty())
+        rest.label += u" (2)"_s;
+    new UpdateEntityCommand<LayoutSegment>(model, first, {}, macro.get());
+    new AddEntityCommand<LayoutSegment>(model, rest, {}, {}, macro.get());
+    for (const LayoutAccessory &a : h.accessories) {
+        if (a.segmentId != segment->id || length <= 0 || a.offsetMm <= distance)
+            continue;
+        LayoutAccessory moved = a;
+        moved.segmentId = rest.id;
+        moved.offsetMm = a.offsetMm - distance;
+        new UpdateEntityCommand<LayoutAccessory>(model, moved, {}, macro.get());
+    }
     return macro;
 }
 

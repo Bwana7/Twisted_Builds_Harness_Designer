@@ -6,15 +6,18 @@
         "1",
         "2"
       ],
-      "description": "2-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "2-way receptacle (pins); wedgelock W2P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-2S",
       "partNumber": "DT04-2P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -27,15 +30,43 @@
         "1",
         "2"
       ],
+      "contactSize": "16",
+      "description": "2-way receptacle (pins), flange mount; gasket DT3P-L012-GKT",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-2S",
+      "panelMount": true,
+      "partNumber": "DT04-2P-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2"
+      ],
+      "contactSize": "16",
       "description": "2-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-2P",
       "partNumber": "DT06-2S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -49,15 +80,18 @@
         "2",
         "3"
       ],
-      "description": "3-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "3-way receptacle (pins); wedgelock W3P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-3S",
       "partNumber": "DT04-3P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -71,15 +105,44 @@
         "2",
         "3"
       ],
+      "contactSize": "16",
+      "description": "3-way receptacle (pins), flange mount; gasket DT3P-L012-GKT",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-3S",
+      "panelMount": true,
+      "partNumber": "DT04-3P-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3"
+      ],
+      "contactSize": "16",
       "description": "3-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-3P",
       "partNumber": "DT06-3S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -94,15 +157,18 @@
         "3",
         "4"
       ],
-      "description": "4-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "4-way receptacle (pins); wedgelock W4P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-4S",
       "partNumber": "DT04-4P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -117,15 +183,45 @@
         "3",
         "4"
       ],
+      "contactSize": "16",
+      "description": "4-way receptacle (pins), flange mount; gasket DT4P-L012-GKT",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-4S",
+      "panelMount": true,
+      "partNumber": "DT04-4P-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "contactSize": "16",
       "description": "4-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-4P",
       "partNumber": "DT06-4S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -142,15 +238,18 @@
         "5",
         "6"
       ],
-      "description": "6-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "6-way receptacle (pins); wedgelock W6P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-6S",
       "partNumber": "DT04-6P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -167,15 +266,47 @@
         "5",
         "6"
       ],
+      "contactSize": "16",
+      "description": "6-way receptacle (pins), flange mount",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-6S",
+      "panelMount": true,
+      "partNumber": "DT04-6P-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "contactSize": "16",
       "description": "6-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-6P",
       "partNumber": "DT06-6S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -194,15 +325,18 @@
         "7",
         "8"
       ],
-      "description": "8-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "8-way receptacle (pins); wedgelock W8P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-08SA",
       "partNumber": "DT04-08PA",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -221,15 +355,49 @@
         "7",
         "8"
       ],
+      "contactSize": "16",
+      "description": "8-way receptacle (pins), flange mount; gasket DT8P-L012-GKT",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-08SA",
+      "panelMount": true,
+      "partNumber": "DT04-08PA-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
+      "contactSize": "16",
       "description": "8-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-08PA",
       "partNumber": "DT06-08SA",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -252,15 +420,18 @@
         "11",
         "12"
       ],
-      "description": "12-way receptacle (pins)",
+      "contactSize": "16",
+      "description": "12-way receptacle (pins); wedgelock W12P",
       "family": "Deutsch DT",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-12SA",
       "partNumber": "DT04-12PA",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0460-202-16141",
         "0460-215-16141",
@@ -283,15 +454,53 @@
         "11",
         "12"
       ],
+      "contactSize": "16",
+      "description": "12-way receptacle (pins), flange mount; gasket DT12-L012-GKT",
+      "family": "Deutsch DT",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DT06-12SA",
+      "panelMount": true,
+      "partNumber": "DT04-12PA-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE DEUTSCH DT panel mount receptacle datasheet: L012 = welded flange",
+      "terminals": [
+        "0460-202-16141",
+        "0460-215-16141",
+        "1060-16-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
+      "contactSize": "16",
       "description": "12-way plug (sockets)",
       "family": "Deutsch DT",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DT04-12PA",
       "partNumber": "DT06-12SA",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DT inline catalog (housing part numbers) and DT series page",
       "terminals": [
         "0462-201-16141",
         "0462-209-16141",
@@ -304,17 +513,21 @@
         "1",
         "2"
       ],
+      "contactSize": "20",
       "description": "2-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-2S",
       "partNumber": "DTM04-2P",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -323,17 +536,21 @@
         "1",
         "2"
       ],
+      "contactSize": "20",
       "description": "2-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-2P",
       "partNumber": "DTM06-2S",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -343,17 +560,21 @@
         "2",
         "3"
       ],
+      "contactSize": "20",
       "description": "3-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-3S",
       "partNumber": "DTM04-3P",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -363,17 +584,21 @@
         "2",
         "3"
       ],
+      "contactSize": "20",
       "description": "3-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-3P",
       "partNumber": "DTM06-3S",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -384,17 +609,21 @@
         "3",
         "4"
       ],
+      "contactSize": "20",
       "description": "4-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-4S",
       "partNumber": "DTM04-4P",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -405,17 +634,21 @@
         "3",
         "4"
       ],
+      "contactSize": "20",
       "description": "4-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-4P",
       "partNumber": "DTM06-4S",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -428,17 +661,21 @@
         "5",
         "6"
       ],
+      "contactSize": "20",
       "description": "6-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-6S",
       "partNumber": "DTM04-6P",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -451,17 +688,21 @@
         "5",
         "6"
       ],
+      "contactSize": "20",
       "description": "6-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-6P",
       "partNumber": "DTM06-6S",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -476,17 +717,21 @@
         "7",
         "8"
       ],
+      "contactSize": "20",
       "description": "8-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-08SA",
       "partNumber": "DTM04-08PA",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -501,17 +746,21 @@
         "7",
         "8"
       ],
+      "contactSize": "20",
       "description": "8-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-08PA",
       "partNumber": "DTM06-08SA",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -530,17 +779,21 @@
         "11",
         "12"
       ],
+      "contactSize": "20",
       "description": "12-way receptacle (pins)",
       "family": "Deutsch DTM",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-12SA",
       "partNumber": "DTM04-12PA",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0460-202-20141"
+        "0460-202-20141",
+        "1060-20-0122"
       ]
     },
     {
@@ -559,17 +812,55 @@
         "11",
         "12"
       ],
+      "contactSize": "20",
+      "description": "12-way receptacle (pins), flange mount",
+      "family": "Deutsch DTM",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DTM06-12SA",
+      "panelMount": true,
+      "partNumber": "DTM04-12PA-L012",
+      "plugs": [
+        "0413-204-2005"
+      ],
+      "seals": [],
+      "source": "TE datasheet DTM04-12PA-L012 (welded flange, panel mount)",
+      "terminals": [
+        "0460-202-20141",
+        "1060-20-0122"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
+      "contactSize": "20",
       "description": "12-way plug (sockets)",
       "family": "Deutsch DTM",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTM04-12PA",
       "partNumber": "DTM06-12SA",
       "plugs": [
         "0413-204-2005"
       ],
       "seals": [],
+      "source": "TE product specification 114-151010 (DTM base part numbers) and DTM series page",
       "terminals": [
-        "0462-201-20141"
+        "0462-201-20141",
+        "1062-20-0122"
       ]
     },
     {
@@ -578,15 +869,18 @@
         "1",
         "2"
       ],
+      "contactSize": "12",
       "description": "2-way receptacle (pins)",
       "family": "Deutsch DTP",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTP06-2S",
       "partNumber": "DTP04-2P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DTP series page (2 and 4 cavity arrangements)",
       "terminals": [
         "0460-204-12141"
       ]
@@ -597,15 +891,18 @@
         "1",
         "2"
       ],
+      "contactSize": "12",
       "description": "2-way plug (sockets)",
       "family": "Deutsch DTP",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTP04-2P",
       "partNumber": "DTP06-2S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DTP series page (2 and 4 cavity arrangements)",
       "terminals": [
         "0462-203-12141"
       ]
@@ -618,15 +915,18 @@
         "3",
         "4"
       ],
+      "contactSize": "12",
       "description": "4-way receptacle (pins)",
       "family": "Deutsch DTP",
       "gender": "male",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTP06-4S",
       "partNumber": "DTP04-4P",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DTP series page (2 and 4 cavity arrangements)",
       "terminals": [
         "0460-204-12141"
       ]
@@ -639,15 +939,43 @@
         "3",
         "4"
       ],
+      "contactSize": "12",
+      "description": "4-way receptacle (pins), flange mount",
+      "family": "Deutsch DTP",
+      "gender": "male",
+      "manufacturer": "TE Deutsch",
+      "matingPart": "DTP06-4S",
+      "panelMount": true,
+      "partNumber": "DTP04-4P-L012",
+      "plugs": [
+        "114017"
+      ],
+      "seals": [],
+      "source": "TE customer drawing DTP04-4P-L012 (rear mount flange)",
+      "terminals": [
+        "0460-204-12141"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "contactSize": "12",
       "description": "4-way plug (sockets)",
       "family": "Deutsch DTP",
       "gender": "female",
       "manufacturer": "TE Deutsch",
+      "matingPart": "DTP04-4P",
       "partNumber": "DTP06-4S",
       "plugs": [
         "114017"
       ],
       "seals": [],
+      "source": "TE DEUTSCH DTP series page (2 and 4 cavity arrangements)",
       "terminals": [
         "0462-203-12141"
       ]
@@ -750,10 +1078,13 @@
   "pinParts": [
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 pin, solid, nickel",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0460-202-16141",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH DT series page and DT inline catalog: size 16 contacts, 13 A continuous at 125 C; wire 20-16 AWG per element14, RS and Arrow listings",
       "wireMax": {
         "system": "awg",
         "value": 16
@@ -765,10 +1096,13 @@
     },
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 pin, solid, nickel, 14 AWG",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0460-215-16141",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH DT series page and DT inline catalog: size 16 contacts, 13 A continuous at 125 C; 14 AWG per DigiKey contact list (not checked against a TE page)",
       "wireMax": {
         "system": "awg",
         "value": 14
@@ -780,12 +1114,15 @@
     },
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 pin, stamped, nickel",
-      "insulationMaxMm": 3.55,
-      "insulationMinMm": 1.9,
+      "insulationMaxMm": 3.56,
+      "insulationMinMm": 1.91,
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "1060-16-0122",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH stamped & formed contacts datasheet (ICT-Ds-DEUTSCH-Stamped-Formed-Contacts): 14-18 AWG, insulation .075-.140 in",
       "wireMax": {
         "system": "awg",
         "value": 14
@@ -797,10 +1134,13 @@
     },
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 socket, solid, nickel",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0462-201-16141",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH DT series page and DT inline catalog: size 16 contacts, 13 A continuous at 125 C; wire 20-16 AWG per Arrow, Buerklin and RS listings",
       "wireMax": {
         "system": "awg",
         "value": 16
@@ -812,10 +1152,13 @@
     },
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 socket, solid, nickel, 14 AWG",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0462-209-16141",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH DT series page and DT inline catalog: size 16 contacts, 13 A continuous at 125 C; 14 AWG per TE product page 0462-209-16141",
       "wireMax": {
         "system": "awg",
         "value": 14
@@ -827,10 +1170,15 @@
     },
     {
       "approximate": true,
+      "contactSize": "16",
       "description": "Size 16 socket, stamped, nickel",
+      "insulationMaxMm": 3.56,
+      "insulationMinMm": 1.91,
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "1062-16-0122",
+      "ratedCurrentA": 13,
+      "source": "TE DEUTSCH stamped & formed contacts datasheet (ICT-Ds-DEUTSCH-Stamped-Formed-Contacts): 14-18 AWG, insulation .075-.140 in",
       "wireMax": {
         "system": "awg",
         "value": 14
@@ -849,32 +1197,78 @@
     },
     {
       "approximate": true,
-      "description": "Size 20 pin, solid, nickel",
+      "contactSize": "20",
+      "description": "Size 20 pin, stamped, nickel",
+      "insulationMaxMm": 3.18,
+      "insulationMinMm": 1.91,
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
-      "partNumber": "0460-202-20141",
+      "partNumber": "1060-20-0122",
+      "ratedCurrentA": 7.5,
+      "source": "TE DEUTSCH stamped & formed contacts datasheet (ICT-Ds-DEUTSCH-Stamped-Formed-Contacts); TE product page 1062-20-0122: 22-16 AWG; insulation .075-.125 in",
       "wireMax": {
         "system": "awg",
-        "value": 20
+        "value": 16
       },
       "wireMin": {
         "system": "awg",
-        "value": 24
+        "value": 22
       }
     },
     {
       "approximate": true,
-      "description": "Size 20 socket, solid, nickel",
+      "contactSize": "20",
+      "description": "Size 20 pin, solid, nickel",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
-      "partNumber": "0462-201-20141",
+      "partNumber": "0460-202-20141",
+      "ratedCurrentA": 7.5,
+      "source": "TE DEUTSCH DTM series page: size 20 contacts, 7.5 A continuous at 125 C; 20 AWG per TE datasheet 0460-202-20141 (RS lists 24-20 AWG; TE value used)",
       "wireMax": {
         "system": "awg",
         "value": 20
       },
       "wireMin": {
         "system": "awg",
-        "value": 24
+        "value": 20
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "20",
+      "description": "Size 20 socket, solid, nickel",
+      "kind": "terminal",
+      "manufacturer": "TE Deutsch",
+      "partNumber": "0462-201-20141",
+      "ratedCurrentA": 7.5,
+      "source": "TE DEUTSCH DTM series page: size 20 contacts, 7.5 A continuous at 125 C; 20 AWG per TE contact list (RS lists 24-20 AWG; TE value used)",
+      "wireMax": {
+        "system": "awg",
+        "value": 20
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 20
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "20",
+      "description": "Size 20 socket, stamped, nickel",
+      "insulationMaxMm": 3.18,
+      "insulationMinMm": 1.91,
+      "kind": "terminal",
+      "manufacturer": "TE Deutsch",
+      "partNumber": "1062-20-0122",
+      "ratedCurrentA": 7.5,
+      "source": "TE DEUTSCH stamped & formed contacts datasheet (ICT-Ds-DEUTSCH-Stamped-Formed-Contacts); TE product page 1062-20-0122: 22-16 AWG; insulation .075-.125 in",
+      "wireMax": {
+        "system": "awg",
+        "value": 16
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 22
       }
     },
     {
@@ -886,10 +1280,13 @@
     },
     {
       "approximate": true,
+      "contactSize": "12",
       "description": "Size 12 pin, solid, nickel",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0460-204-12141",
+      "ratedCurrentA": 25,
+      "source": "TE DEUTSCH DTP series page: size 12 contacts, 25 A continuous at 125 C; 14-12 AWG per RS listing",
       "wireMax": {
         "system": "awg",
         "value": 12
@@ -901,10 +1298,13 @@
     },
     {
       "approximate": true,
+      "contactSize": "12",
       "description": "Size 12 socket, solid, nickel",
       "kind": "terminal",
       "manufacturer": "TE Deutsch",
       "partNumber": "0462-203-12141",
+      "ratedCurrentA": 25,
+      "source": "TE DEUTSCH DTP series page: size 12 contacts, 25 A continuous at 125 C; 14-12 AWG per RS and Farnell listings",
       "wireMax": {
         "system": "awg",
         "value": 12

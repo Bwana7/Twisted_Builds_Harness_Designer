@@ -4,6 +4,7 @@
 // Builders for compound edits that must keep the model consistent. Each returns one
 // undo command (a macro with children where needed), ready to push.
 
+#include "calc/Bulkhead.h"
 #include "commands/EntityCommands.h"
 #include "model/HarnessModel.h"
 
@@ -78,6 +79,38 @@ std::unique_ptr<QUndoCommand> setModule(HarnessModel *model, const QSet<QString>
 
 // Deletes a module; its items stay, in no module.
 std::unique_ptr<QUndoCommand> removeModule(HarnessModel *model, const QString &moduleId);
+
+// Where and how a bulkhead goes in (see insertBulkhead).
+struct BulkheadPlacement
+{
+    QString segmentId;
+    double distanceFromAMm = -1; // from the segment's node A; < 0 = halfway
+    bool receptacleOnNodeASide = true; // the panel-mount (pin) half faces node A
+    QString panel;     // body panel it mounts through, e.g. "Firewall"
+    QString moduleA;   // module of the connectors on the node A side; empty = none
+    QString moduleB;
+    QString label;     // base label, e.g. "BH1"; empty = nextBulkheadLabel(); more housings count on
+};
+
+// "BH1", "BH2"... the first n with no connector labeled "BHn-J" or "BHn-P".
+QString nextBulkheadLabel(const Harness &harness, int skip = 0);
+
+// Applies a usable plan (calc::planBulkhead for the wires through the segment) as one undo
+// step. Each housing becomes a mated pair: the receptacle "<label>-J" (pins, the panel side,
+// named for `panel`) and the plug "<label>-P", with the planned terminals in their cavities,
+// a cavity plug in each spare, and the modules of their sides. Each wire through the segment
+// is cut there: it keeps its end A and runs to its cavity on that side; a new wire, with the
+// next circuit id and the same name, color, gauge, type and current, runs from the mating
+// cavity to its old end B. Manual routes and length overrides of the cut wires are cleared.
+// A cable through the segment keeps its node A side halves; a new cable (label + "'") takes
+// the node B side halves. The segment ends at the near connector, at `distanceFromAMm`; a new
+// segment, with its sleeving and the rest of its length, runs from the far connector to
+// node B, and accessories past the cut move onto it. With several housings, branch points
+// join them to the two halves of the segment with segments of no length. Null when the plan
+// is not usable or the segment does not exist.
+std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::BulkheadPlan &plan,
+                                             const BulkheadPlacement &placement,
+                                             QSet<QString> *newConnectorIds = nullptr);
 
 // Applies several wire updates as one undo step.
 std::unique_ptr<QUndoCommand> updateWires(HarnessModel *model, const std::vector<Wire> &wires,

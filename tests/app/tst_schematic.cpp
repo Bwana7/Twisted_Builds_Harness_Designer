@@ -17,6 +17,13 @@
 #include "ui/ConnectorEdits.h"
 #include "ui/MainWindow.h"
 #include "ui/PanelColumn.h"
+#include <QFile>
+#include <QTimer>
+#include <QPushButton>
+#include <QPlainTextEdit>
+#include <QDialogButtonBox>
+#include "LibraryStore.h"
+#include "ui/BulkheadDialog.h"
 #include <QComboBox>
 #include "calc/WireLength.h"
 #include "ui/ProblemsPanel.h"
@@ -1718,6 +1725,57 @@ private slots:
         QVERIFY(selection->selection().splices.isEmpty());
         emit tree->itemClicked(connectors, 0);
         QCOMPARE(selection->selection().connectors.size(), qsizetype(3)); // ecu, sensor, lamp
+    }
+
+    // Arrange > Insert Bulkhead on a layout segment: the dialog plans from the parts library,
+    // and Insert cuts the wires there and selects the new mated pair.
+    void insertBulkheadFromArrangeMenu()
+    {
+        QSettings().clear();
+        QFile::remove(libraryStore::userLibraryPath()); // the seed library
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"bulkhead.tbh"_s);
+        Harness h = placedSample();
+        for (Wire &w : h.wires)
+            w.gauge = Gauge{20, GaugeSystem::Awg};
+        QVERIFY(io::writeTbhFile(file, h, nullptr));
+        Theme theme;
+        MainWindow window(&theme);
+        window.resize(1400, 860);
+        window.show();
+        QVERIFY(window.openFile(file));
+        QTest::qWait(20);
+        auto *selection = window.findChild<SelectionModel *>();
+        auto *action = window.findChild<QAction *>(u"insertBulkheadAction"_s);
+        QVERIFY(action && !action->isEnabled());
+        selection->setSelection(Selection{.layoutSegments = {u"seg1"_s}}); // ECU to the branch: w1, w2, w4
+        QVERIFY(action->isEnabled());
+        QString preview;
+        bool insertEnabled = false;
+        QTimer::singleShot(0, [&] {
+            auto *dialog = qobject_cast<BulkheadDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            dialog->findChild<QLineEdit *>()->setText(u"Firewall"_s); // the first field: Panel
+            preview = dialog->findChild<QPlainTextEdit *>()->toPlainText();
+            insertEnabled = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled();
+            dialog->accept();
+        });
+        action->trigger();
+        QVERIFY2(insertEnabled, qPrintable(preview));
+        // Three 20 AWG wires and a spare: the DT 4-way flange receptacle, solid contacts first.
+        QVERIFY2(preview.contains(u"BH1-J  DT04-4P-L012"_s), qPrintable(preview));
+        QVERIFY2(preview.contains(u"0460-202-16141 / 0462-201-16141"_s), qPrintable(preview));
+        QVERIFY(preview.contains(u"4    spare (cavity plug 114017)"_s));
+        HarnessModel *model = window.findChild<Document *>()->model();
+        QCOMPARE(model->harness().connectors.size(), size_t(5));
+        QCOMPARE(selection->selection().connectors.size(), qsizetype(2));
+        const Connector *jack = model->find<Connector>(*selection->selection().connectors.begin());
+        QVERIFY(jack->label.startsWith(u"BH1-"_s));
+        auto *log = window.findChild<StatusLog *>();
+        QVERIFY2(log->lastMessage().startsWith(u"Inserted a bulkhead: DT04-4P-L012 / DT06-4S, carrying 3 wire"_s),
+                 qPrintable(log->lastMessage()));
+        window.findChild<Document *>()->undoStack()->undo();
+        QCOMPARE(model->harness().connectors.size(), size_t(3));
     }
 
     // Modules: listed in the harness properties and the Project tree; a click on a module

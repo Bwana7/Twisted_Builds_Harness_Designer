@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Document.h"
+#include "calc/WireLength.h"
 #include "LibraryStore.h"
 #include "Preferences.h"
 #include "Translations.h"
@@ -573,6 +574,164 @@ private slots:
         doc.undoStack()->undo();
         QCOMPARE(model->harness().modules.size(), size_t(2));
         QCOMPARE(model->find<Connector>(u"a"_s)->moduleId, u"m1"_s);
+    }
+
+    // A bulkhead from the seed library cuts every wire through the segment, splits the
+    // segment and a cable through it, and comes back out in one undo step.
+    void insertBulkheadCutsWiresAndSegment()
+    {
+        Document doc;
+        HarnessModel *model = doc.model();
+        model->setUserLibrary(libraryStore::defaultLibrary());
+        Harness h;
+        for (const QString id : {u"ecu"_s, u"eng"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            c.moduleId = id == u"ecu"_s ? u"body"_s : u"engine"_s;
+            for (int i = 1; i <= 12; ++i)
+                c.pins.push_back(Pin{id + QString::number(i), QString::number(i), {}, {}, {}, false, {}, {}, {}});
+            h.connectors.push_back(c);
+            h.schematic.placements[id] = SchematicPlacement{QPointF(id == u"ecu"_s ? 0 : 800, 0), false, 0, {}, {}, {}};
+        }
+        h.modules = {Module{u"body"_s, u"Body"_s, {}, {}, {}}, Module{u"engine"_s, u"Engine"_s, {}, {}, {}}};
+        // w1 18 AWG 5 A, w2 20 AWG (no current), w3 14 AWG 10 A; w4/w5 a 20 AWG twisted pair.
+        const std::vector<std::pair<double, std::optional<double>>> sizes{
+            {18, 5.0}, {20, std::nullopt}, {14, 10.0}, {20, 0.1}, {20, 0.1}};
+        for (size_t i = 0; i < sizes.size(); ++i) {
+            Wire w;
+            w.id = u"w"_s + QString::number(i + 1);
+            w.name = u"CIRCUIT "_s + QString::number(i + 1);
+            w.circuitId = u"C00"_s + QString::number(i + 1);
+            w.baseColor = u"RED"_s;
+            w.endA = PinRef{u"ecu"_s, u"ecu"_s + QString::number(i + 1)};
+            w.endB = PinRef{u"eng"_s, u"eng"_s + QString::number(i + 1)};
+            w.gauge = Gauge{sizes[i].first, GaugeSystem::Awg};
+            w.currentA = sizes[i].second;
+            h.wires.push_back(w);
+        }
+        std::swap(h.wires[1].endA, h.wires[1].endB); // w2 runs ENGINE to ECU
+        Cable pair;
+        pair.id = u"tp"_s;
+        pair.label = u"TP1"_s;
+        pair.wireIds = {u"w4"_s, u"w5"_s};
+        h.cables = {pair};
+        h.layoutNodes = {LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"ecu"_s, QPointF(0, 0), {}, {}},
+                         LayoutNode{u"n2"_s, LayoutNodeType::Connector, u"eng"_s, QPointF(500, 0), {}, {}}};
+        LayoutSegment seg;
+        seg.id = u"seg"_s;
+        seg.nodeA = u"n1"_s;
+        seg.nodeB = u"n2"_s;
+        seg.lengthMm = 1000;
+        seg.label = u"Trunk"_s;
+        h.layoutSegments = {seg};
+        LayoutAccessory tie;
+        tie.id = u"tie"_s;
+        tie.kind = AccessoryKind::Tie;
+        tie.segmentId = u"seg"_s;
+        tie.offsetMm = 700;
+        h.accessories = {tie};
+        model->reset(h);
+
+        std::vector<QString> through;
+        for (const calc::CrossingWire &c : calc::wiresThroughSegment(model->harness(), u"seg"_s))
+            through.push_back(c.wireId);
+        QCOMPARE(through.size(), size_t(5));
+        const calc::BulkheadPlan plan = calc::planBulkhead(model->harness(), model->library(), through, {});
+        QVERIFY2(plan.usable(), qPrintable(plan.problems.join(u'\n')));
+        // 14 AWG needs DT (size 16); every wire fits DT: one housing, 5 wires + a spare.
+        QCOMPARE(plan.housings.size(), size_t(1));
+        QCOMPARE(plan.housings[0].receptacle.partNumber, u"DT04-6P-L012"_s);
+
+        BulkheadPlacement where;
+        where.segmentId = u"seg"_s;
+        where.distanceFromAMm = 400;
+        where.panel = u"Firewall"_s;
+        where.moduleA = u"body"_s;
+        where.moduleB = u"engine"_s;
+        QSet<QString> added;
+        doc.undoStack()->push(insertBulkhead(model, plan, where, &added).release());
+        const Harness &after = model->harness();
+        QCOMPARE(added.size(), qsizetype(2));
+        const Connector *jack = nullptr;
+        const Connector *plug = nullptr;
+        for (const Connector &c : after.connectors) {
+            if (c.label == u"BH1-J"_s)
+                jack = &c;
+            if (c.label == u"BH1-P"_s)
+                plug = &c;
+        }
+        QVERIFY(jack && plug);
+        QCOMPARE(jack->mateId, plug->id);
+        QCOMPARE(plug->mateId, jack->id);
+        QCOMPARE(jack->partNumber, u"DT04-6P-L012"_s);
+        QCOMPARE(plug->partNumber, u"DT06-6S"_s);
+        QCOMPARE(jack->panel, u"Firewall"_s);
+        QCOMPARE(jack->moduleId, u"body"_s); // the receptacle faces node A (ECU) by default
+        QCOMPARE(plug->moduleId, u"engine"_s);
+        QCOMPARE(jack->pins[5].isCavityPlug, true); // the spare
+        QCOMPARE(after.wires.size(), size_t(10));
+        // w1 keeps its ECU end and now ends on the jack; its other half runs plug to ENGINE.
+        const Wire *w1 = model->find<Wire>(u"w1"_s);
+        QCOMPARE(std::get<PinRef>(w1->endB).connectorId, jack->id);
+        QVERIFY(!w1->routeSegmentIds.size());
+        // w2 runs ENGINE to ECU: it keeps its ENGINE end and ends on the plug.
+        QCOMPARE(std::get<PinRef>(model->find<Wire>(u"w2"_s)->endB).connectorId, plug->id);
+        QSet<QString> circuitIds;
+        for (const Wire &w : after.wires)
+            circuitIds.insert(w.circuitId);
+        QCOMPARE(circuitIds.size(), qsizetype(10));
+        // Terminals as planned: the 14 AWG wire on the 14 AWG pin and socket.
+        const QString cavity14 = [&] {
+            for (const calc::BulkheadCavity &cv : plan.housings[0].cavities) {
+                if (cv.wireId == u"w3"_s)
+                    return cv.cavity;
+            }
+            return QString();
+        }();
+        for (const Pin &p : jack->pins) {
+            if (p.label == cavity14)
+                QCOMPARE(p.terminalPartNumber, u"0460-215-16141"_s);
+        }
+        // The segment ends at the cut; the rest and the tie past it moved onto a new one.
+        QCOMPARE(model->find<LayoutSegment>(u"seg"_s)->lengthMm, 400.0);
+        QCOMPARE(after.layoutSegments.size(), size_t(2));
+        QCOMPARE(after.layoutSegments[1].lengthMm, 600.0);
+        QCOMPARE(after.layoutSegments[1].label, u"Trunk (2)"_s);
+        QCOMPARE(model->find<LayoutAccessory>(u"tie"_s)->segmentId, after.layoutSegments[1].id);
+        QCOMPARE(model->find<LayoutAccessory>(u"tie"_s)->offsetMm, 300.0);
+        // The pair is two cables now, one on each side.
+        QCOMPARE(after.cables.size(), size_t(2));
+        QCOMPARE(after.cables[1].label, u"TP1'"_s);
+        // Every wire routes, stays in its module, and mates.
+        for (const calc::Problem &p : calc::findProblems(after, model->library())) {
+            QVERIFY2(p.kind != calc::Problem::Kind::UnroutedWire && p.kind != calc::Problem::Kind::ModuleCrossing
+                         && p.kind != calc::Problem::Kind::MateMismatch
+                         && p.kind != calc::Problem::Kind::DuplicateCircuitId
+                         && p.kind != calc::Problem::Kind::CableSplit && p.kind != calc::Problem::Kind::PartMismatch,
+                     qPrintable(p.message));
+        }
+        doc.undoStack()->undo();
+        QVERIFY(model->harness() == h);
+
+        // A 22 AWG wire DT cannot take: DTM gets it, so two mated pairs side by side, joined
+        // to the cut by branch points.
+        Harness h2 = h;
+        h2.wires[3].gauge = Gauge{22, GaugeSystem::Awg};
+        model->reset(h2);
+        const calc::BulkheadPlan two = calc::planBulkhead(model->harness(), model->library(), through, {});
+        QVERIFY2(two.usable(), qPrintable(two.problems.join(u'\n')));
+        QCOMPARE(two.housings.size(), size_t(2));
+        doc.undoStack()->push(insertBulkhead(model, two, where).release());
+        QCOMPARE(model->harness().connectors.size(), size_t(6));
+        for (const calc::Problem &p : calc::findProblems(model->harness(), model->library())) {
+            QVERIFY2(p.kind != calc::Problem::Kind::UnroutedWire && p.kind != calc::Problem::Kind::ModuleCrossing
+                         && p.kind != calc::Problem::Kind::MateMismatch,
+                     qPrintable(p.message));
+        }
+        QCOMPARE(nextBulkheadLabel(model->harness()), u"BH3"_s);
+        doc.undoStack()->undo();
+        QVERIFY(model->harness() == h2);
     }
 
     void documentSaveOpenClearsHistory()

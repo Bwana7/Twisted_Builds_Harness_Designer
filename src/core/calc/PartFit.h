@@ -29,7 +29,8 @@ struct Problem;
 // - a terminal or seal whose insulation range does not take a wire's outer diameter (from
 //   the wire's wire type; single-wire cavities only);
 // - a terminal, seal or plug the connector's library housing does not list;
-// - a free end terminal (ring, eyelet) that does not take its wire's size.
+// - a free end terminal (ring, eyelet) that does not take its wire's size;
+// - a terminal (pin or free end) rated for less than the design current of a wire on it.
 // Kind PartMismatch, one per finding, appended to `problems`.
 void addPartProblems(const Harness &harness, const Library &library, std::vector<Problem> &problems);
 

@@ -232,12 +232,30 @@ private slots:
         QCOMPARE(messages[5], u"Ring terminal GND: terminal R1 takes 12 AWG to 10 AWG; its wire WC is 14 AWG."_s);
         QCOMPARE(found[5].itemId, u"f1"_s);
         QCOMPARE(found[0].itemId, u"c1"_s);
+
+        // Ratings: T16 rated 13 A. wa at 15 A is over; wb at 10 A is fine. R1 has no rating.
+        lib.pinParts[0].ratedCurrentA = 13;
+        h.wires[0].currentA = 15;
+        h.wires[1].currentA = 10;
+        h.wires[2].currentA = 20;
+        found.clear();
+        addPartProblems(h, lib, found);
+        QCOMPARE(found.size(), size_t(8)); // the six above, wa over at X1.1, wc (20 A) over at X1.3
+        QCOMPARE(found[1].message, u"X1 : 1: terminal T16 is rated 13 A; its wire WA carries 15 A (design current)."_s);
+        QCOMPARE(found[6].message, u"X1 : 3: terminal T16 is rated 13 A; its wire WC carries 20 A (design current)."_s);
     }
 
     void jsonRoundTrip()
     {
         Library lib = sampleLibrary();
         lib.connectorParts[0].extra[u"future"_s] = 1;
+        lib.connectorParts[0].contactSize = u"16"_s;
+        lib.connectorParts[0].panelMount = true;
+        lib.connectorParts[0].matingPart = u"DT06-2S"_s;
+        lib.connectorParts[0].source = u"TE catalog"_s;
+        lib.pinParts[0].contactSize = u"16"_s;
+        lib.pinParts[0].ratedCurrentA = 13;
+        lib.pinParts[0].source = u"TE datasheet"_s;
         QString error;
         const auto back = io::deserializeLibrary(io::serializeLibrary(lib), &error);
         QVERIFY2(back, qPrintable(error));

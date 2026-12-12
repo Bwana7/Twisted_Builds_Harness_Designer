@@ -15,5 +15,10 @@ Library defaultLibrary();
 // lacks, once: they are saved to the file, and not added again after the user deletes them.
 Library loadUserLibrary(QString *warning);
 bool saveUserLibrary(const Library &library, QString *error);
+// `library` with the seed's newer part data, without overwriting what the user set: seed
+// parts it lacks are added; on parts it has (same part number) empty contact sizes, ratings,
+// mating parts, sources and insulation ranges are filled, and seed terminals added to the
+// housing's list. Done once on load per seed revision.
+Library withSeedUpdates(const Library &library, const Library &seed);
 
 } // namespace tbh::app::libraryStore

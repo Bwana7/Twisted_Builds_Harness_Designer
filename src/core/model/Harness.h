@@ -447,6 +447,12 @@ struct PinPart {
     // Terminals and seals: accepted insulation outer diameter.
     std::optional<double> insulationMinMm;
     std::optional<double> insulationMaxMm;
+    // Terminals: the contact size it is, e.g. "16" for a Deutsch size 16 contact. Empty = not
+    // specified. A housing's cavities take one size (ConnectorPart::contactSize).
+    QString contactSize;
+    // Terminals: rated continuous current in amps from the maker's data. Unset = not known.
+    std::optional<double> ratedCurrentA;
+    QString source; // where the ratings come from, e.g. the maker's datasheet
     bool approximate = false; // see WireType::approximate
     QJsonObject extra;
 
@@ -464,6 +470,10 @@ struct ConnectorPart {
     QStringList terminals;    // compatible part numbers
     QStringList seals;
     QStringList plugs;
+    QString contactSize; // the contact size every cavity takes, e.g. "16"; empty = not specified
+    bool panelMount = false; // mounts through a panel (flange or jam nut): can be a bulkhead
+    QString matingPart; // part number of a housing it mates with, e.g. "DT06-2S"; empty = unknown
+    QString source; // where the data comes from
     bool approximate = false; // see WireType::approximate
     QJsonObject extra;
 

@@ -1063,6 +1063,10 @@ Library readLibrary(ObjectReader r)
         p.terminals = strings(pr, "terminals");
         p.seals = strings(pr, "seals");
         p.plugs = strings(pr, "plugs");
+        p.contactSize = pr.string("contactSize");
+        p.panelMount = pr.boolean("panelMount", false);
+        p.matingPart = pr.string("matingPart").trimmed();
+        p.source = pr.string("source");
         p.approximate = pr.boolean("approximate", false);
         p.extra = pr.extra();
         if (library.connectorPart(p.partNumber))
@@ -1082,6 +1086,11 @@ Library readLibrary(ObjectReader r)
         p.wireMax = optionalGauge(pr, "wireMax");
         p.insulationMinMm = pr.optionalNumber("insulationMinMm");
         p.insulationMaxMm = pr.optionalNumber("insulationMaxMm");
+        p.contactSize = pr.string("contactSize");
+        p.ratedCurrentA = pr.optionalNumber("ratedCurrentA");
+        if (p.ratedCurrentA && *p.ratedCurrentA <= 0)
+            fail(Tr::tr("%1: \"ratedCurrentA\" must be positive.").arg(context));
+        p.source = pr.string("source");
         p.approximate = pr.boolean("approximate", false);
         p.extra = pr.extra();
         if (library.pinPart(p.kind, p.partNumber))
@@ -1150,6 +1159,13 @@ QJsonObject writeLibrary(const Library &library)
         o[u"terminals"] = QJsonArray::fromStringList(p.terminals);
         o[u"seals"] = QJsonArray::fromStringList(p.seals);
         o[u"plugs"] = QJsonArray::fromStringList(p.plugs);
+        setOrRemove(o, u"contactSize"_s, p.contactSize);
+        if (p.panelMount)
+            o[u"panelMount"] = true;
+        else
+            o.remove(u"panelMount");
+        setOrRemove(o, u"matingPart"_s, p.matingPart);
+        setOrRemove(o, u"source"_s, p.source);
         o[u"approximate"] = p.approximate;
         connectorParts.append(o);
     }
@@ -1170,6 +1186,9 @@ QJsonObject writeLibrary(const Library &library)
         setOptional(u"wireMax", p.wireMax, writeGauge);
         setOptional(u"insulationMinMm", p.insulationMinMm, [](double v) { return QJsonValue(v); });
         setOptional(u"insulationMaxMm", p.insulationMaxMm, [](double v) { return QJsonValue(v); });
+        setOrRemove(o, u"contactSize"_s, p.contactSize);
+        setOptional(u"ratedCurrentA", p.ratedCurrentA, [](double v) { return QJsonValue(v); });
+        setOrRemove(o, u"source"_s, p.source);
         o[u"approximate"] = p.approximate;
         pinParts.append(o);
     }

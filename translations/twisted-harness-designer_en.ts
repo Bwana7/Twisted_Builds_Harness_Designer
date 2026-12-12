@@ -2,6 +2,44 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>tbh::app::BulkheadDialog</name>
+    <message numerus="yes">
+        <location filename="../src/app/ui/BulkheadDialog.cpp" line="1"/>
+        <source>%n wire(s) run through segment %1, between %2 and %3. Each is cut at the bulkhead and carried across on a mated pair of contacts.</source>
+        <translation>
+            <numerusform>%n wire runs through segment %1, between %2 and %3. Each is cut at the bulkhead and carried across on a mated pair of contacts.</numerusform>
+            <numerusform>%n wires run through segment %1, between %2 and %3. Each is cut at the bulkhead and carried across on a mated pair of contacts.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>tbh::calc::Bulkhead</name>
+    <message numerus="yes">
+        <location filename="../src/core/calc/Bulkhead.cpp" line="1"/>
+        <source>Sized by wire gauge alone, no design current: %1 and %n more.</source>
+        <translation>
+            <numerusform>Sized by wire gauge alone, no design current: %1 and %n more.</numerusform>
+            <numerusform>Sized by wire gauge alone, no design current: %1 and %n more.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/core/calc/Bulkhead.cpp" line="1"/>
+        <source>%1: no %2 housing takes it with %n spare cavity(ies).</source>
+        <translation>
+            <numerusform>%1: no %2 housing takes it with %n spare cavity.</numerusform>
+            <numerusform>%1: no %2 housing takes it with %n spare cavities.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/core/calc/Bulkhead.cpp" line="1"/>
+        <source>No single housing takes every wire: %n mated pairs side by side.</source>
+        <translation>
+            <numerusform>No single housing takes every wire: %n mated pair.</numerusform>
+            <numerusform>No single housing takes every wire: %n mated pairs side by side.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tbh::app::BomView</name>
     <message numerus="yes">
         <location filename="../src/app/bom/BomView.cpp" line="199"/>
@@ -128,6 +166,14 @@
         <translation>
             <numerusform>In no module - %n item</numerusform>
             <numerusform>In no module - %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/ui/MainWindow.cpp" line="1"/>
+        <source>Inserted a bulkhead: %1, carrying %n wire(s).</source>
+        <translation>
+            <numerusform>Inserted a bulkhead: %1, carrying %n wire.</numerusform>
+            <numerusform>Inserted a bulkhead: %1, carrying %n wires.</numerusform>
         </translation>
     </message>
 </context>

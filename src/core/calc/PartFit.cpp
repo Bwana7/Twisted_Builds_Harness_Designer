@@ -5,6 +5,7 @@
 #include "model/Queries.h"
 
 #include <QCoreApplication>
+#include <QLocale>
 #include <QHash>
 
 #include <cmath>
@@ -148,6 +149,21 @@ void addPartProblems(const Harness &harness, const Library &library, std::vector
                            : Tr::tr("%1: terminal %2 takes %3; its wires total %4.")
                                  .arg(where, part.partNumber, sizeRangeText(part), gaugeText(gauge)));
     };
+    // The contact carries at least its most loaded wire's design current.
+    auto checkCurrent = [&](const QString &itemId, const QString &where, const PinPart &part,
+                            const std::vector<const Wire *> &wires) {
+        if (!part.ratedCurrentA)
+            return;
+        const Wire *most = nullptr;
+        for (const Wire *w : wires) {
+            if (w->currentA && (!most || *w->currentA > *most->currentA))
+                most = w;
+        }
+        if (most && *most->currentA > *part.ratedCurrentA)
+            report(itemId, Tr::tr("%1: terminal %2 is rated %3 A; its wire %4 carries %5 A (design current).")
+                               .arg(where, part.partNumber, QLocale().toString(*part.ratedCurrentA, 'g', 4),
+                                    wireName(*most), QLocale().toString(*most->currentA, 'g', 4)));
+    };
     auto checkInsulation = [&](const QString &itemId, const QString &where, const PinPart &part,
                                const std::vector<const Wire *> &wires) {
         if (wires.size() != 1)
@@ -181,16 +197,20 @@ void addPartProblems(const Harness &harness, const Library &library, std::vector
                 const PinPart *part = library.pinPart(kind, partNumber);
                 if (!part)
                     continue;
-                if (kind == PinPartKind::Terminal)
+                if (kind == PinPartKind::Terminal) {
                     checkSize(c.id, where, *part, wires);
+                    checkCurrent(c.id, where, *part, wires);
+                }
                 if (kind != PinPartKind::Plug)
                     checkInsulation(c.id, where, *part, wires);
             }
         }
     }
     for (const FreeEnd &f : harness.freeEnds) {
-        if (const PinPart *part = library.pinPart(PinPartKind::Terminal, f.terminalPartNumber))
+        if (const PinPart *part = library.pinPart(PinPartKind::Terminal, f.terminalPartNumber)) {
             checkSize(f.id, describeFreeEnd(f), *part, wiresAt.value(f.id));
+            checkCurrent(f.id, describeFreeEnd(f), *part, wiresAt.value(f.id));
+        }
     }
 }
 

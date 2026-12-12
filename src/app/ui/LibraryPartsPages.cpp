@@ -5,6 +5,7 @@
 #include "model/Queries.h"
 #include "ui/properties/PanelWidgets.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -156,6 +157,22 @@ ConnectorPartsPage::ConnectorPartsPage(QWidget *parent)
     form->addRow(tr("Terminals:"), m_terminals);
     form->addRow(tr("Seals:"), m_seals);
     form->addRow(tr("Cavity plugs:"), m_plugs);
+    m_contactSize = new QLineEdit(m_form);
+    m_contactSize->setAccessibleName(tr("Contact size"));
+    m_contactSize->setToolTip(tr("The contact size every cavity takes, e.g. 16 for a Deutsch size 16 contact."));
+    form->addRow(tr("Contact size:"), m_contactSize);
+    m_panelMount = new QCheckBox(tr("Mounts through a panel (bulkhead)"), m_form);
+    m_panelMount->setToolTip(tr("Flange or jam-nut mount: Insert Bulkhead uses housings with this set on the "
+                                "panel side."));
+    form->addRow(m_panelMount);
+    m_matingPart = new QLineEdit(m_form);
+    m_matingPart->setAccessibleName(tr("Mates with part number"));
+    m_matingPart->setToolTip(tr("Part number of the housing this one plugs into, e.g. DT06-2S."));
+    form->addRow(tr("Mates with:"), m_matingPart);
+    m_source = new QLineEdit(m_form);
+    m_source->setAccessibleName(tr("Source of the data"));
+    m_source->setPlaceholderText(tr("datasheet or catalog the data comes from"));
+    form->addRow(tr("Source:"), m_source);
 
     auto *splitter = new QSplitter(this);
     splitter->addWidget(left);
@@ -269,6 +286,11 @@ void ConnectorPartsPage::show(int index)
     m_terminals->setText(joinList(part.terminals));
     m_seals->setText(joinList(part.seals));
     m_plugs->setText(joinList(part.plugs));
+    m_contactSize->setText(part.contactSize);
+    m_panelMount->setChecked(part.panelMount);
+    m_matingPart->setText(part.matingPart);
+    m_source->setText(part.source);
+    m_source->setCursorPosition(0);
 }
 
 bool ConnectorPartsPage::storeCurrent(QString *error)
@@ -296,6 +318,10 @@ bool ConnectorPartsPage::storeCurrent(QString *error)
     part.terminals = splitList(m_terminals->text());
     part.seals = splitList(m_seals->text());
     part.plugs = splitList(m_plugs->text());
+    part.contactSize = m_contactSize->text().trimmed();
+    part.panelMount = m_panelMount->isChecked();
+    part.matingPart = m_matingPart->text().trimmed();
+    part.source = m_source->text().trimmed();
     return true;
 }
 
@@ -328,7 +354,11 @@ PinPartsPage::PinPartsPage(QWidget *parent)
     m_table->setAccessibleName(tr("Terminals, seals and plugs"));
     m_table->setHorizontalHeaderLabels({tr("Kind"), tr("Part number"), tr("Manufacturer"), tr("Description"),
                                         tr("Wire from"), tr("Wire to"), tr("Insulation Ø min (mm)"),
-                                        tr("Insulation Ø max (mm)"), QString()});
+                                        tr("Insulation Ø max (mm)"), tr("Contact size"), tr("Rated A"),
+                                        QString()});
+    m_table->horizontalHeaderItem(RatedCurrent)->setToolTip(
+        tr("Rated continuous current of the terminal in amps, from the maker's data. Hover over a value to "
+           "see its source."));
     m_table->horizontalHeaderItem(WireMin)->setToolTip(
         tr("Smallest and largest conductor the terminal takes, e.g. \"20 AWG\" and \"16 AWG\", or "
            "\"0.5 mm²\". A number without a unit is AWG."));
@@ -399,6 +429,10 @@ void PinPartsPage::addRow(const PinPart &p, int loaded)
     m_table->setItem(row, WireMax, new QTableWidgetItem(p.wireMax ? gaugeText(*p.wireMax) : QString()));
     m_table->setItem(row, InsulationMin, new QTableWidgetItem(number(p.insulationMinMm)));
     m_table->setItem(row, InsulationMax, new QTableWidgetItem(number(p.insulationMaxMm)));
+    m_table->setItem(row, ContactSize, new QTableWidgetItem(p.contactSize));
+    auto *rated = new QTableWidgetItem(number(p.ratedCurrentA));
+    rated->setToolTip(p.source);
+    m_table->setItem(row, RatedCurrent, rated);
     auto *approx = new QTableWidgetItem(p.approximate ? tr("approx.") : QString());
     approx->setFlags(Qt::ItemIsEnabled);
     m_table->setItem(row, Approximate, approx);
@@ -426,6 +460,7 @@ bool PinPartsPage::store(std::vector<PinPart> *parts, QString *error)
         if (loaded >= 0 && loaded < int(m_loaded.size())) {
             p.extra = m_loaded[size_t(loaded)].extra;
             p.approximate = m_loaded[size_t(loaded)].approximate;
+            p.source = m_loaded[size_t(loaded)].source;
         }
         p.kind = PinPartKind(static_cast<QComboBox *>(m_table->cellWidget(row, Kind))->currentData().toInt());
         p.partNumber = text(PartNumber);
@@ -455,6 +490,13 @@ bool PinPartsPage::store(std::vector<PinPart> *parts, QString *error)
         p.insulationMaxMm = parseOptionalNumber(text(InsulationMax), &okMax);
         if (!okMin || !okMax) {
             *error = tr("%1: insulation diameters must be positive numbers in millimeters.").arg(p.partNumber);
+            return false;
+        }
+        p.contactSize = text(ContactSize);
+        bool okRated = false;
+        p.ratedCurrentA = parseOptionalNumber(text(RatedCurrent), &okRated);
+        if (!okRated) {
+            *error = tr("%1: the rated current must be a positive number of amps.").arg(p.partNumber);
             return false;
         }
         result.push_back(std::move(p));

@@ -556,6 +556,50 @@ private slots:
         QVERIFY(dt);
         QCOMPARE(dt->gender, Gender::Female);
         QCOMPARE(dt->cavityLabels.size(), 4);
+        // Deutsch housings name their contact size and mate; their terminals are that size and
+        // carry a rating with its source; flange receptacles mate with a plug of the seed.
+        int flanges = 0;
+        for (const ConnectorPart &p : seed.connectorParts) {
+            if (!p.family.startsWith(u"Deutsch DT"_s))
+                continue;
+            QVERIFY2(!p.contactSize.isEmpty() && !p.source.isEmpty(), qPrintable(p.partNumber));
+            const ConnectorPart *mate = seed.connectorPart(p.matingPart);
+            QVERIFY2(mate, qPrintable(p.partNumber + u" mates with "_s + p.matingPart));
+            QCOMPARE(mate->contactSize, p.contactSize);
+            QVERIFY(mate->gender != p.gender);
+            QCOMPARE(mate->cavityLabels.size(), p.cavityLabels.size());
+            flanges += p.panelMount;
+            for (const QString &number : p.terminals) {
+                const PinPart *t = seed.pinPart(PinPartKind::Terminal, number);
+                QVERIFY2(t->contactSize == p.contactSize, qPrintable(p.partNumber + u" -> "_s + number));
+                QVERIFY2(t->ratedCurrentA && !t->source.isEmpty(), qPrintable(number));
+            }
+        }
+        QVERIFY(flanges >= 8);
+        QCOMPARE(*seed.pinPart(PinPartKind::Terminal, u"0460-202-16141"_s)->ratedCurrentA, 13.0);
+        QCOMPARE(*seed.pinPart(PinPartKind::Terminal, u"1060-20-0122"_s)->ratedCurrentA, 7.5);
+        QCOMPARE(*seed.pinPart(PinPartKind::Terminal, u"0462-203-12141"_s)->ratedCurrentA, 25.0);
+
+        // Seed updates fill what an older library lacks and keep what the user set.
+        Library old = seed;
+        old.connectorParts.erase(old.connectorParts.begin() + 1); // DT04-2P-L012
+        for (ConnectorPart &p : old.connectorParts) {
+            p.contactSize.clear();
+            p.matingPart.clear();
+            if (p.partNumber == u"DTM04-2P"_s)
+                p.terminals = {u"0460-202-20141"_s};
+        }
+        for (PinPart &p : old.pinParts) {
+            p.ratedCurrentA.reset();
+            if (p.partNumber == u"0460-202-16141"_s)
+                p.ratedCurrentA = 12.0; // the user's own value stays
+        }
+        const Library updated = libraryStore::withSeedUpdates(old, seed);
+        QVERIFY(updated.connectorPart(u"DT04-2P-L012"_s));
+        QCOMPARE(updated.connectorPart(u"DT04-2P"_s)->matingPart, u"DT06-2S"_s);
+        QVERIFY(updated.connectorPart(u"DTM04-2P"_s)->terminals.contains(u"1060-20-0122"_s));
+        QCOMPARE(*updated.pinPart(PinPartKind::Terminal, u"0460-202-16141"_s)->ratedCurrentA, 12.0);
+        QCOMPARE(*updated.pinPart(PinPartKind::Terminal, u"0462-201-16141"_s)->ratedCurrentA, 13.0);
 
         QFile::remove(libraryStore::userLibraryPath());
         QString warning;
@@ -576,6 +620,7 @@ private slots:
         // A v0.1.0 library (no connector parts) gets the seed parts once, saved to the file;
         // after the user deletes them they stay deleted.
         QSettings().remove(u"library/connectorPartsSeeded"_s);
+        QSettings().remove(u"library/seedRevision"_s);
         QVERIFY(libraryStore::saveUserLibrary(testLibrary(), &error));
         warning.clear();
         Library upgraded = libraryStore::loadUserLibrary(&warning);
