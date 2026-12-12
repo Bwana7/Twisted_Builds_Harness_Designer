@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/properties/PanelWidgets.h"
 
+#include <QCoreApplication>
+#include <QSignalBlocker>
+
 #include "ui/WireColors.h"
 
 #include <QHBoxLayout>
@@ -159,6 +162,20 @@ void GaugeEditor::setMixed()
 {
     m_value->setEditText({});
     m_value->lineEdit()->setPlaceholderText(tr("(multiple)"));
+}
+
+void fillModuleCombo(QComboBox *combo, const Harness &harness, const QString &currentId, bool mixed)
+{
+    const QSignalBlocker block(combo);
+    combo->clear();
+    if (mixed)
+        combo->addItem(QCoreApplication::translate("tbh::app::PanelWidgets", "(multiple)"));
+    combo->addItem(QCoreApplication::translate("tbh::app::PanelWidgets", "None"), QString());
+    for (const Module &m : harness.modules)
+        combo->addItem(m.name.isEmpty() ? m.id : m.name, m.id);
+    if (!mixed && !currentId.isEmpty() && combo->findData(currentId) < 0)
+        combo->addItem(QCoreApplication::translate("tbh::app::PanelWidgets", "%1 (missing)").arg(currentId), currentId);
+    combo->setCurrentIndex(mixed ? 0 : std::max(0, combo->findData(currentId)));
 }
 
 } // namespace tbh::app

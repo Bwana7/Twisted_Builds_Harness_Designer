@@ -66,6 +66,8 @@ private:
     void refreshLength(const std::vector<Wire> &wires);
     QLineEdit *m_lengthOverride;
     QLabel *m_overrideUnits;
+    QLineEdit *m_current = nullptr;
+    QLineEdit *m_currentSource = nullptr;
     QCheckBox *m_factory;
     EndEditor m_endA;
     EndEditor m_endB;
@@ -91,6 +93,7 @@ private:
     QLineEdit *m_terminal;
     QLineEdit *m_label;
     QComboBox *m_symbol;
+    QComboBox *m_module = nullptr;
 };
 
 class SplicePanel : public QWidget
@@ -110,6 +113,7 @@ private:
     QLineEdit *m_label;
     QLineEdit *m_partNumber;
     QComboBox *m_symbol;
+    QComboBox *m_module = nullptr;
 };
 
 } // namespace tbh::app

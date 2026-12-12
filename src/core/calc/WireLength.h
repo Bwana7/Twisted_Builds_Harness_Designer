@@ -183,7 +183,10 @@ struct Problem
         PartMismatch,
         CableSplit,
         CableWithoutDiameter,
-        CableFanOut
+        CableFanOut,
+        ModuleCrossing, // itemId: the wire, whose ends are in two modules
+        UnknownModule,  // itemId: the connector, splice or free end naming a missing module
+        MateMismatch    // itemId: the connector whose mate is missing, one-sided or does not fit
     };
     // Error: the harness cannot be built as drawn. Warning: it can, but should be looked at.
     // Incomplete: a check is waiting on data (a length, a setting).
@@ -210,6 +213,11 @@ struct Problem
 // segment); or the shield leaves the run. CableFanOut: past a breakout the wires run
 // untwisted; incomplete while a breakout segment has no length, an error over
 // Settings::maxUntwistedMm, a warning with no limit set.
+//
+// Modules (see Module): a wire whose ends are in two modules is an error (ModuleCrossing);
+// an item naming a module that is not in the list, a warning. Mated connectors (mateId):
+// a missing mate, one that does not name this connector back, or a wired pin without a
+// mating cavity is an error; the same gender or a different cavity count, a warning.
 std::vector<Problem> findProblems(const Harness &harness, const Library &library);
 
 // The fix for a CableSplit problem that manual routes cause: the wires of `cableId` (its

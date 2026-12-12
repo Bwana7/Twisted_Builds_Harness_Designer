@@ -315,3 +315,31 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def test_design_currents_written_to_tbh():
+    """--write-currents stores the checks' per-wire current in wires.json, with its source."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        for f in ["common.yml", "topology.yml", "design.yml", *SHEETS]:
+            shutil.copy(EXAMPLE / f, d / f)
+        tbh, out = d / "h.tbh", d / "checks.json"
+        subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
+                        *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh, "--quick-schematic"],
+                       check=True, capture_output=True)
+        subprocess.run([sys.executable, HERE / "harness_checks.py", tbh, "--design", d / "design.yml",
+                        "-o", out, "--write-currents"], check=True, capture_output=True)
+        result = json.loads(out.read_text())
+        with zipfile.ZipFile(tbh) as z:
+            wires = {w["id"]: w for w in json.loads(z.read("wires.json"))}
+        loaded = [r for r in result["wires"] if r["contributors"]]
+        assert loaded, "the example has loads with datasheet current"
+        for r in result["wires"]:
+            w = wires[r["id"]]
+            if r["contributors"]:
+                assert w["currentA"] == r["current_a"]
+                assert w["currentSource"].startswith("checks: ")
+            else:
+                assert "currentA" not in w and "currentSource" not in w
+        # The file still validates.
+        subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)

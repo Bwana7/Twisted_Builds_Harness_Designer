@@ -3,6 +3,7 @@
 
 #include <QStackedWidget>
 
+class QComboBox;
 class QLabel;
 
 namespace tbh::app {
@@ -33,7 +34,9 @@ public:
 
 private:
     void update();
+    void refreshMultiModule();
 
+    Document *m_document;
     SelectionModel *m_selection;
     HarnessPanel *m_harness;
     ConnectorPanel *m_connector;
@@ -45,6 +48,10 @@ private:
     LayoutNodePanel *m_node;
     AccessoryPanel *m_accessory;
     QLabel *m_mixed;
+    // Several connectors, splices or leads (and wires): their count and a module picker.
+    QWidget *m_multi;
+    QLabel *m_multiText;
+    QComboBox *m_multiModule;
 };
 
 } // namespace tbh::app

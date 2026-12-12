@@ -104,6 +104,9 @@ void assignNewIds(Harness &fragment)
         freeEndMap.insert(f.id, newFreeEndId);
         f.id = newFreeEndId;
     }
+    // A mated connector keeps its mate only when the mate came along.
+    for (Connector &c : fragment.connectors)
+        c.mateId = connectorMap.value(c.mateId);
     // A cut end keeps its pairing only when the other cut end came along.
     for (FreeEnd &f : fragment.freeEnds)
         f.pairedCutId = freeEndMap.value(f.pairedCutId);

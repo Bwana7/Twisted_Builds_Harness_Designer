@@ -63,5 +63,9 @@ private:
     QComboBox *m_system;
 };
 
+// Fills a module picker: "None" (empty id), then the harness's modules by name; a
+// `currentId` that names no module is added as "(missing)". Selects `currentId`. With
+// `mixed`, a "(multiple)" entry without data comes first and is selected.
+void fillModuleCombo(QComboBox *combo, const Harness &harness, const QString &currentId, bool mixed = false);
 
 } // namespace tbh::app

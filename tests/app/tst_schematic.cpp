@@ -17,6 +17,8 @@
 #include "ui/ConnectorEdits.h"
 #include "ui/MainWindow.h"
 #include "ui/PanelColumn.h"
+#include <QComboBox>
+#include "calc/WireLength.h"
 #include "ui/ProblemsPanel.h"
 #include "ui/StatusLog.h"
 #include "ui/SideStrip.h"
@@ -1716,6 +1718,81 @@ private slots:
         QVERIFY(selection->selection().splices.isEmpty());
         emit tree->itemClicked(connectors, 0);
         QCOMPARE(selection->selection().connectors.size(), qsizetype(3)); // ecu, sensor, lamp
+    }
+
+    // Modules: listed in the harness properties and the Project tree; a click on a module
+    // selects its items and wires; several selected items take a module at once; a wire
+    // left between two modules is a problem.
+    void modulesInPanelsAndProject()
+    {
+        QSettings().clear();
+        QTemporaryDir dir;
+        const QString file = dir.filePath(u"modules.tbh"_s);
+        Harness h = placedSample(); // ecu, sensor, lamp; splice sp; lead fl
+        h.modules = {Module{u"eng"_s, u"Engine"_s, {}, {}, {}}};
+        QVERIFY(io::writeTbhFile(file, h, nullptr));
+        Theme theme;
+        MainWindow window(&theme);
+        window.resize(1400, 860);
+        window.show();
+        QVERIFY(window.openFile(file));
+        QTest::qWait(20);
+        auto *selection = window.findChild<SelectionModel *>();
+        auto *tree = window.findChild<QTreeWidget *>();
+        HarnessModel *model = window.findChild<Document *>()->model();
+        QTreeWidgetItem *root = tree->topLevelItem(0);
+        auto group = [&](const QString &prefix) -> QTreeWidgetItem * {
+            QTreeWidgetItem *r = tree->topLevelItem(0);
+            for (int i = 0; i < r->childCount(); ++i) {
+                if (r->child(i)->text(0).startsWith(prefix))
+                    return r->child(i);
+            }
+            return nullptr;
+        };
+        QVERIFY(root);
+        QTreeWidgetItem *modules = group(u"Modules (1)"_s);
+        QVERIFY(modules);
+        QCOMPARE(modules->childCount(), 2); // Engine (empty), in no module
+        QVERIFY(modules->child(1)->text(0).startsWith(u"In no module"_s));
+
+        // Select ECU and the splice; the Properties page offers a module for both.
+        selection->setSelection(Selection{.connectors = {u"ecu"_s}, .splices = {u"sp"_s}});
+        auto *multi = window.findChild<QComboBox *>();
+        for (QComboBox *combo : window.findChildren<QComboBox *>()) {
+            if (combo->accessibleName() == u"Module of the selected items"_s)
+                multi = combo;
+        }
+        QVERIFY(multi && multi->isVisible());
+        multi->setCurrentIndex(multi->findData(u"eng"_s));
+        emit multi->activated(multi->currentIndex());
+        QCOMPARE(model->find<Connector>(u"ecu"_s)->moduleId, u"eng"_s);
+        QCOMPARE(model->find<Splice>(u"sp"_s)->moduleId, u"eng"_s);
+
+        // The module selects them, the wire between them (w2) and their layout points.
+        modules = group(u"Modules"_s);
+        QVERIFY(modules->child(0)->text(0).startsWith(u"Engine - 2 item"_s));
+        emit tree->itemClicked(modules->child(0), 0);
+        QCOMPARE(selection->selection().connectors, QSet<QString>{u"ecu"_s});
+        QCOMPARE(selection->selection().splices, QSet<QString>{u"sp"_s});
+        QVERIFY(selection->selection().wires.contains(u"w2"_s));
+        // w1 runs to SENSOR, which is in no module yet: the wire counts with ECU's module.
+        QVERIFY(selection->selection().wires.contains(u"w1"_s));
+        QVERIFY(selection->selection().layoutNodes.contains(u"n1"_s));
+
+        // A second module for SENSOR: w1 and w4 now run between modules.
+        std::vector<Module> list = model->harness().modules;
+        list.push_back(Module{u"body"_s, u"Body"_s, {}, {}, {}});
+        model->setModules(list);
+        Connector sensor = *model->find<Connector>(u"sensor"_s);
+        sensor.moduleId = u"body"_s;
+        model->update(sensor);
+        QTest::qWait(10);
+        int crossings = 0;
+        for (const calc::Problem &p : calc::findProblems(model->harness(), model->library()))
+            crossings += p.kind == calc::Problem::Kind::ModuleCrossing;
+        QCOMPARE(crossings, 2);
+        auto *tabs = window.findChild<PanelColumn *>(u"panelColumn"_s)->findChild<QTabWidget *>();
+        QVERIFY2(tabs->tabText(2).startsWith(u"Problems ("_s), qPrintable(tabs->tabText(2)));
     }
 
     void draggingWireMovesItsVerticalRun()

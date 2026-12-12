@@ -672,6 +672,18 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
     form->addRow(tr("&Manufacturer:"), m_manufacturer);
     form->addRow(tr("&Description:"), m_description);
     form->addRow(tr("&Gender:"), m_gender);
+    m_module = new QComboBox(this);
+    m_module->setToolTip(tr("The harness module this connector is built in. Set up modules in the "
+                            "harness properties (click an empty spot)."));
+    form->addRow(tr("Mod&ule:"), m_module);
+    m_mate = new QComboBox(this);
+    m_mate->setToolTip(tr("The connector this one plugs into, e.g. the other half of a bulkhead. "
+                          "Pins mate by label."));
+    form->addRow(tr("Mates &with:"), m_mate);
+    m_panel = new QLineEdit(this);
+    m_panel->setPlaceholderText(tr("not panel mounted"));
+    m_panel->setToolTip(tr("Bulkhead: the body panel this connector mounts through, e.g. Firewall."));
+    form->addRow(tr("P&anel:"), m_panel);
     m_backshell->setAccessibleName(tr("Backshell part number"));
     m_backshell->setPlaceholderText(tr("none"));
     m_strainRelief->setAccessibleName(tr("Strain relief part number"));
@@ -715,8 +727,23 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
     layout->addWidget(m_table, 1);
     layout->addWidget(m_wiredMessage);
 
-    for (QLineEdit *edit : {m_label, m_partNumber, m_manufacturer, m_description, m_backshell, m_strainRelief})
+    for (QLineEdit *edit : {m_label, m_partNumber, m_manufacturer, m_description, m_backshell, m_strainRelief, m_panel})
         connect(edit, &QLineEdit::editingFinished, this, &ConnectorPanel::commitInfo);
+    connect(m_module, &QComboBox::activated, this, &ConnectorPanel::commitInfo);
+    connect(m_mate, &QComboBox::activated, this, [this] {
+        if (auto command = setMate(m_document->model(), m_id, m_mate->currentData().toString()))
+            m_document->undoStack()->push(command.release());
+    });
+    connect(document->model(), &HarnessModel::modulesChanged, this, &ConnectorPanel::refresh);
+    // The mate list names other connectors.
+    connect(document->model(), &HarnessModel::entityAdded, this, [this](EntityKind kind) {
+        if (kind == EntityKind::Connector)
+            refresh();
+    });
+    connect(document->model(), &HarnessModel::entityRemoved, this, [this](EntityKind kind) {
+        if (kind == EntityKind::Connector)
+            refresh();
+    });
     connect(m_gender, &QComboBox::activated, this, &ConnectorPanel::commitInfo);
     connect(m_factory, &QCheckBox::clicked, this, &ConnectorPanel::commitInfo);
     m_notes->onCommit = [this] { commitInfo(); };
@@ -733,8 +760,8 @@ ConnectorPanel::ConnectorPanel(Document *document, QWidget *parent)
     });
 
     HarnessModel *model = document->model();
-    connect(model, &HarnessModel::entityChanged, this, [this](EntityKind kind, const QString &id) {
-        if (kind == EntityKind::Connector && id == m_id)
+    connect(model, &HarnessModel::entityChanged, this, [this](EntityKind kind) {
+        if (kind == EntityKind::Connector) // its mate's label shows here too
             refresh();
     });
     connect(model, &HarnessModel::placementChanged, this, [this](const QString &key) {
@@ -765,6 +792,24 @@ void ConnectorPanel::refresh()
     m_strainRelief->setText(c->strainReliefPartNumber);
     m_description->setText(c->description);
     m_gender->setCurrentIndex(m_gender->findData(int(c->gender)));
+    const Harness &h = m_document->model()->harness();
+    fillModuleCombo(m_module, h, c->moduleId);
+    {
+        const QSignalBlocker block(m_mate);
+        m_mate->clear();
+        m_mate->addItem(tr("None"), QString());
+        for (const Connector &other : h.connectors) {
+            if (other.id != c->id)
+                m_mate->addItem(other.label.isEmpty() ? tr("(no label)") : other.label, other.id);
+        }
+        if (!c->mateId.isEmpty() && m_mate->findData(c->mateId) < 0)
+            m_mate->addItem(tr("(missing)"), c->mateId);
+        m_mate->setCurrentIndex(std::max(0, m_mate->findData(c->mateId)));
+    }
+    {
+        const QSignalBlocker block(m_panel);
+        m_panel->setText(c->panel);
+    }
     m_notes->setTextIfDifferent(c->notes);
     m_pinCount->setValue(int(c->pins.size()));
     const SchematicPlacement *p = m_document->model()->placement(m_id);
@@ -786,6 +831,8 @@ void ConnectorPanel::commitInfo()
     updated.description = m_description->text();
     updated.gender = Gender(m_gender->currentData().toInt());
     updated.factory = m_factory->isChecked();
+    updated.moduleId = m_module->currentData().toString();
+    updated.panel = m_panel->text().trimmed();
     updated.notes = m_notes->toPlainText();
     if (updated.partNumber.trimmed() != current->partNumber.trimmed()) {
         if (const ConnectorPart *housing = m_document->model()->library().connectorPart(updated.partNumber)) {

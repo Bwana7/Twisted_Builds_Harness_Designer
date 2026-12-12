@@ -656,6 +656,92 @@ std::vector<QString> cableRouteFix(const Harness &harness, const QString &cableI
     return fix;
 }
 
+namespace {
+
+void addModuleProblems(const Harness &harness, std::vector<Problem> &problems)
+{
+    auto moduleName = [&](const QString &id) {
+        const Module *m = findModule(harness, id);
+        return m && !m->name.isEmpty() ? m->name : id;
+    };
+    for (const Wire &w : harness.wires) {
+        if (!wireCrossesModules(harness, w))
+            continue;
+        problems.push_back({Problem::Kind::ModuleCrossing, w.id,
+                            Tr::tr("Wire %1 runs from module %2 to module %3. A wire stays in its module: "
+                                   "carry the circuit across on a bulkhead's mated pins.")
+                                .arg(describeWire(harness, w), moduleName(moduleOfEnd(harness, w.endA)),
+                                     moduleName(moduleOfEnd(harness, w.endB))),
+                            Problem::Severity::Error});
+    }
+    auto unknown = [&](const QString &itemId, const QString &moduleId, const QString &what) {
+        if (!moduleId.isEmpty() && !findModule(harness, moduleId)) {
+            problems.push_back({Problem::Kind::UnknownModule, itemId,
+                                Tr::tr("%1 names module \"%2\", which is not in the module list.").arg(what, moduleId)});
+        }
+    };
+    for (const Connector &c : harness.connectors)
+        unknown(c.id, c.moduleId, Tr::tr("Connector %1").arg(c.label));
+    for (const Splice &s : harness.splices)
+        unknown(s.id, s.moduleId, Tr::tr("Splice %1").arg(s.label));
+    for (const FreeEnd &f : harness.freeEnds)
+        unknown(f.id, f.moduleId, describeFreeEnd(f));
+}
+
+void addMateProblems(const Harness &harness, std::vector<Problem> &problems)
+{
+    auto find = [&](const QString &id) -> const Connector * {
+        for (const Connector &c : harness.connectors) {
+            if (c.id == id)
+                return &c;
+        }
+        return nullptr;
+    };
+    for (const Connector &c : harness.connectors) {
+        if (c.mateId.isEmpty())
+            continue;
+        auto error = [&](const QString &message) {
+            problems.push_back({Problem::Kind::MateMismatch, c.id, message, Problem::Severity::Error});
+        };
+        const Connector *mate = c.mateId == c.id ? nullptr : find(c.mateId);
+        if (!mate) {
+            error(Tr::tr("Connector %1 mates with a connector that is not in the harness.").arg(c.label));
+            continue;
+        }
+        if (mate->mateId != c.id) {
+            error(Tr::tr("Connector %1 mates with %2, but %2 does not mate with %1.").arg(c.label, mate->label));
+            continue;
+        }
+        // Each pair is checked once, from its first connector in model order.
+        if (mate < &c)
+            continue;
+        if (c.gender != Gender::None && c.gender == mate->gender) {
+            problems.push_back({Problem::Kind::MateMismatch, c.id,
+                                Tr::tr("Mated connectors %1 and %2 have the same gender.").arg(c.label, mate->label)});
+        }
+        if (c.pins.size() != mate->pins.size()) {
+            problems.push_back({Problem::Kind::MateMismatch, c.id,
+                                Tr::tr("Mated connectors %1 and %2 have different cavity counts (%3 and %4).")
+                                    .arg(c.label, mate->label)
+                                    .arg(c.pins.size())
+                                    .arg(mate->pins.size())});
+        }
+        for (const auto &[side, other] : {std::pair{&c, mate}, std::pair{mate, &c}}) {
+            QSet<QString> labels;
+            for (const Pin &p : other->pins)
+                labels.insert(p.label);
+            for (const Pin &p : side->pins) {
+                if (labels.contains(p.label) || wiresOnPins(harness, side->id, {p.id}).empty())
+                    continue;
+                error(Tr::tr("Pin %1 of %2 carries a wire but %3 has no cavity %1 to mate with it.")
+                          .arg(p.label, side->label, other->label));
+            }
+        }
+    }
+}
+
+} // namespace
+
 std::vector<Problem> findProblems(const Harness &harness, const Library &library)
 {
     std::vector<Problem> problems;
@@ -669,6 +755,8 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
                             Tr::tr("Wire %1 is not routed: %2.").arg(describeWire(harness, w), reason)});
     }
     addPartProblems(harness, library, problems);
+    addModuleProblems(harness, problems);
+    addMateProblems(harness, problems);
     QHash<QString, int> circuitUses;
     for (const Wire &w : harness.wires) {
         const QString id = w.circuitId.trimmed();

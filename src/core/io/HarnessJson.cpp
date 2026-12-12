@@ -298,6 +298,9 @@ Connector readConnector(ObjectReader r)
     c.backshellPartNumber = r.string("backshellPartNumber");
     c.strainReliefPartNumber = r.string("strainReliefPartNumber");
     c.factory = r.boolean("factory", false);
+    c.moduleId = r.string("module");
+    c.mateId = r.string("mateId");
+    c.panel = r.string("panel");
     const QJsonArray pins = r.array("pins");
     const QString pinsContext = r.context() + QStringLiteral(".pins");
     for (qsizetype i = 0; i < pins.size(); ++i) {
@@ -340,6 +343,8 @@ Wire readWire(ObjectReader r)
     w.factory = r.boolean("factory", false);
     w.leadA = r.enumValue("leadA", kWireLeads, WireLead::Auto);
     w.leadB = r.enumValue("leadB", kWireLeads, WireLead::Auto);
+    w.currentA = r.optionalNumber("currentA");
+    w.currentSource = r.string("currentSource");
     const QJsonArray route = r.array("routeSegmentIds");
     for (qsizetype i = 0; i < route.size(); ++i) {
         if (!route[i].isString())
@@ -381,6 +386,7 @@ Splice readSplice(ObjectReader r)
     s.label = r.string("label");
     s.partNumber = r.string("partNumber");
     s.symbol = r.enumValue("symbol", kSchematicSymbols, SchematicSymbol::None);
+    s.moduleId = r.string("module");
     s.extra = r.extra();
     return s;
 }
@@ -394,6 +400,7 @@ FreeEnd readFreeEnd(ObjectReader r)
     f.terminalPartNumber = r.string("terminalPartNumber");
     f.symbol = r.enumValue("symbol", kSchematicSymbols, SchematicSymbol::None);
     f.pairedCutId = r.string("pairedCutId");
+    f.moduleId = r.string("module");
     f.extra = r.extra();
     return f;
 }
@@ -545,6 +552,7 @@ void checkIntegrity(const Harness &h)
             fail(Tr::tr("Duplicate connector id \"%1\".").arg(c.id));
         pinsByConnector[c.id] = uniqueIds(c.pins, Tr::tr("pin"));
     }
+    uniqueIds(h.modules, Tr::tr("module"));
     const QSet<QString> splices = uniqueIds(h.splices, Tr::tr("splice"));
     const QSet<QString> freeEnds = uniqueIds(h.freeEnds, Tr::tr("free end"));
     for (const FreeEnd &f : h.freeEnds) {
@@ -663,6 +671,15 @@ void checkIntegrity(const Harness &h)
 
 // ---- writing --------------------------------------------------------------
 
+// Optional text keys: written only when set.
+void setOrRemove(QJsonObject &o, const QString &key, const QString &value)
+{
+    if (value.isEmpty())
+        o.remove(key);
+    else
+        o[key] = value;
+}
+
 QJsonObject writePin(const Pin &p)
 {
     QJsonObject o = p.extra;
@@ -693,6 +710,9 @@ QJsonObject writeConnector(const Connector &c)
         o[u"factory"] = true;
     else
         o.remove(u"factory");
+    setOrRemove(o, u"module"_s, c.moduleId);
+    setOrRemove(o, u"mateId"_s, c.mateId);
+    setOrRemove(o, u"panel"_s, c.panel);
     QJsonArray pins;
     for (const Pin &p : c.pins)
         pins.append(writePin(p));
@@ -739,6 +759,11 @@ QJsonObject writeWire(const Wire &w)
         o[u"factory"] = true;
     else
         o.remove(u"factory");
+    if (w.currentA)
+        o[u"currentA"] = *w.currentA;
+    else
+        o.remove(u"currentA");
+    setOrRemove(o, u"currentSource"_s, w.currentSource);
     for (auto [key, lead] : {std::pair{u"leadA"_s, w.leadA}, std::pair{u"leadB"_s, w.leadB}}) {
         if (lead == WireLead::Auto)
             o.remove(key);
@@ -792,6 +817,7 @@ QJsonObject writeSplice(const Splice &s)
     o[u"label"] = s.label;
     o[u"partNumber"] = s.partNumber;
     writeSymbol(o, s.symbol);
+    setOrRemove(o, u"module"_s, s.moduleId);
     return o;
 }
 
@@ -805,6 +831,7 @@ QJsonObject writeFreeEnd(const FreeEnd &f)
     writeSymbol(o, f.symbol);
     if (!f.pairedCutId.isEmpty())
         o[u"pairedCutId"] = f.pairedCutId;
+    setOrRemove(o, u"module"_s, f.moduleId);
     return o;
 }
 
@@ -1226,6 +1253,20 @@ ZipEntries serializeHarness(const Harness &h)
     harness[u"author"] = h.info.author;
     harness[u"units"] = unitsSymbol(h.info.units);
     harness[u"settings"] = writeSettings(h.settings);
+    if (h.modules.empty()) {
+        harness.remove(u"modules");
+    } else {
+        QJsonArray modules;
+        for (const Module &m : h.modules) {
+            QJsonObject o = m.extra;
+            o[u"id"] = m.id;
+            o[u"name"] = m.name;
+            setOrRemove(o, u"partNumber"_s, m.partNumber);
+            setOrRemove(o, u"notes"_s, m.notes);
+            modules.append(o);
+        }
+        harness[u"modules"] = modules;
+    }
     entries[QString(kHarnessEntry)] = QJsonDocument(harness).toJson(QJsonDocument::Indented);
 
     entries[QString(kConnectorsEntry)] = toJsonArrayBytes(h.connectors, writeConnector);
@@ -1295,6 +1336,15 @@ std::optional<Harness> deserializeHarness(const ZipEntries &entries, QString *er
             h.info.units = *parsed;
         }
         h.settings = readSettings(ObjectReader(r.object("settings"), QStringLiteral("settings")));
+        h.modules = readArray<Module>(r.array("modules"), QStringLiteral("harness.modules"), [](ObjectReader m) {
+            Module module;
+            module.id = m.id();
+            module.name = m.string("name");
+            module.partNumber = m.string("partNumber");
+            module.notes = m.string("notes");
+            module.extra = m.extra();
+            return module;
+        });
         h.extra = r.extra();
 
         h.connectors = readArray<Connector>(entryArray(entries, kConnectorsEntry),

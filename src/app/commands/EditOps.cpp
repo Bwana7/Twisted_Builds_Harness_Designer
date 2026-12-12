@@ -83,6 +83,18 @@ void unpairCuts(HarnessModel *model, const QSet<QString> &removedFreeEndIds, QUn
     }
 }
 
+// Connectors mated with connectors that are going away lose their mate.
+void unmateRemoved(HarnessModel *model, const QSet<QString> &removedConnectorIds, QUndoCommand *parent)
+{
+    for (const Connector &c : model->harness().connectors) {
+        if (c.mateId.isEmpty() || !removedConnectorIds.contains(c.mateId) || removedConnectorIds.contains(c.id))
+            continue;
+        Connector updated = c;
+        updated.mateId.clear();
+        new UpdateEntityCommand<Connector>(model, updated, {}, parent);
+    }
+}
+
 // Removes wires (ids in model order) and the cables `cableIds`. Other cables lose those
 // wires first, and a cable left with fewer than two conductors goes (pruneCables); on undo
 // the wires come back before their cables.
@@ -180,6 +192,7 @@ std::unique_ptr<QUndoCommand> removeItems(HarnessModel *model, const QSet<QStrin
     const std::vector<QString> wires = wiresRemovedWith(h, connectorIds, spliceIds, freeEndIds, wireIds);
     clearLayoutRefs(model, connectorIds + spliceIds + freeEndIds, macro.get());
     unpairCuts(model, freeEndIds, macro.get());
+    unmateRemoved(model, connectorIds, macro.get());
     removeWires(model, wires, macro.get(), cableIds);
     for (auto it = h.freeEnds.rbegin(); it != h.freeEnds.rend(); ++it) {
         if (freeEndIds.contains(it->id))
@@ -1277,6 +1290,118 @@ std::unique_ptr<QUndoCommand> removeFromSheet(HarnessModel *model, const QSet<QS
     if (placements.empty())
         return nullptr;
     return std::make_unique<SetPlacementsCommand>(model, placements, Tr::tr("Remove from sheet"));
+}
+
+std::unique_ptr<QUndoCommand> setMate(HarnessModel *model, const QString &connectorId, const QString &mateId)
+{
+    const Connector *self = model->find<Connector>(connectorId);
+    if (!self || self->mateId == mateId || mateId == connectorId)
+        return nullptr;
+    auto macro = std::make_unique<QUndoCommand>(
+        mateId.isEmpty() ? QCoreApplication::translate("tbh::app::EditOps", "Unmate connector")
+                         : QCoreApplication::translate("tbh::app::EditOps", "Mate connectors"));
+    std::map<QString, QString> mates; // connector id -> new mate id
+    auto letGo = [&](const QString &id) {
+        if (const Connector *c = model->find<Connector>(id); c && !c->mateId.isEmpty())
+            mates.emplace(c->mateId, QString()); // its old partner, unless set below
+    };
+    letGo(connectorId);
+    if (!mateId.isEmpty()) {
+        if (!model->find<Connector>(mateId))
+            return nullptr;
+        letGo(mateId);
+        mates[mateId] = connectorId;
+    }
+    mates[connectorId] = mateId;
+    for (const auto &[id, mate] : mates) {
+        const Connector *c = model->find<Connector>(id);
+        if (!c || c->mateId == mate)
+            continue;
+        Connector updated = *c;
+        updated.mateId = mate;
+        new UpdateEntityCommand<Connector>(model, updated, {}, macro.get());
+    }
+    return macro;
+}
+
+std::unique_ptr<QUndoCommand> setModule(HarnessModel *model, const QSet<QString> &connectorIds,
+                                        const QSet<QString> &spliceIds, const QSet<QString> &freeEndIds,
+                                        const QString &moduleId)
+{
+    auto macro = std::make_unique<QUndoCommand>(QCoreApplication::translate("tbh::app::EditOps", "Set module"));
+    const Harness &h = model->harness();
+    for (const Connector &c : h.connectors) {
+        if (connectorIds.contains(c.id) && c.moduleId != moduleId) {
+            Connector updated = c;
+            updated.moduleId = moduleId;
+            new UpdateEntityCommand<Connector>(model, updated, {}, macro.get());
+        }
+    }
+    for (const Splice &s : h.splices) {
+        if (spliceIds.contains(s.id) && s.moduleId != moduleId) {
+            Splice updated = s;
+            updated.moduleId = moduleId;
+            new UpdateEntityCommand<Splice>(model, updated, {}, macro.get());
+        }
+    }
+    for (const FreeEnd &f : h.freeEnds) {
+        if (freeEndIds.contains(f.id) && f.moduleId != moduleId) {
+            FreeEnd updated = f;
+            updated.moduleId = moduleId;
+            new UpdateEntityCommand<FreeEnd>(model, updated, {}, macro.get());
+        }
+    }
+    if (macro->childCount() == 0)
+        return nullptr;
+    return macro;
+}
+
+std::unique_ptr<QUndoCommand> removeModule(HarnessModel *model, const QString &moduleId)
+{
+    const Harness &h = model->harness();
+    const Module *module = findModule(h, moduleId);
+    if (!module)
+        return nullptr;
+    auto macro = std::make_unique<QUndoCommand>(
+        QCoreApplication::translate("tbh::app::EditOps", "Delete module %1").arg(module->name));
+    QSet<QString> connectors, splices, ends;
+    for (const Connector &c : h.connectors) {
+        if (c.moduleId == moduleId)
+            connectors.insert(c.id);
+    }
+    for (const Splice &s : h.splices) {
+        if (s.moduleId == moduleId)
+            splices.insert(s.id);
+    }
+    for (const FreeEnd &f : h.freeEnds) {
+        if (f.moduleId == moduleId)
+            ends.insert(f.id);
+    }
+    for (const Connector &c : h.connectors) {
+        if (connectors.contains(c.id)) {
+            Connector updated = c;
+            updated.moduleId.clear();
+            new UpdateEntityCommand<Connector>(model, updated, {}, macro.get());
+        }
+    }
+    for (const Splice &s : h.splices) {
+        if (splices.contains(s.id)) {
+            Splice updated = s;
+            updated.moduleId.clear();
+            new UpdateEntityCommand<Splice>(model, updated, {}, macro.get());
+        }
+    }
+    for (const FreeEnd &f : h.freeEnds) {
+        if (ends.contains(f.id)) {
+            FreeEnd updated = f;
+            updated.moduleId.clear();
+            new UpdateEntityCommand<FreeEnd>(model, updated, {}, macro.get());
+        }
+    }
+    std::vector<Module> modules = h.modules;
+    std::erase_if(modules, [&](const Module &m) { return m.id == moduleId; });
+    new SetModulesCommand(model, std::move(modules), {}, macro.get());
+    return macro;
 }
 
 } // namespace tbh::app

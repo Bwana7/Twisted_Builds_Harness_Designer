@@ -54,6 +54,17 @@ CircuitTextFill fillEmptyCircuitText(Harness &harness, const std::vector<QString
 CircuitTextFill renameCircuitText(Harness &harness, const std::vector<QString> &wireIds,
                                   const QString &oldText, const QString &newText);
 
+// The module with this id, or null.
+const Module *findModule(const Harness &harness, const QString &id);
+// Module id of the connector, splice or free end a wire end is on; empty = none or missing.
+QString moduleOfEnd(const Harness &harness, const WireEnd &end);
+// The module a wire belongs to: its ends' module when they agree or only one end has one;
+// empty when neither has one or they differ (see wireCrossesModules).
+QString moduleOfWire(const Harness &harness, const Wire &wire);
+// Both ends are in modules of the list, and not the same one (a missing module is reported
+// on its item instead).
+bool wireCrossesModules(const Harness &harness, const Wire &wire);
+
 // Cables a wire is in, as a conductor or as the shield, in model order.
 std::vector<const Cable *> cablesOfWire(const Harness &harness, const QString &wireId);
 // Keeps cables valid after wires went away: missing conductors are dropped, a missing shield

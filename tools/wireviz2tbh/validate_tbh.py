@@ -266,6 +266,10 @@ def validate(path) -> dict:
             g = R(r.obj("gauge"), f"wires[{i}].gauge")
             g.number("value"); g.enum("system", "gaugeSystem", "awg")
             r.optional_number("lengthOverrideMm")
+            amps = r.optional_number("currentA")
+            if amps is not None and amps < 0:
+                fail(f'wires[{i}]: "currentA" must not be negative')
+            r.string("currentSource")
             r.boolean("factory")
             r.enum("leadA", "lead", "auto"); r.enum("leadB", "lead", "auto")
             route = strings(r.array("routeSegmentIds"), f"wires[{i}].routeSegmentIds")

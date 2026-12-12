@@ -66,6 +66,19 @@ std::unique_ptr<QUndoCommand> addWire(HarnessModel *model, Wire wire, Placements
 std::unique_ptr<QUndoCommand> updateConnector(HarnessModel *model, const Connector &updated,
                                               const QString &text);
 
+// Mates `connectorId` with `mateId` (empty = unmate): both name each other, and connectors
+// they were mated with before are let go. Returns null if nothing changes.
+std::unique_ptr<QUndoCommand> setMate(HarnessModel *model, const QString &connectorId, const QString &mateId);
+
+// Puts the connectors, splices and free ends in module `moduleId` (empty = none). One undo
+// step; null if nothing changes.
+std::unique_ptr<QUndoCommand> setModule(HarnessModel *model, const QSet<QString> &connectorIds,
+                                        const QSet<QString> &spliceIds, const QSet<QString> &freeEndIds,
+                                        const QString &moduleId);
+
+// Deletes a module; its items stay, in no module.
+std::unique_ptr<QUndoCommand> removeModule(HarnessModel *model, const QString &moduleId);
+
 // Applies several wire updates as one undo step.
 std::unique_ptr<QUndoCommand> updateWires(HarnessModel *model, const std::vector<Wire> &wires,
                                           const QString &text);

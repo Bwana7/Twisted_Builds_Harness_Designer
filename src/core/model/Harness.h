@@ -73,6 +73,20 @@ struct Settings {
     bool operator==(const Settings &) const = default;
 };
 
+// One harness that is built and installed as a unit, with its own build print, BOM and
+// form board. A vehicle file holds several, joined at bulkhead connectors. Connectors,
+// splices and free ends name their module; a wire belongs to the module of its ends, so a
+// wire never runs between two modules (a bulkhead's mated pins carry the circuit across).
+struct Module {
+    QString id;
+    QString name; // e.g. "Engine", "Front body"
+    QString partNumber;
+    QString notes;
+    QJsonObject extra;
+
+    bool operator==(const Module &) const = default;
+};
+
 struct HarnessInfo {
     QString name;
     QString description;
@@ -110,6 +124,13 @@ struct Connector {
     QString backshellPartNumber;     // empty = none
     QString strainReliefPartNumber;  // e.g. the zip tie or clamp on the backshell; empty = none
     bool factory = false; // already exists (factory harness): drawn dimmed, not built or counted
+    QString moduleId; // Module::id; empty = none
+    // The connector this one mates with (both name each other): a bulkhead's other half, or
+    // any mated pair. Pins mate by label. Empty = none.
+    QString mateId;
+    // Bulkhead: the body panel this connector mounts through, e.g. "Firewall". Empty = not
+    // panel mounted.
+    QString panel;
     QJsonObject extra;
 
     bool operator==(const Connector &) const = default;
@@ -154,6 +175,10 @@ struct Wire {
     bool factory = false; // already exists (factory harness): drawn dimmed, not cut or counted
     WireLead leadA = WireLead::Auto; // splice/free end lead each end uses; ignored on pins
     WireLead leadB = WireLead::Auto;
+    // Design current: what the circuit draws, or its fuse rating; sizes bulkhead contacts.
+    // Unset = not known. currentSource says where it came from, e.g. "fuse F3" or a datasheet.
+    std::optional<double> currentA;
+    QString currentSource;
     QJsonObject extra;
 
     bool operator==(const Wire &) const = default;
@@ -190,6 +215,7 @@ struct Splice {
     QString label;
     QString partNumber;
     SchematicSymbol symbol = SchematicSymbol::None;
+    QString moduleId; // Module::id; empty = none
     QJsonObject extra;
 
     bool operator==(const Splice &) const = default;
@@ -206,6 +232,7 @@ struct FreeEnd {
     // Cut ends only: the other cut end of the same cut, which shares its point in the layout.
     // Empty = not known (cuts made before this was recorded).
     QString pairedCutId;
+    QString moduleId; // Module::id; empty = none
     QJsonObject extra;
 
     bool operator==(const FreeEnd &) const = default;
@@ -468,6 +495,7 @@ struct Library {
 struct Harness {
     HarnessInfo info;
     Settings settings;
+    std::vector<Module> modules; // harness.json "modules"; empty = one harness, no modules
     QDateTime createdAt; // UTC; invalid = set on first save
     std::vector<Connector> connectors;
     std::vector<Wire> wires;

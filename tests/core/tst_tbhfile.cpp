@@ -54,9 +54,15 @@ Harness sampleHarness()
     sensor.gender = Gender::Male;
     sensor.pins.push_back(Pin{u"s-p1"_s, u"+"_s, u"5V"_s, {}, u"SEAL-1"_s, false, {}, u"note"_s, {}});
     sensor.factory = true;
+    sensor.moduleId = u"m-engine"_s;
+    sensor.mateId = u"c-ecu"_s;
+    sensor.panel = u"Firewall"_s;
+    ecu.mateId = u"c-sensor"_s;
     h.connectors = {ecu, sensor};
+    h.modules = {Module{u"m-engine"_s, u"Engine"_s, u"ENG-1"_s, u"rear compartment"_s, {}},
+                 Module{u"m-body"_s, u"Body"_s, {}, {}, {}}};
 
-    h.splices.push_back(Splice{u"sp1"_s, u"S1"_s, u"SPL-1"_s, SchematicSymbol::Power, {}});
+    h.splices.push_back(Splice{u"sp1"_s, u"S1"_s, u"SPL-1"_s, SchematicSymbol::Power, u"m-body"_s});
 
     Wire pinToPin;
     pinToPin.id = u"w1"_s;
@@ -69,6 +75,8 @@ Harness sampleHarness()
     pinToPin.lengthOverrideMm = 1234.5;
     pinToPin.routeSegmentIds = {u"seg1"_s};
     pinToPin.circuitId = u"C007"_s;
+    pinToPin.currentA = 7.5;
+    pinToPin.currentSource = u"fuse F3"_s;
 
     Wire toSplice;
     toSplice.id = u"w2"_s;
@@ -99,6 +107,7 @@ Harness sampleHarness()
     h.cables = {cable};
     h.freeEnds = {FreeEnd{u"fe-ring"_s, FreeEndKind::RingTerminal, u"GND"_s, u"RING-M6"_s, SchematicSymbol::Ground},
                   FreeEnd{u"fe-cut"_s, FreeEndKind::Cut, {}, {}, {}}};
+    h.freeEnds[0].moduleId = u"m-body"_s;
 
     h.layoutNodes = {
         LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"c-ecu"_s, QPointF(0, 0), {}},
@@ -214,6 +223,36 @@ private slots:
         QVERIFY(loaded->schematic == original.schematic);
         QVERIFY(loaded->bomExtras == original.bomExtras);
         QVERIFY(*loaded == original);
+    }
+
+    void modulesAndBulkheadFieldsAreWrittenOnlyWhenSet()
+    {
+        const QString file = path(u"modules.tbh"_s);
+        QVERIFY(io::writeTbhFile(file, sampleHarness(), nullptr));
+        const io::ZipEntries entries = readRaw(file);
+        const QJsonObject harness = QJsonDocument::fromJson(entries.at(QString(io::kHarnessEntry))).object();
+        const QJsonArray modules = harness.value(u"modules").toArray();
+        QCOMPARE(modules.size(), 2);
+        QCOMPARE(modules[0].toObject().value(u"name").toString(), u"Engine"_s);
+        QVERIFY(!modules[1].toObject().contains(u"partNumber")); // empty: not written
+        const QJsonArray connectors = QJsonDocument::fromJson(entries.at(QString(io::kConnectorsEntry))).array();
+        const QJsonObject ecu = connectors[0].toObject();
+        const QJsonObject sensor = connectors[1].toObject();
+        QVERIFY(!ecu.contains(u"module") && !ecu.contains(u"panel"));
+        QCOMPARE(ecu.value(u"mateId").toString(), u"c-sensor"_s);
+        QCOMPARE(sensor.value(u"module").toString(), u"m-engine"_s);
+        QCOMPARE(sensor.value(u"panel").toString(), u"Firewall"_s);
+        const QJsonArray wires = QJsonDocument::fromJson(entries.at(QString(io::kWiresEntry))).array();
+        QCOMPARE(wires[0].toObject().value(u"currentA").toDouble(), 7.5);
+        QCOMPARE(wires[0].toObject().value(u"currentSource").toString(), u"fuse F3"_s);
+        QVERIFY(!wires[1].toObject().contains(u"currentA"));
+        QVERIFY(!wires[1].toObject().contains(u"currentSource"));
+
+        // A file without modules has none, and writes no "modules" key.
+        Harness plain = sampleHarness();
+        plain.modules.clear();
+        QVERIFY(io::writeTbhFile(file, plain, nullptr));
+        QVERIFY(!QJsonDocument::fromJson(readRaw(file).at(QString(io::kHarnessEntry))).object().contains(u"modules"));
     }
 
     void manifestContents()

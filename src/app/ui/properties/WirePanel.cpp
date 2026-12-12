@@ -95,6 +95,18 @@ WirePanel::WirePanel(Document *document, QWidget *parent)
     form->addRow(tr("Cut length:"), m_length);
     form->addRow(m_lengthDetail);
     form->addRow(tr("Length override:"), row(m_lengthOverride, m_overrideUnits));
+    m_current = new QLineEdit(this);
+    m_current->setAccessibleName(tr("Design current in amps"));
+    m_current->setValidator(new QDoubleValidator(0, 10000, 2, m_current));
+    m_current->setToolTip(tr("What the circuit draws, or its fuse rating, in amps. Bulkhead contacts are "
+                             "sized from it. Empty = not known."));
+    m_currentSource = new QLineEdit(this);
+    m_currentSource->setAccessibleName(tr("Where the current comes from"));
+    m_currentSource->setPlaceholderText(tr("e.g. fuse F3, or the datasheet"));
+    auto *currentLabel = new QLabel(tr("C&urrent:"), this); // a row holding a layout gets no buddy
+    currentLabel->setBuddy(m_current);
+    form->addRow(currentLabel, row(m_current, new QLabel(tr("A"), this)));
+    form->addRow(tr("Current source:"), m_currentSource);
     m_factory->setToolTip(tr("Part of the existing (factory) harness: drawn dashed, and left out of "
                              "the BOM, cut list and pinouts. Right-click a wire to cut it for an add-on."));
     form->addRow(m_factory);
@@ -165,6 +177,22 @@ WirePanel::WirePanel(Document *document, QWidget *parent)
         if (!text.isEmpty())
             mm = unitsToMm(QLocale().toDouble(text), m_document->model()->harness().info.units);
         apply([&](Wire &w) { w.lengthOverrideMm = mm; }, tr("Set length override"));
+    });
+
+    connect(m_current, &QLineEdit::editingFinished, this, [this] {
+        const QString text = m_current->text().trimmed();
+        if (text.isEmpty() && m_current->placeholderText() == tr("(multiple)"))
+            return; // left the mixed values alone
+        std::optional<double> amps;
+        if (!text.isEmpty())
+            amps = QLocale().toDouble(text);
+        apply([&](Wire &w) { w.currentA = amps; }, tr("Set current"));
+    });
+    connect(m_currentSource, &QLineEdit::editingFinished, this, [this] {
+        const QString text = m_currentSource->text().trimmed();
+        if (text.isEmpty() && m_currentSource->placeholderText() == tr("(multiple)"))
+            return;
+        apply([&](Wire &w) { w.currentSource = text; }, tr("Set current source"));
     });
 
     connect(m_factory, &QCheckBox::clicked, this, [this](bool on) {
@@ -310,6 +338,24 @@ void WirePanel::refresh()
     }
 
     {
+        const QSignalBlocker block1(m_current), block2(m_currentSource);
+        if (same([](const Wire &w) { return w.currentA; })) {
+            m_current->setText(first.currentA ? QLocale().toString(*first.currentA, 'g', 6) : QString());
+            m_current->setPlaceholderText(tr("not known"));
+        } else {
+            m_current->clear();
+            m_current->setPlaceholderText(tr("(multiple)"));
+        }
+        if (same([](const Wire &w) { return w.currentSource; })) {
+            m_currentSource->setText(first.currentSource);
+            m_currentSource->setPlaceholderText(tr("e.g. fuse F3, or the datasheet"));
+        } else {
+            m_currentSource->clear();
+            m_currentSource->setPlaceholderText(tr("(multiple)"));
+        }
+    }
+
+    {
         const QSignalBlocker block(m_factory);
         if (same([](const Wire &w) { return w.factory; })) {
             m_factory->setTristate(false);
@@ -401,6 +447,11 @@ FreeEndEditor::FreeEndEditor(Document *document, QWidget *parent)
     form->addRow(tr("Terminal P/N:"), m_terminal);
     form->addRow(tr("Label:"), m_label);
     form->addRow(tr("Symbol:"), m_symbol);
+    m_module = new QComboBox(this);
+    m_module->setAccessibleName(tr("Module"));
+    form->addRow(tr("Module:"), m_module);
+    connect(m_module, &QComboBox::activated, this, &FreeEndEditor::commit);
+    connect(document->model(), &HarnessModel::modulesChanged, this, &FreeEndEditor::refresh);
     connect(m_kind, &QComboBox::activated, this, &FreeEndEditor::commit);
     connect(m_symbol, &QComboBox::activated, this, &FreeEndEditor::commit);
     connect(m_terminal, &QLineEdit::editingFinished, this, &FreeEndEditor::commit);
@@ -427,6 +478,7 @@ void FreeEndEditor::refresh()
     m_terminal->setText(f->terminalPartNumber);
     m_label->setText(f->label);
     m_symbol->setCurrentIndex(m_symbol->findData(int(f->symbol)));
+    fillModuleCombo(m_module, m_document->model()->harness(), f->moduleId);
 }
 
 void FreeEndEditor::commit()
@@ -439,6 +491,7 @@ void FreeEndEditor::commit()
     updated.terminalPartNumber = m_terminal->text();
     updated.label = m_label->text();
     updated.symbol = SchematicSymbol(m_symbol->currentData().toInt());
+    updated.moduleId = m_module->currentData().toString();
     if (auto command = updateFreeEnd(m_document->model(), updated, tr("Edit free end")))
         m_document->undoStack()->push(command.release());
 }
@@ -456,6 +509,10 @@ SplicePanel::SplicePanel(Document *document, QWidget *parent)
     form->addRow(tr("&Label:"), m_label);
     form->addRow(tr("&Part number:"), m_partNumber);
     form->addRow(tr("S&ymbol:"), m_symbol);
+    m_module = new QComboBox(this);
+    form->addRow(tr("Mod&ule:"), m_module);
+    connect(m_module, &QComboBox::activated, this, &SplicePanel::commit);
+    connect(document->model(), &HarnessModel::modulesChanged, this, &SplicePanel::refresh);
     connect(m_symbol, &QComboBox::activated, this, &SplicePanel::commit);
     connect(m_label, &QLineEdit::editingFinished, this, &SplicePanel::commit);
     connect(m_partNumber, &QLineEdit::editingFinished, this, &SplicePanel::commit);
@@ -480,6 +537,7 @@ void SplicePanel::refresh()
     m_label->setText(s->label);
     m_partNumber->setText(s->partNumber);
     m_symbol->setCurrentIndex(m_symbol->findData(int(s->symbol)));
+    fillModuleCombo(m_module, m_document->model()->harness(), s->moduleId);
 }
 
 void SplicePanel::commit()
@@ -491,6 +549,7 @@ void SplicePanel::commit()
     updated.label = m_label->text();
     updated.partNumber = m_partNumber->text();
     updated.symbol = SchematicSymbol(m_symbol->currentData().toInt());
+    updated.moduleId = m_module->currentData().toString();
     if (updated != *current)
         m_document->undoStack()->push(
             new UpdateEntityCommand<Splice>(m_document->model(), updated, tr("Edit splice")));

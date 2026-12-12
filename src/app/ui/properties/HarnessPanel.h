@@ -11,6 +11,8 @@ class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
+class QTableWidget;
 
 namespace tbh::app {
 
@@ -30,6 +32,8 @@ private:
     void refresh();
     void commitInfo();
     void commitSettings();
+    void refreshModules();
+    void commitModules();
 
     Document *m_document;
     QLineEdit *m_name;
@@ -49,6 +53,8 @@ private:
     QDoubleSpinBox *m_sleevingMargin;
     std::map<EndType, QLineEdit *> m_allowances;
     std::vector<QLabel *> m_unitLabels;
+    QTableWidget *m_modules = nullptr; // name, part number
+    QPushButton *m_removeModule = nullptr;
 };
 
 } // namespace tbh::app

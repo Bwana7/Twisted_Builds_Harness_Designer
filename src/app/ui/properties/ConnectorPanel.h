@@ -113,6 +113,9 @@ private:
     QCheckBox *m_factory;
     QLineEdit *m_description;
     QComboBox *m_gender;
+    QComboBox *m_module = nullptr;
+    QLineEdit *m_panel = nullptr;
+    QComboBox *m_mate = nullptr;
     CommitTextEdit *m_notes;
     QSpinBox *m_pinCount;
     QCheckBox *m_collapsed;

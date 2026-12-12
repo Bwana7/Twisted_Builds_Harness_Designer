@@ -549,4 +549,50 @@ QString wireEndItemId(const WireEnd &end)
     return std::get<FreeEndRef>(end).freeEndId;
 }
 
+const Module *findModule(const Harness &harness, const QString &id)
+{
+    if (id.isEmpty())
+        return nullptr;
+    const auto it = std::find_if(harness.modules.begin(), harness.modules.end(),
+                                 [&](const Module &m) { return m.id == id; });
+    return it == harness.modules.end() ? nullptr : &*it;
+}
+
+QString moduleOfEnd(const Harness &harness, const WireEnd &end)
+{
+    if (const auto *pin = std::get_if<PinRef>(&end)) {
+        for (const Connector &c : harness.connectors) {
+            if (c.id == pin->connectorId)
+                return c.moduleId;
+        }
+    } else if (const auto *splice = std::get_if<SpliceRef>(&end)) {
+        for (const Splice &s : harness.splices) {
+            if (s.id == splice->spliceId)
+                return s.moduleId;
+        }
+    } else if (const auto *free = std::get_if<FreeEndRef>(&end)) {
+        if (const FreeEnd *f = findFreeEnd(harness, free->freeEndId))
+            return f->moduleId;
+    }
+    return {};
+}
+
+QString moduleOfWire(const Harness &harness, const Wire &wire)
+{
+    const QString a = moduleOfEnd(harness, wire.endA);
+    const QString b = moduleOfEnd(harness, wire.endB);
+    if (a.isEmpty())
+        return b;
+    if (b.isEmpty() || a == b)
+        return a;
+    return {};
+}
+
+bool wireCrossesModules(const Harness &harness, const Wire &wire)
+{
+    const QString a = moduleOfEnd(harness, wire.endA);
+    const QString b = moduleOfEnd(harness, wire.endB);
+    return a != b && findModule(harness, a) && findModule(harness, b);
+}
+
 } // namespace tbh

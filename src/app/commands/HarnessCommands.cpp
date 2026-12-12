@@ -64,4 +64,23 @@ void SetSheetsCommand::undo()
     m_model->setSheets(m_old);
 }
 
+SetModulesCommand::SetModulesCommand(HarnessModel *model, std::vector<Module> newModules,
+                                     const QString &text, QUndoCommand *parent)
+    : QUndoCommand(text, parent)
+    , m_model(model)
+    , m_old(model->harness().modules)
+    , m_new(std::move(newModules))
+{
+}
+
+void SetModulesCommand::redo()
+{
+    m_model->setModules(m_new);
+}
+
+void SetModulesCommand::undo()
+{
+    m_model->setModules(m_old);
+}
+
 } // namespace tbh::app

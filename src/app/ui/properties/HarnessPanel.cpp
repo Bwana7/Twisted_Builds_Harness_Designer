@@ -2,6 +2,7 @@
 #include "ui/properties/HarnessPanel.h"
 
 #include "Document.h"
+#include "commands/EditOps.h"
 #include "commands/HarnessCommands.h"
 #include "ui/Format.h"
 #include "ui/UnitsCombo.h"
@@ -11,6 +12,9 @@
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QHeaderView>
+#include <QPushButton>
+#include <QTableWidget>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -104,8 +108,54 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     bomForm->addRow(tr("Bundle packing factor:"), m_packing);
     bomForm->addRow(tr("Sleeving size margin:"), m_sleevingMargin);
 
+    auto *modules = new QGroupBox(tr("Modules"), this);
+    modules->setToolTip(tr("Harnesses built and installed as units, joined at bulkhead connectors. Each "
+                           "connector, splice and flying lead names its module in its properties."));
+    m_modules = new QTableWidget(0, 2, this);
+    m_modules->setHorizontalHeaderLabels({tr("Name"), tr("Part number")});
+    m_modules->horizontalHeader()->setStretchLastSection(true);
+    m_modules->verticalHeader()->hide();
+    m_modules->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_modules->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_modules->setAccessibleName(tr("Modules"));
+    m_modules->setMinimumHeight(120);
+    m_modules->setMaximumHeight(170);
+    auto *addModule = new QPushButton(tr("Add module"), this);
+    m_removeModule = new QPushButton(tr("Delete module"), this);
+    m_removeModule->setToolTip(tr("Its connectors, splices and leads stay, in no module."));
+    auto *moduleButtons = new QHBoxLayout;
+    moduleButtons->addWidget(addModule);
+    moduleButtons->addWidget(m_removeModule);
+    moduleButtons->addStretch();
+    auto *modulesLayout = new QVBoxLayout(modules);
+    modulesLayout->addWidget(m_modules);
+    modulesLayout->addLayout(moduleButtons);
+    connect(m_modules, &QTableWidget::itemChanged, this, &HarnessPanel::commitModules);
+    connect(m_modules, &QTableWidget::itemSelectionChanged, this,
+            [this] { m_removeModule->setEnabled(m_modules->currentRow() >= 0); });
+    connect(addModule, &QPushButton::clicked, this, [this] {
+        HarnessModel *model = m_document->model();
+        std::vector<Module> list = model->harness().modules;
+        Module m;
+        m.id = newId();
+        m.name = tr("Module %1").arg(list.size() + 1);
+        list.push_back(m);
+        m_document->undoStack()->push(new SetModulesCommand(model, std::move(list), tr("Add module")));
+        m_modules->setCurrentCell(m_modules->rowCount() - 1, 0);
+        m_modules->editItem(m_modules->item(m_modules->rowCount() - 1, 0));
+    });
+    connect(m_removeModule, &QPushButton::clicked, this, [this] {
+        const int row = m_modules->currentRow();
+        const auto &list = m_document->model()->harness().modules;
+        if (row < 0 || row >= int(list.size()))
+            return;
+        if (auto command = removeModule(m_document->model(), list[size_t(row)].id))
+            m_document->undoStack()->push(command.release());
+    });
+
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(info);
+    layout->addWidget(modules);
     layout->addWidget(lengths);
     layout->addWidget(allowances);
     layout->addWidget(bom);
@@ -124,7 +174,10 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     connect(model, &HarnessModel::harnessReset, this, &HarnessPanel::refresh);
     connect(model, &HarnessModel::infoChanged, this, &HarnessPanel::refresh);
     connect(model, &HarnessModel::settingsChanged, this, &HarnessPanel::refresh);
+    connect(model, &HarnessModel::harnessReset, this, &HarnessPanel::refreshModules);
+    connect(model, &HarnessModel::modulesChanged, this, &HarnessPanel::refreshModules);
     refresh();
+    refreshModules();
 }
 
 void HarnessPanel::refresh()
@@ -220,6 +273,35 @@ void HarnessPanel::commitSettings()
     }
     if (s != current)
         m_document->undoStack()->push(new SetHarnessSettingsCommand(model, std::move(s)));
+}
+
+void HarnessPanel::refreshModules()
+{
+    const auto &list = m_document->model()->harness().modules;
+    const QSignalBlocker block(m_modules);
+    const int row = m_modules->currentRow();
+    m_modules->setRowCount(int(list.size()));
+    for (int i = 0; i < int(list.size()); ++i) {
+        m_modules->setItem(i, 0, new QTableWidgetItem(list[size_t(i)].name));
+        m_modules->setItem(i, 1, new QTableWidgetItem(list[size_t(i)].partNumber));
+    }
+    if (row >= 0 && row < m_modules->rowCount())
+        m_modules->setCurrentCell(row, 0);
+    m_removeModule->setEnabled(m_modules->currentRow() >= 0);
+}
+
+void HarnessPanel::commitModules()
+{
+    HarnessModel *model = m_document->model();
+    std::vector<Module> list = model->harness().modules;
+    for (int i = 0; i < int(list.size()) && i < m_modules->rowCount(); ++i) {
+        if (const QTableWidgetItem *name = m_modules->item(i, 0))
+            list[size_t(i)].name = name->text().trimmed();
+        if (const QTableWidgetItem *part = m_modules->item(i, 1))
+            list[size_t(i)].partNumber = part->text().trimmed();
+    }
+    if (list != model->harness().modules)
+        m_document->undoStack()->push(new SetModulesCommand(model, std::move(list), tr("Edit module")));
 }
 
 } // namespace tbh::app

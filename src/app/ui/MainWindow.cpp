@@ -140,6 +140,7 @@ MainWindow::MainWindow(Theme *theme, QWidget *parent)
     HarnessModel *model = m_document->model();
     connect(model, &HarnessModel::harnessReset, this, &MainWindow::refreshProjectTree);
     connect(model, &HarnessModel::infoChanged, this, &MainWindow::refreshProjectTree);
+    connect(model, &HarnessModel::modulesChanged, this, &MainWindow::refreshProjectTree);
     connect(model, &HarnessModel::entityAdded, this, &MainWindow::refreshProjectTree);
     connect(model, &HarnessModel::entityRemoved, this, &MainWindow::refreshProjectTree);
     connect(model, &HarnessModel::entityChanged, this, [this](EntityKind kind) {
@@ -370,8 +371,18 @@ void MainWindow::createDocks()
                             selection.connectors.insert(id);
                         else
                             selection.freeEnds.insert(id);
+                    } else if (kind == calc::Problem::Kind::MateMismatch) {
+                        selection.connectors.insert(id);
+                    } else if (kind == calc::Problem::Kind::UnknownModule) {
+                        if (m_document->model()->find<Connector>(id))
+                            selection.connectors.insert(id);
+                        else if (m_document->model()->find<Splice>(id))
+                            selection.splices.insert(id);
+                        else
+                            selection.freeEnds.insert(id);
                     } else if (kind == calc::Problem::Kind::UnroutedWire
-                               || kind == calc::Problem::Kind::DuplicateCircuitId) {
+                               || kind == calc::Problem::Kind::DuplicateCircuitId
+                               || kind == calc::Problem::Kind::ModuleCrossing) {
                         selection.wires.insert(id);
                     } else if (kind == calc::Problem::Kind::CableSplit
                                || kind == calc::Problem::Kind::CableWithoutDiameter
@@ -987,8 +998,9 @@ void MainWindow::rebuildRecentMenu()
 }
 
 namespace {
-constexpr int kKindRole = Qt::UserRole; // "connectors", "splices", "freeEnds", "wires"
+constexpr int kKindRole = Qt::UserRole; // "modules", "connectors", "splices", "freeEnds", "wires"
 constexpr int kIdRole = Qt::UserRole + 1; // the item's id; empty on a group
+const QString kNoModule = u"<none>"_s; // Modules group: the items in no module
 } // namespace
 
 void MainWindow::refreshProjectTree()
@@ -1018,6 +1030,31 @@ void MainWindow::refreshProjectTree()
         item->setData(0, kIdRole, id);
     };
 
+    if (!h.modules.empty()) {
+        QTreeWidgetItem *modules = group(u"modules"_s, tr("Modules (%1)").arg(h.modules.size()));
+        auto count = [&](const QString &moduleId) {
+            int n = 0;
+            for (const Connector &c : h.connectors)
+                n += c.moduleId == moduleId;
+            for (const Splice &s : h.splices)
+                n += s.moduleId == moduleId;
+            for (const FreeEnd &f : h.freeEnds)
+                n += f.moduleId == moduleId;
+            return n;
+        };
+        for (const Module &m : h.modules)
+            entry(modules, tr("%1 - %n item(s)", nullptr, count(m.id)).arg(m.name.isEmpty() ? tr("(unnamed)") : m.name),
+                  m.id);
+        int loose = 0;
+        for (const Connector &c : h.connectors)
+            loose += !findModule(h, c.moduleId);
+        for (const Splice &s : h.splices)
+            loose += !findModule(h, s.moduleId);
+        for (const FreeEnd &f : h.freeEnds)
+            loose += !findModule(h, f.moduleId);
+        if (loose > 0)
+            entry(modules, tr("In no module - %n item(s)", nullptr, loose), kNoModule);
+    }
     QTreeWidgetItem *connectors = group(u"connectors"_s, tr("Connectors (%1)").arg(h.connectors.size()));
     for (const Connector &c : h.connectors)
         entry(connectors, tr("%1 - %n pin(s)", nullptr, int(c.pins.size())).arg(c.label), c.id);
@@ -1053,11 +1090,38 @@ void MainWindow::locateProjectItem(QTreeWidgetItem *item)
     const QString id = item->data(0, kIdRole).toString();
     const Harness &h = m_document->model()->harness();
     Selection selection;
+    if (kind == u"modules"_s) {
+        // A module: its connectors, splices, leads and wires; the group: every module's.
+        auto inScope = [&](const QString &moduleId) {
+            if (id.isEmpty())
+                return findModule(h, moduleId) != nullptr;
+            return id == kNoModule ? !findModule(h, moduleId) : moduleId == id;
+        };
+        for (const Connector &c : h.connectors) {
+            if (inScope(c.moduleId))
+                selection.connectors.insert(c.id);
+        }
+        for (const Splice &s : h.splices) {
+            if (inScope(s.moduleId))
+                selection.splices.insert(s.id);
+        }
+        for (const FreeEnd &f : h.freeEnds) {
+            if (inScope(f.moduleId))
+                selection.freeEnds.insert(f.id);
+        }
+        for (const Wire &w : h.wires) {
+            const QString wireModule = moduleOfWire(h, w);
+            if (!wireCrossesModules(h, w) && inScope(wireModule))
+                selection.wires.insert(w.id);
+        }
+    }
     QSet<QString> *set = kind == u"connectors"_s ? &selection.connectors
                          : kind == u"splices"_s  ? &selection.splices
                          : kind == u"freeEnds"_s ? &selection.freeEnds
                                                  : &selection.wires;
-    if (!id.isEmpty()) {
+    if (kind == u"modules"_s) {
+        // selected above
+    } else if (!id.isEmpty()) {
         set->insert(id);
     } else if (set == &selection.connectors) {
         for (const Connector &c : h.connectors)

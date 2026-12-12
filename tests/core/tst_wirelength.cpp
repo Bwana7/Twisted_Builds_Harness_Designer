@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SampleHarness.h"
 #include "calc/WireLength.h"
+#include "model/Queries.h"
 
 #include <QTest>
 
@@ -473,6 +474,59 @@ private slots:
             if (p.kind == Problem::Kind::SegmentWithoutLength)
                 QCOMPARE(p.severity, Problem::Severity::Incomplete);
         }
+    }
+
+    void modulesAndMates()
+    {
+        // sample(): w1 and w4 run ECU to SENSOR, w5 ECU to LAMP, w2/w3 ECU to splice to lead.
+        Harness h = sample();
+        h.modules = {Module{u"eng"_s, u"Engine"_s, {}, {}, {}}, Module{u"body"_s, u"Body"_s, {}, {}, {}}};
+        h.connectors[0].moduleId = u"eng"_s; // ECU
+        h.connectors[1].moduleId = u"body"_s; // SENSOR: w1 and w4 now cross
+        h.connectors[2].moduleId = u"gone"_s; // LAMP names a missing module
+        auto of = [&](Problem::Kind kind) {
+            std::vector<Problem> found;
+            for (const Problem &p : findProblems(h, h.library)) {
+                if (p.kind == kind)
+                    found.push_back(p);
+            }
+            return found;
+        };
+        const auto crossing = of(Problem::Kind::ModuleCrossing);
+        QCOMPARE(crossing.size(), size_t(2));
+        QCOMPARE(crossing[0].itemId, u"w1"_s);
+        QCOMPARE(crossing[0].severity, Problem::Severity::Error);
+        QVERIFY2(crossing[0].message.contains(u"Engine"_s) && crossing[0].message.contains(u"Body"_s),
+                 qPrintable(crossing[0].message));
+        const auto unknown = of(Problem::Kind::UnknownModule);
+        QCOMPARE(unknown.size(), size_t(1));
+        QCOMPARE(unknown[0].itemId, u"lamp"_s);
+        // w5 runs from ECU (Engine) to LAMP (missing module): not a crossing, the missing
+        // module is reported instead. Splice and lead have no module: w2/w3 stay in Engine.
+        QCOMPARE(moduleOfWire(h, h.wires[1]), u"eng"_s);
+        QCOMPARE(moduleOfWire(h, h.wires[2]), QString());
+
+        // Mates: one-sided, then mutual with a wired pin that has no partner.
+        h.connectors[2].moduleId.clear();
+        h.connectors[1].mateId = u"lamp"_s;
+        auto mates = of(Problem::Kind::MateMismatch);
+        QCOMPARE(mates.size(), size_t(1));
+        QCOMPARE(mates[0].severity, Problem::Severity::Error);
+        QVERIFY(mates[0].message.contains(u"does not mate"_s));
+        h.connectors[2].mateId = u"sensor"_s; // LAMP has pin 1 only; SENSOR pin 2 carries w4
+        h.connectors[1].gender = Gender::Male;
+        h.connectors[2].gender = Gender::Male;
+        mates = of(Problem::Kind::MateMismatch);
+        QCOMPARE(mates.size(), size_t(3)); // same gender, cavity count, SENSOR 2 unmatched
+        int errors = 0;
+        for (const Problem &p : mates)
+            errors += p.severity == Problem::Severity::Error;
+        QCOMPARE(errors, 1);
+        h.connectors[2].gender = Gender::Female;
+        h.wires.erase(h.wires.begin() + 3); // w4 gone: SENSOR 2 is a spare
+        QCOMPARE(of(Problem::Kind::MateMismatch).size(), size_t(1)); // the cavity count only
+        h.connectors[1].mateId = u"sensor"_s; // mated to itself
+        QCOMPARE(of(Problem::Kind::MateMismatch).size(), size_t(2)); // itself, LAMP one-sided
     }
 
     void duplicateCircuitIds()

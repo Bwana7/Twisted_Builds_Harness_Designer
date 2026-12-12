@@ -54,7 +54,10 @@ by `pn:` on the WireViz part, which the bridge stores as `partRef` in the `.tbh`
 Harness Designer keeps on save).
 
 Each load's datasheet current is traced from its pins through splices to its source (relay output,
-ECU 5 V reference) and its return (ECU output or ground), and summed per wire. Rules:
+ECU 5 V reference) and its return (ECU output or ground), and summed per wire. With
+`--write-currents` that sum is stored on each wire in the `.tbh` (`currentA`, with `currentSource`
+naming the loads and any without datasheet current), where Harness Designer shows it and sizes
+bulkhead contacts from it; wires with no datasheet load get none. Rules:
 
 | Rule | Checks | Basis |
 |---|---|---|

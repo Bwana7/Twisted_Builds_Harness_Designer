@@ -37,6 +37,23 @@ private:
     Settings m_new;
 };
 
+// Replaces the module list (see Module). Use EditOps::removeModule to delete one, which
+// also takes its items out of it.
+class SetModulesCommand : public QUndoCommand
+{
+public:
+    SetModulesCommand(HarnessModel *model, std::vector<Module> newModules, const QString &text,
+                      QUndoCommand *parent = nullptr);
+
+    void redo() override;
+    void undo() override;
+
+private:
+    HarnessModel *m_model;
+    std::vector<Module> m_old;
+    std::vector<Module> m_new;
+};
+
 // Replaces the schematic sheet list. Use the sheet builders in EditOps, which keep items
 // on their sheets when the list changes.
 class SetSheetsCommand : public QUndoCommand

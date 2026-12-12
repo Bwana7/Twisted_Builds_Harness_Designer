@@ -512,6 +512,69 @@ private slots:
         QVERIFY(doc.model()->harness().info == after);
     }
 
+    void modulesAndMates()
+    {
+        Document doc;
+        Harness h;
+        for (const QString id : {u"a"_s, u"b"_s, u"c"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            c.pins = {Pin{id + u"1"_s, u"1"_s, {}, {}, {}, false, {}, {}, {}}};
+            h.connectors.push_back(c);
+        }
+        Splice sp;
+        sp.id = u"sp"_s;
+        h.splices = {sp};
+        h.modules = {Module{u"m1"_s, u"Engine"_s, {}, {}, {}}, Module{u"m2"_s, u"Body"_s, {}, {}, {}}};
+        doc.model()->reset(h);
+        HarnessModel *model = doc.model();
+        auto mateOf = [&](const QString &id) { return model->find<Connector>(id)->mateId; };
+
+        // A mates with B: both name each other.
+        doc.undoStack()->push(setMate(model, u"a"_s, u"b"_s).release());
+        QCOMPARE(mateOf(u"a"_s), u"b"_s);
+        QCOMPARE(mateOf(u"b"_s), u"a"_s);
+        QVERIFY(!setMate(model, u"a"_s, u"b"_s)); // no change
+        QVERIFY(!setMate(model, u"a"_s, u"a"_s)); // not with itself
+        // C takes B: A is let go. One undo step puts it back.
+        doc.undoStack()->push(setMate(model, u"c"_s, u"b"_s).release());
+        QCOMPARE(mateOf(u"a"_s), QString());
+        QCOMPARE(mateOf(u"b"_s), u"c"_s);
+        QCOMPARE(mateOf(u"c"_s), u"b"_s);
+        doc.undoStack()->undo();
+        QCOMPARE(mateOf(u"a"_s), u"b"_s);
+        QCOMPARE(mateOf(u"c"_s), QString());
+        // Deleting B lets A go; a copy of A alone comes without a mate, a copy of both mated.
+        doc.undoStack()->push(removeItems(model, {u"b"_s}, {}, {}, {}).release());
+        QCOMPARE(mateOf(u"a"_s), QString());
+        doc.undoStack()->undo();
+        QCOMPARE(mateOf(u"a"_s), u"b"_s);
+        Harness alone = extractFragment(model->harness(), {u"a"_s}, {}, {});
+        assignNewIds(alone);
+        QCOMPARE(alone.connectors.front().mateId, QString());
+        Harness pair = extractFragment(model->harness(), {u"a"_s, u"b"_s}, {}, {});
+        assignNewIds(pair);
+        QCOMPARE(pair.connectors[0].mateId, pair.connectors[1].id);
+        QCOMPARE(pair.connectors[1].mateId, pair.connectors[0].id);
+        doc.undoStack()->push(setMate(model, u"b"_s, {}).release()); // unmate
+        QCOMPARE(mateOf(u"a"_s), QString());
+        QCOMPARE(mateOf(u"b"_s), QString());
+
+        // Modules: set on several items at once, then delete a module.
+        doc.undoStack()->push(setModule(model, {u"a"_s, u"b"_s}, {u"sp"_s}, {}, u"m1"_s).release());
+        QCOMPARE(model->find<Connector>(u"b"_s)->moduleId, u"m1"_s);
+        QCOMPARE(model->find<Splice>(u"sp"_s)->moduleId, u"m1"_s);
+        QVERIFY(!setModule(model, {u"a"_s}, {}, {}, u"m1"_s)); // already there
+        doc.undoStack()->push(removeModule(model, u"m1"_s).release());
+        QCOMPARE(model->harness().modules.size(), size_t(1));
+        QCOMPARE(model->find<Connector>(u"a"_s)->moduleId, QString());
+        QCOMPARE(model->find<Splice>(u"sp"_s)->moduleId, QString());
+        doc.undoStack()->undo();
+        QCOMPARE(model->harness().modules.size(), size_t(2));
+        QCOMPARE(model->find<Connector>(u"a"_s)->moduleId, u"m1"_s);
+    }
+
     void documentSaveOpenClearsHistory()
     {
         QTemporaryDir dir;

@@ -114,6 +114,22 @@
             <numerusform>%1 - %n pins</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <location filename="../src/app/ui/MainWindow.cpp" line="1030"/>
+        <source>%1 - %n item(s)</source>
+        <translation>
+            <numerusform>%1 - %n item</numerusform>
+            <numerusform>%1 - %n items</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <location filename="../src/app/ui/MainWindow.cpp" line="1039"/>
+        <source>In no module - %n item(s)</source>
+        <translation>
+            <numerusform>In no module - %n item</numerusform>
+            <numerusform>In no module - %n items</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>tbh::app::PinPatternDialog</name>

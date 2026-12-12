@@ -893,6 +893,37 @@ def contributors_for(h, node, contributors):
     return out
 
 
+def write_currents(tbh: Path, wire_rows: list) -> int:
+    """Store each wire's design current in the .tbh (wires.json currentA/currentSource), so
+    Harness Designer can size bulkhead contacts. A wire gets one only when loads with
+    datasheet current pass through it; loads without one are named in the source. Other
+    wires lose any value an earlier run wrote. Returns the number of wires given a current."""
+    rows = {r["id"]: r for r in wire_rows}
+    with zipfile.ZipFile(tbh) as z:
+        entries = {n: z.read(n) for n in z.namelist()}
+    wires = json.loads(entries["wires.json"])
+    given = 0
+    for w in wires:
+        r = rows.get(w["id"])
+        w.pop("currentA", None)
+        w.pop("currentSource", None)
+        if not r or not r["contributors"]:
+            continue
+        source = "checks: " + ", ".join(r["contributors"])
+        if r["unknown_loads"]:
+            source += "; no datasheet current for " + ", ".join(sorted(r["unknown_loads"]))
+        w["currentA"] = r["current_a"]
+        w["currentSource"] = source
+        given += 1
+    entries["wires.json"] = (json.dumps(wires, indent=4, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    tmp = tbh.with_suffix(tbh.suffix + ".tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries.items():
+            z.writestr(name, data)
+    tmp.replace(tbh)
+    return given
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("tbh", type=Path)
@@ -901,12 +932,17 @@ def main(argv=None) -> int:
     ap.add_argument("--tables", type=Path, default=HERE / "tables.yml")
     ap.add_argument("-o", "--output", type=Path, required=True)
     ap.add_argument("--strict", action="store_true", help="exit 1 when there are errors")
+    ap.add_argument("--write-currents", action="store_true",
+                    help="store each wire's design current in the .tbh for Harness Designer")
     args = ap.parse_args(argv)
     lib = yaml.safe_load(args.parts.read_text())
     tables = yaml.safe_load(args.tables.read_text())
     design = yaml.safe_load(args.design.read_text())
     result = run(Harness(args.tbh, lib), tables, design)
     args.output.write_text(json.dumps(result, indent=2))
+    if args.write_currents:
+        n = write_currents(args.tbh, result["wires"])
+        print(f"{args.tbh}: design current stored on {n} wires")
     s = result["summary"]
     print(f"{args.output}: " + ", ".join(f"{s.get(k, 0)} {k}" for k in ("error", "warning", "advice", "info", "ok")))
     for f in result["findings"]:
