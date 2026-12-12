@@ -69,6 +69,7 @@ def test_baseline():
     assert not [f for f in r["findings"] if f["severity"] == "error"], "baseline should have no errors"
     assert len(hits(r, "CABLE-ROUTE", "ok")) == 2
     assert hits(r, "SENSOR-RETURN", "ok")
+    assert hits(r, "SHORT", "ok") and hits(r, "WIRE-COLOR", "ok")
     pump = next(w for w in r["wires"] if w["name"] == "Fuel pump +12")
     assert pump["current_a"] == 9.28, pump          # TI data, 60 psi row (next at/above 58), max column
 
@@ -186,6 +187,37 @@ def test_fan_out_within_limit_passes():
     assert not [f for f in r["findings"] if f["rule"] == "CABLE-ROUTE" and f["severity"] != "ok"], \
         [f["title"] for f in r["findings"] if f["rule"] == "CABLE-ROUTE"]
     assert len(hits(r, "CABLE-ROUTE", "ok")) == 2
+
+
+def test_dead_short_caught():
+    # The ECU power grounds landed on the EFI +12 splice instead of the engine ground eyelet.
+    def edit(d):
+        replace(d / "03_power_grounds.yml", "    - W_ECUGND: [1, 2, 3, 4, 5]\n    - G_ENG",
+                "    - W_ECUGND: [1, 2, 3, 4, 5]\n    - SP_EFI12")
+    r = build(edit)
+    errs = hits(r, "SHORT", "error")
+    assert errs and errs[0]["title"] == "Dead short: PDM:R1-OUT is wired to ECU-MAIN:15", errs
+    assert "through ECU +12, EFI +12" in errs[0]["detail"], errs[0]["detail"]
+
+
+def test_red_ground_wire_caught():
+    def edit(d):
+        replace(d / "common.yml", "    colors: [BK, BK, BK, BK, BK]\n    wirelabels: [ECU power ground",
+                "    colors: [RD, BK, BK, BK, BK]\n    wirelabels: [ECU power ground")
+    r = build(edit)
+    errs = hits(r, "WIRE-COLOR", "error")
+    assert len(errs) == 1 and "RED on the ground net" in errs[0]["title"], errs
+
+
+def test_schematic_lines_clear():
+    # No wire drawn through another item, and no line touching or overlying a line of a
+    # different net: a +12 V run drawn through a ground eyelet reads as a dead short.
+    out = subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", EXAMPLE / "common.yml",
+                          *[EXAMPLE / s for s in SHEETS], "-t", EXAMPLE / "topology.yml",
+                          "-o", Path(tempfile.mkdtemp()) / "h.tbh"],
+                         check=True, capture_output=True, text=True).stdout
+    line = next(l for l in out.splitlines() if "wire runs placed" in l)
+    assert "crossing other items: 0 " in line and line.endswith("touching another net: 0"), line
 
 
 def main():

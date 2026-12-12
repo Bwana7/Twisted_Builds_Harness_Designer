@@ -16,6 +16,12 @@ fuses:
 
 allow_calculated: false         # datasheet values only
 
+# Shop wire-colour convention, by base colour (Harness Designer colour codes). WIRE-COLOR
+# flags a ground colour on a +12 V net or a supply colour on a ground net. Edit to suit.
+color_convention:
+  supply: [RED]
+  ground: [BLK]
+
 # Longest untwisted run allowed past a twisted/shielded cable's breakout, in mm, checked by
 # CABLE-ROUTE once the stub lengths are entered. Deliberately not set: VERIFY a value against
 # a named source (IPC/WHMA-A-620 for the build class, or the ECU or sensor maker's wiring

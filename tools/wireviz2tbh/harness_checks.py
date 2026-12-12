@@ -453,6 +453,69 @@ def run(h: Harness, tables: dict, design: dict) -> dict:
             f"{cb['label']}: shield drained at {h.name(e)}" + ("" if at_ecu else " (not an ECU ground pin)"),
             "", [sw["name"]])
 
+    # ---- rule: no supply net touches ground, and wire colours follow the shop convention
+    # A net is everything joined by wires: shared pins, splices and free ends. A net holding
+    # both a +12 V / 5 V source or load feed and a ground is a dead short (or a reversed load).
+    POSITIVE = {"relay_output", "supply", "power_in", "vref_out", "sensor_supply"}
+    NEGATIVE = GROUND_ROLES | {"sensor_ground", "sensor_return", "power_return"}
+    parent = {}
+
+    def root(n):
+        parent.setdefault(n, n)
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
+    for w in h.wires:
+        parent[root(h.node(w["endA"]))] = root(h.node(w["endB"]))
+    nets = defaultdict(lambda: {"nodes": set(), "wires": []})
+    for w in h.wires:
+        net = nets[root(h.node(w["endA"]))]
+        net["nodes"].update((h.node(w["endA"]), h.node(w["endB"])))
+        net["wires"].append(w)
+    shorts = 0
+    convention = design.get("color_convention") or {}
+    supply_bases = set(convention.get("supply", []))
+    ground_bases = set(convention.get("ground", []))
+    miscolored = []
+    for net in nets.values():
+        roles = {n: h.role(n) for n in net["nodes"]}
+        rank = {"relay_output": 0, "vref_out": 1, "power_in": 2, "supply": 3, "sensor_supply": 4}
+        pos = [h.name(n) for n, r in sorted(roles.items(), key=lambda kv: (rank.get(kv[1], 9), h.name(kv[0])))
+               if r in POSITIVE]
+        neg = sorted(h.name(n) for n, r in roles.items() if r in NEGATIVE)
+        if pos and neg:
+            shorts += 1
+            via = sorted(h.name(n) for n in net["nodes"] if n[0] == "splice")
+            add("SHORT", "error", f"Dead short: {pos[0]} is wired to {neg[0]}",
+                f"This net joins a supply ({', '.join(pos)}) to ground ({', '.join(neg)})"
+                + (f" through {', '.join(via)}" if via else "")
+                + ". Find the wire that lands on the wrong pin, splice or eyelet.",
+                sorted({w["name"] for w in net["wires"]}))
+            continue
+        kind = "supply" if any(r in {"relay_output", "supply", "power_in"} for r in roles.values()) else \
+            "ground" if neg else None
+        for w in net["wires"]:
+            base = w.get("baseColor", "")
+            if kind == "supply" and base in ground_bases:
+                miscolored.append((w, f"{base} on the +12 V net of {pos[0]}"))
+            elif kind == "ground" and base in supply_bases:
+                miscolored.append((w, f"{base} on the ground net of {neg[0]}"))
+    if not shorts:
+        add("SHORT", "ok", f"No net joins a supply to ground ({len(nets)} nets checked)", "")
+    if convention:
+        for w, why in miscolored:
+            add("WIRE-COLOR", "error", f"{w['name']}: {why}",
+                "A supply colour on a ground wire (or the reverse) invites a miswire at the bench. "
+                "Change the colour, or the connection if the colour is right.", [w["name"]],
+                "Shop colour convention (design.yml color_convention)")
+        if not miscolored:
+            add("WIRE-COLOR", "ok", "Supply and ground wires follow the colour convention",
+                f"supply: {', '.join(sorted(supply_bases))}; ground: {', '.join(sorted(ground_bases))}")
+    else:
+        add("WIRE-COLOR", "info", "No colour convention set (design.yml color_convention)", "")
+
     # ---- rule: sensor returns go to the ECU sensor ground only
     bad, good = [], 0
     for n in load_nodes:
