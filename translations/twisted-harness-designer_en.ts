@@ -116,6 +116,17 @@
     </message>
 </context>
 <context>
+    <name>tbh::app::ProblemsPanel</name>
+    <message numerus="yes">
+        <location filename="../src/app/ui/ProblemsPanel.cpp" line="142"/>
+        <source>Route the cable&apos;s wires together (clears %n manual route(s))</source>
+        <translation>
+            <numerusform>Route the cable&apos;s wires together (clears %n manual route)</numerusform>
+            <numerusform>Route the cable&apos;s wires together (clears %n manual routes)</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>tbh::app::PropertiesPanel</name>
     <message numerus="yes">
         <location filename="../src/app/ui/properties/PropertiesPanel.cpp" line="53"/>

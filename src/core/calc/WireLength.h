@@ -42,7 +42,11 @@ public:
     // Node referencing the wire end, or empty.
     QString nodeForEnd(const Wire &wire, bool endB) const;
     // Manual override if set (validated), else the shortest path by entered length.
-    // Layouts are normally trees, where the path is unique.
+    // Layouts are normally trees, where the path is unique. A twisted or shielded cable is
+    // routed as one unit: its first conductor with a good route leads, and the other
+    // conductors and the shield (without manual routes of their own) take the path that
+    // stays on the lead's run as far as their ends allow, so automatic routing never splits
+    // the cable.
     Route route(const Wire &wire) const;
     double segmentLengthMm(const QString &segmentId) const { return m_lengths.value(segmentId); }
     // The two nodes of a segment (empty if there is no such segment).
@@ -57,17 +61,25 @@ private:
         QString segmentId;
         QString otherNode;
     };
-    Route shortestPath(const QString &from, const QString &to) const;
+    // `preferred`: segments that cost nothing, so the path keeps to them (a cable's run).
+    Route shortestPath(const QString &from, const QString &to, const QSet<QString> *preferred = nullptr) const;
+    // The route without following a cable: the manual override or the shortest path.
+    Route ownRoute(const Wire &wire) const;
     // Dijkstra on entered lengths from `from`, stopping once `to` (if given) is reached.
-    // `previous` maps a node to the node and segment it is reached from.
+    // `previous` maps a node to the node and segment it is reached from. With `preferred`,
+    // those segments cost 0 and every other one a hair more than its length.
     QHash<QString, double> search(const QString &from, const QString &to,
-                                  QHash<QString, std::pair<QString, QString>> *previous) const;
+                                  QHash<QString, std::pair<QString, QString>> *previous,
+                                  const QSet<QString> *preferred = nullptr) const;
     bool isPath(const std::vector<QString> &segmentIds, const QString &from, const QString &to) const;
 
     QHash<QString, std::vector<Edge>> m_adjacency;
     QHash<QString, std::pair<QString, QString>> m_segmentNodes;
     QHash<QString, double> m_lengths;
     QHash<QString, QString> m_nodeByRef;
+    // Twisted or shielded cables: their conductors, then the shield, in order.
+    std::vector<std::vector<Wire>> m_cables;
+    QHash<QString, size_t> m_cableOfWire; // wire id -> index in m_cables
 };
 
 // Rounds up to a multiple of `increment` (no rounding if increment <= 0). Values within
@@ -199,5 +211,12 @@ struct Problem
 // untwisted; incomplete while a breakout segment has no length, an error over
 // Settings::maxUntwistedMm, a warning with no limit set.
 std::vector<Problem> findProblems(const Harness &harness, const Library &library);
+
+// The fix for a CableSplit problem that manual routes cause: the wires of `cableId` (its
+// conductors and shield) whose manual routes to clear, after which LayoutGraph routes the
+// cable as one unit. Empty when the cable has no CableSplit problem, has no manual routes,
+// or clearing them does not remove the problem (an early breakout is fixed in the layout:
+// move the breakout or the splice).
+std::vector<QString> cableRouteFix(const Harness &harness, const QString &cableId);
 
 } // namespace tbh::calc

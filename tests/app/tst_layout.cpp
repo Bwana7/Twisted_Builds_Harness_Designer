@@ -1618,6 +1618,54 @@ private slots:
         QVERIFY(panel.item(0)->text().contains(u"LAMP"_s));
     }
 
+    // A wire of a twisted cable routed round a detour by hand splits the cable; the
+    // Problems line's fix clears that manual route in one undo step.
+    void problemsPanelFixesCableSplit()
+    {
+        Document document;
+        ProblemsPanel panel(&document);
+        QSignalSpy count(&panel, &ProblemsPanel::countChanged);
+        Harness h;
+        h.connectors = {connector(u"a"_s, 3), connector(u"b"_s, 3)};
+        h.wires = {wire(u"w1"_s, PinRef{u"a"_s, u"a1"_s}, PinRef{u"b"_s, u"b1"_s}),
+                   wire(u"w2"_s, PinRef{u"a"_s, u"a2"_s}, PinRef{u"b"_s, u"b2"_s}),
+                   wire(u"w3"_s, PinRef{u"a"_s, u"a3"_s}, PinRef{u"b"_s, u"b3"_s})};
+        h.wires[2].routeSegmentIds = {u"s1"_s, u"d1"_s, u"d2"_s, u"s3"_s};
+        auto node = [](const QString &id, LayoutNodeType type, const QString &ref, QPointF at) {
+            return LayoutNode{id, type, ref, at, {}};
+        };
+        auto segment = [](const QString &id, const QString &a, const QString &b) {
+            return LayoutSegment{id, a, b, 100, {}, {}, SleevingCoverage::Full, std::nullopt, {}};
+        };
+        h.layoutNodes = {node(u"na"_s, LayoutNodeType::Connector, u"a"_s, {0, 0}),
+                         node(u"m1"_s, LayoutNodeType::Branch, {}, {100, 0}),
+                         node(u"m2"_s, LayoutNodeType::Branch, {}, {200, 0}),
+                         node(u"nb"_s, LayoutNodeType::Connector, u"b"_s, {300, 0}),
+                         node(u"x"_s, LayoutNodeType::Branch, {}, {150, 80})};
+        h.layoutSegments = {segment(u"s1"_s, u"na"_s, u"m1"_s), segment(u"s2"_s, u"m1"_s, u"m2"_s),
+                            segment(u"s3"_s, u"m2"_s, u"nb"_s), segment(u"d1"_s, u"m1"_s, u"x"_s),
+                            segment(u"d2"_s, u"x"_s, u"m2"_s)};
+        Cable tp;
+        tp.id = u"tp"_s;
+        tp.label = u"TP"_s;
+        tp.wireIds = {u"w1"_s, u"w2"_s, u"w3"_s};
+        h.cables = {tp};
+        document.model()->reset(h);
+        QVERIFY(count.wait(1000));
+        int row = -1;
+        for (int i = 0; i < panel.count(); ++i) {
+            if (!panel.fixFor(i).isEmpty())
+                row = i;
+        }
+        QVERIFY(row >= 0);
+        QCOMPARE(row, 0); // an error: listed first
+        QCOMPARE(panel.fixFor(row), QStringList{u"w3"_s});
+        QVERIFY(panel.applyFix(row));
+        QVERIFY(document.model()->find<Wire>(u"w3"_s)->routeSegmentIds.empty());
+        document.undoStack()->undo();
+        QCOMPARE(document.model()->find<Wire>(u"w3"_s)->routeSegmentIds.size(), size_t(4));
+    }
+
     // M3 acceptance: clicking a wire in the schematic shows its explained length.
     void clickingWireShowsLength()
     {

@@ -2,12 +2,17 @@
 #include "ui/ProblemsPanel.h"
 
 #include "Document.h"
+#include "commands/EntityCommands.h"
 
-#include <QStyle>
+#include <QContextMenuEvent>
+#include <QMenu>
 #include <QStringList>
+#include <QStyle>
+#include <QTimer>
+#include <QUndoStack>
 
 #include <algorithm>
-#include <QTimer>
+#include <memory>
 
 namespace tbh::app {
 
@@ -84,9 +89,61 @@ void ProblemsPanel::refresh()
         auto *item = new QListWidgetItem(iconFor(p.severity), text, this);
         item->setData(Qt::UserRole, int(p.kind));
         item->setData(Qt::UserRole + 1, ids);
+        if (p.kind == Problem::Kind::CableSplit) {
+            QStringList fix;
+            for (const QString &id : calc::cableRouteFix(m_document->model()->harness(), p.itemId))
+                fix << id;
+            item->setData(Qt::UserRole + 2, fix);
+            if (!fix.isEmpty())
+                item->setToolTip(tr("Right-click to route the cable's wires together."));
+        }
     }
     emit countChanged(int(problems.size()));
     emit summaryChanged(counts[0], counts[1], counts[2]);
+}
+
+QStringList ProblemsPanel::fixFor(int row) const
+{
+    const QListWidgetItem *it = item(row);
+    return it ? it->data(Qt::UserRole + 2).toStringList() : QStringList();
+}
+
+bool ProblemsPanel::applyFix(int row)
+{
+    const QStringList ids = fixFor(row);
+    if (ids.isEmpty())
+        return false;
+    HarnessModel *model = m_document->model();
+    auto macro = std::make_unique<QUndoCommand>(tr("Route cable wires together"));
+    for (const QString &id : ids) {
+        const Wire *w = model->find<Wire>(id);
+        if (!w)
+            continue;
+        Wire updated = *w;
+        updated.routeSegmentIds.clear();
+        new UpdateEntityCommand<Wire>(model, updated, {}, macro.get());
+    }
+    if (macro->childCount() == 0)
+        return false;
+    m_document->undoStack()->push(macro.release());
+    return true;
+}
+
+void ProblemsPanel::contextMenuEvent(QContextMenuEvent *event)
+{
+    const QListWidgetItem *clicked = itemAt(event->pos());
+    if (!clicked || calc::Problem::Kind(clicked->data(Qt::UserRole).toInt()) != calc::Problem::Kind::CableSplit)
+        return;
+    const int row = this->row(clicked);
+    const QStringList ids = fixFor(row);
+    QMenu menu(this);
+    QAction *fix = ids.isEmpty()
+                       ? menu.addAction(tr("No automatic fix: move the breakout or the splice in the layout"))
+                       : menu.addAction(tr("Route the cable's wires together (clears %n manual route(s))", nullptr,
+                                           int(ids.size())));
+    fix->setEnabled(!ids.isEmpty());
+    if (menu.exec(event->globalPos()) == fix)
+        applyFix(row);
 }
 
 } // namespace tbh::app

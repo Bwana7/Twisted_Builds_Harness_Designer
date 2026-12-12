@@ -404,6 +404,65 @@ private slots:
         QVERIFY(!found[0].message.contains(u"A : 1"_s)); // not the two that stay together
     }
 
+    // The loop of cableSplitsMidRun: s2 (100 mm) or d1 + d2 (200 mm) between m1 and m2.
+    static Harness loopHarness()
+    {
+        Harness h;
+        h.connectors = {connector(u"a"_s, 3), connector(u"b"_s, 3)};
+        h.wires = {wire(u"w1"_s, PinRef{u"a"_s, u"a1"_s}, PinRef{u"b"_s, u"b1"_s}),
+                   wire(u"w2"_s, PinRef{u"a"_s, u"a2"_s}, PinRef{u"b"_s, u"b2"_s}),
+                   wire(u"w3"_s, PinRef{u"a"_s, u"a3"_s}, PinRef{u"b"_s, u"b3"_s})};
+        h.layoutNodes = {node(u"na"_s, LayoutNodeType::Connector, u"a"_s), node(u"m1"_s, LayoutNodeType::Branch, {}),
+                         node(u"m2"_s, LayoutNodeType::Branch, {}), node(u"nb"_s, LayoutNodeType::Connector, u"b"_s),
+                         node(u"x"_s, LayoutNodeType::Branch, {})};
+        h.layoutSegments = {segment(u"s1"_s, u"na"_s, u"m1"_s, 100), segment(u"s2"_s, u"m1"_s, u"m2"_s, 100),
+                            segment(u"s3"_s, u"m2"_s, u"nb"_s, 100), segment(u"d1"_s, u"m1"_s, u"x"_s, 100),
+                            segment(u"d2"_s, u"x"_s, u"m2"_s, 100)};
+        h.cables = {cable(u"tp"_s, u"TP"_s, {u"w1"_s, u"w2"_s, u"w3"_s})};
+        return h;
+    }
+
+    // The lead (w1) is routed round the detour by hand; w2 and w3 follow it rather than taking
+    // their own shortest path, so the cable stays whole.
+    void cableFollowsItsLead()
+    {
+        Harness h = loopHarness();
+        h.wires[0].routeSegmentIds = {u"s1"_s, u"d1"_s, u"d2"_s, u"s3"_s};
+        const LayoutGraph g(h);
+        const std::vector<QString> detour{u"s1"_s, u"d1"_s, u"d2"_s, u"s3"_s};
+        QCOMPARE(g.route(wireById(h, u"w2"_s)).segmentIds, detour);
+        QCOMPARE(g.route(wireById(h, u"w3"_s)).segmentIds, detour);
+        for (const Problem &p : findProblems(h, h.library))
+            QVERIFY(p.kind != Problem::Kind::CableSplit);
+        // Not in a cable, w2 would take the short way.
+        h.cables.clear();
+        QCOMPARE(LayoutGraph(h).route(wireById(h, u"w2"_s)).segmentIds,
+                 (std::vector<QString>{u"s1"_s, u"s2"_s, u"s3"_s}));
+        // With every length still unknown (0), a follower keeps to the lead's run, not a tie.
+        h = loopHarness();
+        h.wires[0].routeSegmentIds = detour;
+        for (LayoutSegment &s : h.layoutSegments)
+            s.lengthMm = 0;
+        QCOMPARE(LayoutGraph(h).route(wireById(h, u"w2"_s)).segmentIds, detour);
+    }
+
+    void cableRouteFixClearsStrayManualRoutes()
+    {
+        Harness h = loopHarness();
+        h.wires[2].routeSegmentIds = {u"s1"_s, u"d1"_s, u"d2"_s, u"s3"_s}; // w3 strays by hand
+        QCOMPARE(cableRouteFix(h, u"tp"_s), (std::vector<QString>{u"w3"_s}));
+        h.wires[2].routeSegmentIds.clear();
+        QVERIFY(cableRouteFix(h, u"tp"_s).empty()); // nothing left to fix
+        for (const Problem &p : findProblems(h, h.library))
+            QVERIFY(p.kind != Problem::Kind::CableSplit);
+        // An early breakout is a layout matter: no routing fix.
+        Harness early = sample();
+        early.connectors[0] = connector(u"ecu"_s, 6);
+        early.wires.push_back(wire(u"w6"_s, PinRef{u"ecu"_s, u"ecu5"_s}, FreeEndRef{u"fl"_s}));
+        early.cables = {cable(u"tp"_s, u"TP"_s, {u"w1"_s, u"w6"_s})};
+        QVERIFY(cableRouteFix(early, u"tp"_s).empty());
+    }
+
     void problemSeverities()
     {
         Harness h = sample();

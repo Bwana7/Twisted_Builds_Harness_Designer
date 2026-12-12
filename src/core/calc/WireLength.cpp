@@ -75,6 +75,23 @@ LayoutGraph::LayoutGraph(const Harness &harness)
         m_segmentNodes.insert(s.id, {s.nodeA, s.nodeB});
         m_lengths.insert(s.id, s.lengthMm);
     }
+    for (const Cable &c : harness.cables) {
+        if (!c.twisted && !c.shielded())
+            continue;
+        std::vector<Wire> wires;
+        std::vector<QString> ids = c.wireIds;
+        if (c.shielded())
+            ids.push_back(c.shieldWireId);
+        for (const QString &id : ids) {
+            const auto it = std::find_if(harness.wires.begin(), harness.wires.end(),
+                                         [&](const Wire &w) { return w.id == id; });
+            if (it != harness.wires.end())
+                wires.push_back(*it);
+        }
+        for (const Wire &w : wires)
+            m_cableOfWire.insert(w.id, m_cables.size());
+        m_cables.push_back(std::move(wires));
+    }
 }
 
 QString LayoutGraph::nodeForEnd(const Wire &wire, bool endB) const
@@ -83,6 +100,37 @@ QString LayoutGraph::nodeForEnd(const Wire &wire, bool endB) const
 }
 
 Route LayoutGraph::route(const Wire &wire) const
+{
+    const QString from = nodeForEnd(wire, false);
+    const QString to = nodeForEnd(wire, true);
+    if (from.isEmpty())
+        return {RouteStatus::EndANotInLayout, {}};
+    if (to.isEmpty())
+        return {RouteStatus::EndBNotInLayout, {}};
+    if (!wire.routeSegmentIds.empty()) {
+        if (!isPath(wire.routeSegmentIds, from, to))
+            return {RouteStatus::InvalidOverride, {}};
+        return {RouteStatus::Ok, wire.routeSegmentIds};
+    }
+    const auto cable = m_cableOfWire.constFind(wire.id);
+    if (cable != m_cableOfWire.cend()) {
+        // The first conductor with a good route leads; this wire follows its run.
+        for (const Wire &lead : m_cables[*cable]) {
+            if (lead.id == wire.id)
+                break; // this wire leads
+            const Route run = ownRoute(lead);
+            if (run.status != RouteStatus::Ok)
+                continue;
+            if (run.segmentIds.empty())
+                break;
+            const QSet<QString> preferred(run.segmentIds.begin(), run.segmentIds.end());
+            return shortestPath(from, to, &preferred);
+        }
+    }
+    return shortestPath(from, to);
+}
+
+Route LayoutGraph::ownRoute(const Wire &wire) const
 {
     const QString from = nodeForEnd(wire, false);
     const QString to = nodeForEnd(wire, true);
@@ -116,8 +164,12 @@ bool LayoutGraph::isPath(const std::vector<QString> &segmentIds, const QString &
 }
 
 QHash<QString, double> LayoutGraph::search(const QString &from, const QString &to,
-                                          QHash<QString, std::pair<QString, QString>> *previous) const
+                                          QHash<QString, std::pair<QString, QString>> *previous,
+                                          const QSet<QString> *preferred) const
 {
+    // Off the preferred run every segment costs a hair more than its length, so with lengths
+    // still unknown (0) the path keeps to the run rather than tying with a way round it.
+    constexpr double kOffRun = 1e-3; // mm
     QHash<QString, double> distance;
     using Item = std::pair<double, QString>;
     std::priority_queue<Item, std::vector<Item>, std::greater<>> queue;
@@ -131,7 +183,10 @@ QHash<QString, double> LayoutGraph::search(const QString &from, const QString &t
         if (!to.isEmpty() && node == to)
             break;
         for (const Edge &edge : m_adjacency.value(node)) {
-            const double next = d + std::max(0.0, m_lengths.value(edge.segmentId));
+            const double step = !preferred                              ? std::max(0.0, m_lengths.value(edge.segmentId))
+                                : preferred->contains(edge.segmentId) ? 0.0
+                                                                      : std::max(0.0, m_lengths.value(edge.segmentId)) + kOffRun;
+            const double next = d + step;
             if (next < distance.value(edge.otherNode, std::numeric_limits<double>::infinity())) {
                 distance.insert(edge.otherNode, next);
                 if (previous)
@@ -148,12 +203,12 @@ QHash<QString, double> LayoutGraph::distancesFrom(const QString &from) const
     return search(from, {}, nullptr);
 }
 
-Route LayoutGraph::shortestPath(const QString &from, const QString &to) const
+Route LayoutGraph::shortestPath(const QString &from, const QString &to, const QSet<QString> *preferred) const
 {
     if (from == to)
         return {RouteStatus::Ok, {}};
     QHash<QString, std::pair<QString, QString>> previous; // node -> (prev node, segment)
-    search(from, to, &previous);
+    search(from, to, &previous, preferred);
     if (!previous.contains(to))
         return {RouteStatus::NoPath, {}};
     std::vector<QString> segments;
@@ -570,6 +625,36 @@ void addCableRunProblems(const Harness &harness, const LayoutGraph &graph, const
 }
 
 } // namespace
+
+std::vector<QString> cableRouteFix(const Harness &harness, const QString &cableId)
+{
+    const auto cable = std::find_if(harness.cables.begin(), harness.cables.end(),
+                                    [&](const Cable &c) { return c.id == cableId; });
+    if (cable == harness.cables.end())
+        return {};
+    auto splits = [&](const Harness &h) {
+        std::vector<Problem> found;
+        addCableRunProblems(h, LayoutGraph(h), *cable, cable->label, found);
+        return std::any_of(found.begin(), found.end(),
+                           [](const Problem &p) { return p.kind == Problem::Kind::CableSplit; });
+    };
+    if (!splits(harness))
+        return {};
+    std::vector<QString> ids = cable->wireIds;
+    if (cable->shielded())
+        ids.push_back(cable->shieldWireId);
+    Harness cleared = harness;
+    std::vector<QString> fix;
+    for (Wire &w : cleared.wires) {
+        if (std::find(ids.begin(), ids.end(), w.id) != ids.end() && !w.routeSegmentIds.empty()) {
+            w.routeSegmentIds.clear();
+            fix.push_back(w.id);
+        }
+    }
+    if (fix.empty() || splits(cleared))
+        return {};
+    return fix;
+}
 
 std::vector<Problem> findProblems(const Harness &harness, const Library &library)
 {
