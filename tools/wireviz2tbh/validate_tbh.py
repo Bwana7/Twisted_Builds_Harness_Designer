@@ -25,7 +25,8 @@ ENUMS = {
     "lead": {"auto", "left", "right"},
     "nodeType": {"connector", "branch", "splice", "flyingLead", "eyelet"},
     "coverage": {"full"},
-    "componentFace": {"end", "otherEnd", "side", "top"},
+    "componentFace": {"end", "otherEnd", "side", "top", "otherSide", "bottom"},
+    "portKind": {"connector", "vacuum", "service", "other"},
     "accessory": {"label", "tie"},
     "endType": {"pin", "splice", "flyingLead", "eyelet", "ringTerminal", "bare"},
 }
@@ -255,19 +256,32 @@ def validate(path) -> dict:
             for k, v in enumerate(r.array("vehiclePath")):
                 vec3(v, f"layout.segments[{i}].vehiclePath[{k}]")
             strings(r.array("grommetPanels"), f"layout.segments[{i}].grommetPanels")
-        # Parts being added to the vehicle (the Vehicle tab's components).
+        # Parts being added to the vehicle (the Vehicle tab's components) and their ports.
         component_ids = []
         for i, c in enumerate(lay.array("components")):
             r = R(c, f"layout.components[{i}]")
             component_ids.append(r.id())
-            r.string("name"); r.string("partNumber"); r.string("sizeSource"); r.string("notes")
+            for key in ("name", "partNumber", "manufacturer", "sizeSource", "mountingNotes", "notes"):
+                r.string(key)
             r.boolean("sizeConfirmed")
-            r.enum("connectorFace", "componentFace", "end")
-            r.number("turnDeg")
-            strings(r.array("connectorIds"), f"layout.components[{i}].connectorIds")
+            r.number("turnDeg"); r.optional_number("flangeLengthMm")
             for key in ("size", "vehicle", "up"):
                 if r.array(key):
                     vec3(r.o[key], f"layout.components[{i}].{key}")
+            port_ids = []
+            for k, p in enumerate(r.array("ports")):
+                pr = R(p, f"layout.components[{i}].ports[{k}]")
+                port_ids.append(pr.id())
+                pr.string("name"); pr.string("partNumber"); pr.string("connectorId"); pr.string("notes")
+                pr.enum("kind", "portKind", "connector")
+                if "face" in pr.o:
+                    pr.enum("face", "componentFace", "end")
+                pr.optional_number("acrossMm"); pr.optional_number("upMm")
+                pr.boolean("positionConfirmed")
+            unique(port_ids, f"port of layout.components[{i}]")
+            # Files from before ports: connectors listed on one face.
+            r.enum("connectorFace", "componentFace", "end")
+            strings(r.array("connectorIds"), f"layout.components[{i}].connectorIds")
         unique(component_ids, "component")
         node_set = unique(node_ids, "layout node")
         seg_set = unique(seg_ids, "layout segment")

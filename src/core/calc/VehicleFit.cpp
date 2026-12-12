@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <numbers>
 
 namespace tbh::calc {
@@ -103,36 +104,52 @@ Box partBox(const vehicle::Part &part)
     return b;
 }
 
-std::vector<Vec3> componentConnectorPoints(const Component &c)
+FaceAxes faceAxes(ComponentFace face)
+{
+    switch (face) {
+    case ComponentFace::End:
+        return {0, 1, 1, 2};
+    case ComponentFace::OtherEnd:
+        return {0, -1, 1, 2};
+    case ComponentFace::Side:
+        return {1, 1, 0, 2};
+    case ComponentFace::OtherSide:
+        return {1, -1, 0, 2};
+    case ComponentFace::Top:
+        return {2, 1, 0, 1};
+    case ComponentFace::Bottom:
+        return {2, -1, 0, 1};
+    }
+    return {};
+}
+
+std::vector<Vec3> componentPortPoints(const Component &c)
 {
     std::vector<Vec3> out;
     const auto box = componentBox(c);
     if (!box)
         return out;
-    // The face's outward axis and the axis the connectors spread along.
-    int out_axis = 0, along = 1;
-    double sign = 1;
-    switch (c.connectorFace) {
-    case ComponentFace::End:
-        break;
-    case ComponentFace::OtherEnd:
-        sign = -1;
-        break;
-    case ComponentFace::Side:
-        out_axis = 1;
-        along = 0;
-        break;
-    case ComponentFace::Top:
-        out_axis = 2;
-        along = 0;
-        break;
+    // How many ports on each face need spreading, and which turn each one is.
+    std::map<ComponentFace, std::vector<size_t>> spread;
+    for (size_t i = 0; i < c.ports.size(); ++i) {
+        if (!c.ports[i].acrossMm)
+            spread[c.ports[i].face.value_or(ComponentFace::End)].push_back(i);
     }
-    const Vec3 face = add(box->center, scale(box->axis[out_axis], sign * component(box->half, out_axis)));
-    const double extent = 2 * component(box->half, along);
-    const size_t n = c.connectorIds.size();
-    for (size_t i = 0; i < n; ++i) {
-        const double s = ((double(i) + 0.5) / double(n) - 0.5) * extent;
-        out.push_back(add(face, scale(box->axis[along], s)));
+    for (size_t i = 0; i < c.ports.size(); ++i) {
+        const ComponentPort &p = c.ports[i];
+        const FaceAxes f = faceAxes(p.face.value_or(ComponentFace::End));
+        Vec3 at = add(box->center, scale(box->axis[f.out], f.sign * component(box->half, f.out)));
+        double across = 0;
+        if (p.acrossMm) {
+            across = *p.acrossMm;
+        } else {
+            const std::vector<size_t> &group = spread[p.face.value_or(ComponentFace::End)];
+            const size_t k = size_t(std::find(group.begin(), group.end(), i) - group.begin());
+            across = ((double(k) + 0.5) / double(group.size()) - 0.5) * 2 * component(box->half, f.across);
+        }
+        at = add(at, scale(box->axis[f.across], across));
+        at = add(at, scale(box->axis[f.up], p.upMm.value_or(0)));
+        out.push_back(at);
     }
     return out;
 }

@@ -2,6 +2,7 @@
 #include "vehicle/VehicleView.h"
 
 #include "Document.h"
+#include "LibraryStore.h"
 #include "SelectionModel.h"
 #include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
@@ -660,6 +661,26 @@ void VehicleView::drawHarness(const vehicle::Package &package)
                                              {2, 3, 7, 6}, {0, 1, 3, 2}, {4, 6, 7, 5}};
         for (const auto &f : kFaces)
             m_renderer.polygon({corner[f[0]], corner[f[1]], corner[f[2]], corner[f[3]]}, color);
+        // Mounting flanges: flat, under the body, as long as given.
+        if (c.flangeLengthMm && *c.flangeLengthMm > c.sizeMm.x) {
+            const QVector3D base = toQt(box->center) - toQt(box->axis[2]) * float(box->half.z);
+            const QVector3D along = toQt(box->axis[0]) * float(*c.flangeLengthMm / 2);
+            const QVector3D across = toQt(box->axis[1]) * float(box->half.y);
+            m_renderer.polygon({base - along - across, base + along - across, base + along + across,
+                                base - along + across},
+                               color.darker(120));
+        }
+        // Its ports: connectors (green once plugged in), vacuum fittings, service sockets.
+        const std::vector<vehicle::Vec3> ports = calc::componentPortPoints(c);
+        for (size_t i = 0; i < ports.size(); ++i) {
+            const ComponentPort &port = c.ports[i];
+            const QColor portColor = port.kind == PortKind::Vacuum    ? QColor(40, 110, 200)
+                                     : port.kind == PortKind::Service ? QColor(110, 110, 110)
+                                     : port.kind == PortKind::Other   ? QColor(150, 100, 50)
+                                     : port.connectorId.isEmpty()     ? QColor(90, 140, 100)
+                                                                      : kHarnessNode;
+            m_renderer.point(toQt(ports[i]), portColor, 6);
+        }
     }
 }
 
@@ -677,6 +698,19 @@ void VehicleView::labelHarness(QPainter &painter)
             continue;
         if (const auto s = m_renderer.project(toQt(top)))
             painter.drawText(*s + QPointF(-20, -8), c.sizeConfirmed ? c.name : tr("%1 [VERIFY]").arg(c.name));
+    }
+    // The selected component's ports by name; "?" where the face or spot is not known yet.
+    if (const Component *c = selectedComponent()) {
+        const std::vector<vehicle::Vec3> ports = calc::componentPortPoints(*c);
+        painter.setPen(palette().color(QPalette::Text));
+        for (size_t i = 0; i < ports.size(); ++i) {
+            const ComponentPort &port = c->ports[i];
+            if (!m_renderer.kept(toQt(ports[i])))
+                continue;
+            const bool known = port.face && port.acrossMm;
+            if (const auto s = m_renderer.project(toQt(ports[i])))
+                painter.drawText(*s + QPointF(6, 4 + 12 * float(i % 2)), known ? port.name : tr("%1 ?").arg(port.name));
+        }
     }
     painter.setPen(kHarnessNode);
     for (const LayoutNode &n : h.layoutNodes) {
@@ -958,7 +992,8 @@ const Component *VehicleView::componentHolding(const QString &connectorId) const
     if (connectorId.isEmpty())
         return nullptr;
     for (const Component &c : m_document->model()->harness().components) {
-        if (std::find(c.connectorIds.begin(), c.connectorIds.end(), connectorId) != c.connectorIds.end())
+        if (std::any_of(c.ports.begin(), c.ports.end(),
+                        [&](const ComponentPort &p) { return p.connectorId == connectorId; }))
             return &c;
     }
     return nullptr;
@@ -974,11 +1009,13 @@ QUndoCommand *VehicleView::componentCommand(const Component &component, const QS
             c = component;
     }
     new SetComponentsCommand(model, components, {}, macro);
-    // Its connectors' layout points onto its connector face.
-    const std::vector<vehicle::Vec3> at = calc::componentConnectorPoints(component);
+    // The layout points of the connectors plugged into it, onto their ports.
+    const std::vector<vehicle::Vec3> at = calc::componentPortPoints(component);
     for (size_t i = 0; i < at.size(); ++i) {
+        if (component.ports[i].connectorId.isEmpty())
+            continue;
         for (const LayoutNode &n : model->harness().layoutNodes) {
-            if (n.refId != component.connectorIds[i])
+            if (n.refId != component.ports[i].connectorId)
                 continue;
             LayoutNode moved = n;
             moved.vehiclePos = tidy(at[i]);
@@ -1003,8 +1040,8 @@ bool VehicleView::placeComponent(Component component, const QPointF &pos)
     placed.vehiclePos = tidy(calc::componentCenterOn(component.sizeMm, hit->at, hit->normal));
     m_document->undoStack()->push(componentCommand(placed, tr("Place %1 in the vehicle").arg(component.name)));
     QStringList connectors;
-    for (const QString &id : component.connectorIds) {
-        if (const Connector *c = m_document->model()->find<Connector>(id))
+    for (const ComponentPort &port : component.ports) {
+        if (const Connector *c = m_document->model()->find<Connector>(port.connectorId))
             connectors << c->label;
     }
     const QString verify = component.sizeConfirmed ? QString() : tr(" Its size is not measured yet [VERIFY].");
@@ -1234,14 +1271,20 @@ void VehicleView::addComponent()
     HarnessModel *model = m_document->model();
     Component fresh;
     fresh.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    // Selected connectors that are on no component yet go on it to start with.
+    // Selected connectors that are on no component yet start as its ports.
     if (m_selection) {
         for (const Connector &c : model->harness().connectors) {
-            if (m_selection->selection().connectors.contains(c.id) && !componentHolding(c.id))
-                fresh.connectorIds.push_back(c.id);
+            if (m_selection->selection().connectors.contains(c.id) && !componentHolding(c.id)) {
+                ComponentPort port;
+                port.id = QStringLiteral("port%1").arg(fresh.ports.size() + 1);
+                port.name = c.label;
+                port.connectorId = c.id;
+                fresh.ports.push_back(port);
+            }
         }
     }
-    ComponentDialog dialog(model->harness(), fresh, this);
+    ComponentDialog dialog(model->harness(), model->library(), fresh, this);
+    connect(&dialog, &ComponentDialog::saveToLibraryRequested, this, &VehicleView::saveComponentPart);
     if (dialog.exec() != QDialog::Accepted)
         return;
     const Component added = dialog.component();
@@ -1263,7 +1306,8 @@ void VehicleView::editComponent()
         emit statusMessage(tr("Select a component (in the list or the view)."));
         return;
     }
-    ComponentDialog dialog(m_document->model()->harness(), *component, this);
+    ComponentDialog dialog(m_document->model()->harness(), m_document->model()->library(), *component, this);
+    connect(&dialog, &ComponentDialog::saveToLibraryRequested, this, &VehicleView::saveComponentPart);
     if (dialog.exec() != QDialog::Accepted)
         return;
     Component edited = dialog.component();
@@ -1277,6 +1321,27 @@ void VehicleView::editComponent()
                                   edited.vehiclePos->z + axes[2].z * rise});
     }
     m_document->undoStack()->push(componentCommand(edited, tr("Edit component %1").arg(edited.name)));
+}
+
+void VehicleView::saveComponentPart(const ComponentPart &part)
+{
+    HarnessModel *model = m_document->model();
+    Library user = model->userLibrary();
+    auto it = std::find_if(user.componentParts.begin(), user.componentParts.end(),
+                           [&](const ComponentPart &p) { return p.partNumber == part.partNumber; });
+    const bool replaced = it != user.componentParts.end();
+    if (replaced)
+        *it = part;
+    else
+        user.componentParts.push_back(part);
+    QString error;
+    if (!libraryStore::saveUserLibrary(user, &error)) {
+        emit statusMessage(tr("Could not save %1 to the library: %2").arg(part.partNumber, error));
+        return;
+    }
+    model->setUserLibrary(user);
+    emit statusMessage(replaced ? tr("Updated %1 in the parts library.").arg(part.partNumber)
+                                : tr("Saved %1 to the parts library.").arg(part.partNumber));
 }
 
 void VehicleView::turnComponent()

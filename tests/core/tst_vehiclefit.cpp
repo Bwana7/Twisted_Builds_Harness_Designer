@@ -19,14 +19,23 @@ bool near(const Vec3 &a, const Vec3 &b, double tolerance = 1e-6)
     return std::abs(a.x - b.x) <= tolerance && std::abs(a.y - b.y) <= tolerance && std::abs(a.z - b.z) <= tolerance;
 }
 
-// A 200 x 100 x 40 box (made-up test numbers) with two connectors.
+ComponentPort port(const QString &id, const QString &connector)
+{
+    ComponentPort p;
+    p.id = id;
+    p.name = id;
+    p.connectorId = connector;
+    return p;
+}
+
+// A 200 x 100 x 40 box (made-up test numbers) with two connector ports.
 Component ecuBox()
 {
     Component c;
     c.id = u"ecu"_s;
     c.name = u"ECU"_s;
     c.sizeMm = {200, 100, 40};
-    c.connectorIds = {u"main"_s, u"aux"_s};
+    c.ports = {port(u"p1"_s, u"main"_s), port(u"p2"_s, u"aux"_s)};
     return c;
 }
 
@@ -53,25 +62,38 @@ private slots:
         QVERIFY(near(axes[0], {0, 1, 0}, 1e-9) && near(axes[1], {-1, 0, 0}, 1e-9));
     }
 
-    void connectorsSitOnTheirFace()
+    void portsSitOnTheirFaces()
     {
         Component c = ecuBox();
-        QVERIFY(componentConnectorPoints(c).empty()); // not placed
+        QVERIFY(componentPortPoints(c).empty()); // not placed
         // Set on a floor at z 450: its center is half its height up.
         c.vehiclePos = componentCenterOn(c.sizeMm, {500, 0, 450}, {0, 0, 1});
         QVERIFY(near(*c.vehiclePos, {500, 0, 470}));
-        // End face (+x): x 600, spread across the 100 mm width at its quarters, mid height.
-        std::vector<Vec3> at = componentConnectorPoints(c);
+        // No face known: the end (+x) at x 600, spread across the 100 mm width, mid height.
+        std::vector<Vec3> at = componentPortPoints(c);
         QCOMPARE(at.size(), size_t(2));
         QVERIFY(near(at[0], {600, -25, 470}));
         QVERIFY(near(at[1], {600, 25, 470}));
-        // Top face: z 490, spread along the length.
-        c.connectorFace = ComponentFace::Top;
-        at = componentConnectorPoints(c);
+        // Both on the top, spread along the length.
+        c.ports[0].face = c.ports[1].face = ComponentFace::Top;
+        at = componentPortPoints(c);
         QVERIFY(near(at[0], {450, 0, 490}) && near(at[1], {550, 0, 490}));
-        // Other end: x 400.
-        c.connectorFace = ComponentFace::OtherEnd;
-        QVERIFY(near(componentConnectorPoints(c)[0], {400, -25, 470}));
+        // One on each end, at spots given: across the width and up from the face's center.
+        c.ports[0].face = ComponentFace::End;
+        c.ports[0].acrossMm = 30;
+        c.ports[0].upMm = -5;
+        c.ports[1].face = ComponentFace::OtherEnd;
+        c.ports[1].acrossMm = -10;
+        at = componentPortPoints(c);
+        QVERIFY(near(at[0], {600, 30, 465}));
+        QVERIFY(near(at[1], {400, -10, 470}));
+        // Sides: along the length and up; the bottom: along and across.
+        c.ports[0].face = ComponentFace::OtherSide;
+        c.ports[1].face = ComponentFace::Bottom;
+        c.ports[1].upMm = 20;
+        at = componentPortPoints(c);
+        QVERIFY(near(at[0], {530, -50, 465}));
+        QVERIFY(near(at[1], {490, 20, 450}));
     }
 
     void boxesThatRunIntoEachOther()
@@ -142,7 +164,7 @@ private slots:
         Component pdm = ecuBox();
         pdm.id = u"pdm"_s;
         pdm.name = u"PDM"_s;
-        pdm.connectorIds = {u"aux"_s, u"gone"_s};
+        pdm.ports = {port(u"p1"_s, u"aux"_s), port(u"p2"_s, u"gone"_s), port(u"p3"_s, {})};
         pdm.vehiclePos = Vec3{1090, 300, 620};
         h.components.push_back(pdm);
         const Library library;

@@ -552,6 +552,24 @@ private slots:
         }
         for (const PinPart &p : seed.pinParts)
             QVERIFY2(p.approximate, qPrintable(p.partNumber));
+        // Component parts: sizes from documents, never marked measured, with their source; no
+        // port spot is claimed as measured either.
+        QVERIFY(seed.componentPart(u"MS3 V3.57 + MS3X"_s));
+        for (const ComponentPart &p : seed.componentParts) {
+            QVERIFY2(!p.sizeConfirmed && !p.source.isEmpty(), qPrintable(p.partNumber));
+            QVERIFY(p.sizeMm.x > 0 && p.sizeMm.y > 0 && p.sizeMm.z > 0);
+            for (const ComponentPort &port : p.ports) {
+                QVERIFY2(!port.positionConfirmed && port.connectorId.isEmpty(), qPrintable(port.name));
+                QVERIFY2(!port.face && !port.acrossMm, qPrintable(port.name)); // not known from the sources
+            }
+        }
+        // An older user library gets the component parts, and keeps its own edits.
+        Library older = seed;
+        older.componentParts.clear();
+        QCOMPARE(libraryStore::withSeedUpdates(older, seed).componentParts, seed.componentParts);
+        Library edited = seed;
+        edited.componentParts[0].sizeConfirmed = true;
+        QVERIFY(libraryStore::withSeedUpdates(edited, seed).componentParts[0].sizeConfirmed);
         const ConnectorPart *dt = seed.connectorPart(u"DT06-4S"_s);
         QVERIFY(dt);
         QCOMPARE(dt->gender, Gender::Female);

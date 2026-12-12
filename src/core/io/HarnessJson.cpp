@@ -81,7 +81,13 @@ constexpr EnumName<SleevingCoverage> kSleevingCoverages[] = {{SleevingCoverage::
 constexpr EnumName<ComponentFace> kComponentFaces[] = {{ComponentFace::End, "end"},
                                                        {ComponentFace::OtherEnd, "otherEnd"},
                                                        {ComponentFace::Side, "side"},
-                                                       {ComponentFace::Top, "top"}};
+                                                       {ComponentFace::Top, "top"},
+                                                       {ComponentFace::OtherSide, "otherSide"},
+                                                       {ComponentFace::Bottom, "bottom"}};
+constexpr EnumName<PortKind> kPortKinds[] = {{PortKind::Connector, "connector"},
+                                             {PortKind::Vacuum, "vacuum"},
+                                             {PortKind::Service, "service"},
+                                             {PortKind::Other, "other"}};
 constexpr EnumName<SleevingKind> kSleevingKinds[] = {{SleevingKind::Braided, "braided"},
                                                      {SleevingKind::SplitLoom, "splitLoom"},
                                                      {SleevingKind::HeatShrink, "heatShrink"},
@@ -473,23 +479,65 @@ LayoutSegment readLayoutSegment(ObjectReader r)
     return s;
 }
 
+std::vector<ComponentPort> readPorts(ObjectReader &r)
+{
+    std::vector<ComponentPort> ports;
+    const QJsonArray array = r.array("ports");
+    for (qsizetype i = 0; i < array.size(); ++i) {
+        const QString context = indexed(r.context() + QStringLiteral(".ports"), i);
+        ObjectReader pr(requireObject(array[i], context), context);
+        ComponentPort p;
+        p.id = pr.id();
+        p.name = pr.string("name");
+        p.kind = pr.enumValue("kind", kPortKinds, PortKind::Connector);
+        p.partNumber = pr.string("partNumber");
+        if (const QString face = pr.string("face"); !face.isEmpty()) {
+            const auto it = std::find_if(std::begin(kComponentFaces), std::end(kComponentFaces),
+                                         [&](const auto &e) { return QLatin1StringView(e.name) == face; });
+            if (it == std::end(kComponentFaces))
+                fail(Tr::tr("%1: unknown face \"%2\".").arg(context, face));
+            p.face = it->value;
+        }
+        p.acrossMm = pr.optionalNumber("acrossMm");
+        p.upMm = pr.optionalNumber("upMm");
+        p.positionConfirmed = pr.boolean("positionConfirmed", false);
+        p.connectorId = pr.string("connectorId");
+        p.notes = pr.string("notes");
+        p.extra = pr.extra();
+        if (std::any_of(ports.begin(), ports.end(), [&](const ComponentPort &x) { return x.id == p.id; }))
+            fail(Tr::tr("%1: port id \"%2\" is used twice.").arg(context, p.id));
+        ports.push_back(p);
+    }
+    return ports;
+}
+
 Component readComponent(ObjectReader r)
 {
     Component c;
     c.id = r.id();
     c.name = r.string("name");
     c.partNumber = r.string("partNumber");
+    c.manufacturer = r.string("manufacturer");
     if (const QJsonArray size = r.array("size"); !size.isEmpty())
         c.sizeMm = readVec3(size, r.context() + QStringLiteral(".size"));
+    c.flangeLengthMm = r.optionalNumber("flangeLengthMm");
     c.sizeSource = r.string("sizeSource");
     c.sizeConfirmed = r.boolean("sizeConfirmed", false);
+    c.ports = readPorts(r);
+    // Files from before ports: a list of connectors, all on one face.
     const QJsonArray connectors = r.array("connectorIds");
+    const ComponentFace face = r.enumValue("connectorFace", kComponentFaces, ComponentFace::End);
     for (qsizetype i = 0; i < connectors.size(); ++i) {
         if (!connectors[i].isString())
             fail(Tr::tr("%1 must be a string.").arg(indexed(r.context() + QStringLiteral(".connectorIds"), i)));
-        c.connectorIds.push_back(connectors[i].toString());
+        ComponentPort p;
+        p.id = QStringLiteral("port%1").arg(c.ports.size() + 1);
+        p.name = Tr::tr("Connector %1").arg(i + 1);
+        p.face = face;
+        p.connectorId = connectors[i].toString();
+        c.ports.push_back(p);
     }
-    c.connectorFace = r.enumValue("connectorFace", kComponentFaces, ComponentFace::End);
+    c.mountingNotes = r.string("mountingNotes");
     if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
         c.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
     if (const QJsonArray up = r.array("up"); !up.isEmpty())
@@ -910,23 +958,52 @@ QJsonObject writeLayoutNode(const LayoutNode &n)
     return o;
 }
 
+QJsonArray writePorts(const std::vector<ComponentPort> &ports)
+{
+    QJsonArray array;
+    for (const ComponentPort &p : ports) {
+        QJsonObject o = p.extra;
+        o[u"id"] = p.id;
+        o[u"name"] = p.name;
+        o[u"kind"] = enumToString(kPortKinds, p.kind);
+        setOrRemove(o, u"partNumber"_s, p.partNumber);
+        setOrRemove(o, u"face"_s, p.face ? enumToString(kComponentFaces, *p.face) : QString());
+        for (const auto &[key, value] : {std::pair{u"acrossMm"_s, p.acrossMm}, std::pair{u"upMm"_s, p.upMm}}) {
+            if (value)
+                o[key] = *value;
+            else
+                o.remove(key);
+        }
+        if (p.positionConfirmed)
+            o[u"positionConfirmed"] = true;
+        else
+            o.remove(u"positionConfirmed");
+        setOrRemove(o, u"connectorId"_s, p.connectorId);
+        setOrRemove(o, u"notes"_s, p.notes);
+        array.append(o);
+    }
+    return array;
+}
+
 QJsonObject writeComponent(const Component &c)
 {
     QJsonObject o = c.extra;
     o[u"id"] = c.id;
     o[u"name"] = c.name;
     setOrRemove(o, u"partNumber"_s, c.partNumber);
+    setOrRemove(o, u"manufacturer"_s, c.manufacturer);
     o[u"size"] = writeVec3(c.sizeMm);
+    if (c.flangeLengthMm)
+        o[u"flangeLengthMm"] = *c.flangeLengthMm;
+    else
+        o.remove(u"flangeLengthMm");
     setOrRemove(o, u"sizeSource"_s, c.sizeSource);
     if (c.sizeConfirmed)
         o[u"sizeConfirmed"] = true;
     else
         o.remove(u"sizeConfirmed");
-    QJsonArray connectors;
-    for (const QString &id : c.connectorIds)
-        connectors.append(id);
-    o[u"connectorIds"] = connectors;
-    o[u"connectorFace"] = enumToString(kComponentFaces, c.connectorFace);
+    o[u"ports"] = writePorts(c.ports);
+    setOrRemove(o, u"mountingNotes"_s, c.mountingNotes);
     if (c.vehiclePos) {
         o[u"vehicle"] = writeVec3(*c.vehiclePos);
         o[u"up"] = writeVec3(c.up);
@@ -1174,6 +1251,26 @@ Library readLibrary(ObjectReader r)
             fail(Tr::tr("Duplicate connector part number \"%1\".").arg(p.partNumber));
         library.connectorParts.push_back(p);
     }
+    const QJsonArray componentParts = r.array("componentParts");
+    for (qsizetype i = 0; i < componentParts.size(); ++i) {
+        const QString context = indexed(QStringLiteral("library.componentParts"), i);
+        ObjectReader pr(requireObject(componentParts[i], context), context);
+        ComponentPart p;
+        p.partNumber = pr.id("partNumber").trimmed();
+        p.manufacturer = pr.string("manufacturer");
+        p.description = pr.string("description");
+        if (const QJsonArray size = pr.array("size"); !size.isEmpty())
+            p.sizeMm = readVec3(size, context + QStringLiteral(".size"));
+        p.flangeLengthMm = pr.optionalNumber("flangeLengthMm");
+        p.source = pr.string("source");
+        p.sizeConfirmed = pr.boolean("sizeConfirmed", false);
+        p.ports = readPorts(pr);
+        p.mountingNotes = pr.string("mountingNotes");
+        p.extra = pr.extra();
+        if (library.componentPart(p.partNumber))
+            fail(Tr::tr("Duplicate component part number \"%1\".").arg(p.partNumber));
+        library.componentParts.push_back(p);
+    }
     const QJsonArray pinParts = r.array("pinParts");
     for (qsizetype i = 0; i < pinParts.size(); ++i) {
         const QString context = indexed(QStringLiteral("library.pinParts"), i);
@@ -1293,10 +1390,34 @@ QJsonObject writeLibrary(const Library &library)
         o[u"approximate"] = p.approximate;
         pinParts.append(o);
     }
-    return QJsonObject{{u"wireTypes"_s, types},
-                       {u"sleevings"_s, sleevings},
-                       {u"connectorParts"_s, connectorParts},
-                       {u"pinParts"_s, pinParts}};
+    QJsonObject out{{u"wireTypes"_s, types},
+                    {u"sleevings"_s, sleevings},
+                    {u"connectorParts"_s, connectorParts},
+                    {u"pinParts"_s, pinParts}};
+    if (!library.componentParts.empty()) {
+        QJsonArray components;
+        for (const ComponentPart &p : library.componentParts) {
+            QJsonObject o = p.extra;
+            o[u"partNumber"] = p.partNumber;
+            setOrRemove(o, u"manufacturer"_s, p.manufacturer);
+            setOrRemove(o, u"description"_s, p.description);
+            o[u"size"] = writeVec3(p.sizeMm);
+            if (p.flangeLengthMm)
+                o[u"flangeLengthMm"] = *p.flangeLengthMm;
+            else
+                o.remove(u"flangeLengthMm");
+            setOrRemove(o, u"source"_s, p.source);
+            if (p.sizeConfirmed)
+                o[u"sizeConfirmed"] = true;
+            else
+                o.remove(u"sizeConfirmed");
+            o[u"ports"] = writePorts(p.ports);
+            setOrRemove(o, u"mountingNotes"_s, p.mountingNotes);
+            components.append(o);
+        }
+        out[u"componentParts"] = components;
+    }
+    return out;
 }
 
 // Placements whose item no longer exists carry no information; drop them.

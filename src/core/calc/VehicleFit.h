@@ -28,9 +28,19 @@ void componentAxes(const vehicle::Vec3 &up, double turnDeg, vehicle::Vec3 axes[3
 // Null if the component is not placed.
 std::optional<Box> componentBox(const Component &component);
 Box partBox(const vehicle::Part &part);
-// Where the component's connectors sit, in Component::connectorIds order: spread evenly over
-// its connector face, at the middle of the face's other direction.
-std::vector<vehicle::Vec3> componentConnectorPoints(const Component &component);
+// Where each of the component's ports sits, in Component::ports order (none if it is not
+// placed): on its face at its spot. A port with no face counts as on the end; ports on a face
+// with no `across` spread evenly along it, and no `up` is the face's middle.
+std::vector<vehicle::Vec3> componentPortPoints(const Component &component);
+// A face's outward axis (0 x, 1 y, 2 z) and sign, and its across and up axes.
+struct FaceAxes
+{
+    int out = 0;
+    double sign = 1;
+    int across = 1;
+    int up = 2;
+};
+FaceAxes faceAxes(ComponentFace face);
 // The center a component of `sizeMm` takes when set with its bottom on a surface at `at`
 // whose outward normal is `normal`.
 vehicle::Vec3 componentCenterOn(const vehicle::Vec3 &sizeMm, const vehicle::Vec3 &at, const vehicle::Vec3 &normal);

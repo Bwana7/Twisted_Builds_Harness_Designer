@@ -289,8 +289,22 @@ private slots:
         ecu.partNumber = u"PN-ECU"_s;
         ecu.sizeMm = {200, 150, 40.5};
         ecu.sizeSource = u"test value"_s;
-        ecu.connectorIds = {u"c-ecu"_s};
-        ecu.connectorFace = ComponentFace::Side;
+        ecu.manufacturer = u"Maker"_s;
+        ecu.flangeLengthMm = 182;
+        ecu.mountingNotes = u"keep dry"_s;
+        ComponentPort main;
+        main.id = u"p1"_s;
+        main.name = u"Main"_s;
+        main.face = ComponentFace::OtherSide;
+        main.acrossMm = -20.5;
+        main.upMm = 3;
+        main.positionConfirmed = true;
+        main.connectorId = u"c-ecu"_s;
+        ComponentPort map;
+        map.id = u"p2"_s;
+        map.name = u"MAP"_s;
+        map.kind = PortKind::Vacuum; // face and spot not known
+        ecu.ports = {main, map};
         ecu.vehiclePos = vehicle::Vec3{1100, -300, 700};
         ecu.up = {-1, 0, 0};
         ecu.turnDeg = 90;
@@ -306,13 +320,35 @@ private slots:
                                           .value(u"components")
                                           .toArray();
         QCOMPARE(components.size(), 2);
-        QCOMPARE(components[0].toObject().value(u"connectorFace").toString(), u"side"_s);
+        const QJsonArray ports = components[0].toObject().value(u"ports").toArray();
+        QCOMPARE(ports[0].toObject().value(u"face").toString(), u"otherSide"_s);
+        QCOMPARE(ports[0].toObject().value(u"acrossMm").toDouble(), -20.5);
+        QCOMPARE(ports[1].toObject().value(u"kind").toString(), u"vacuum"_s);
+        QVERIFY(!ports[1].toObject().contains(u"face") && !ports[1].toObject().contains(u"acrossMm"));
         QVERIFY(!components[0].toObject().contains(u"sizeConfirmed"));
         QVERIFY(components[1].toObject().value(u"sizeConfirmed").toBool());
         QVERIFY(!components[1].toObject().contains(u"vehicle") && !components[1].toObject().contains(u"up"));
         const auto withComponents = io::readTbhFile(file, &error);
         QVERIFY2(withComponents, qPrintable(error));
         QVERIFY(withComponents->components == original.components);
+
+        // Files from before ports list connectors on one face: each becomes a port there.
+        io::ZipEntries entries = readRaw(file);
+        QJsonObject layout2 = QJsonDocument::fromJson(entries.at(QString(io::kLayoutEntry))).object();
+        QJsonArray list = layout2.value(u"components").toArray();
+        QJsonObject old = list[0].toObject();
+        old.remove(u"ports");
+        old[u"connectorIds"] = QJsonArray{u"c-ecu"_s, u"c-sensor"_s};
+        old[u"connectorFace"] = u"top"_s;
+        list[0] = old;
+        layout2[u"components"] = list;
+        entries[QString(io::kLayoutEntry)] = toBytes(layout2);
+        writeRaw(file, entries);
+        const auto legacy = io::readTbhFile(file, &error);
+        QVERIFY2(legacy, qPrintable(error));
+        QCOMPARE(legacy->components[0].ports.size(), size_t(2));
+        QCOMPARE(legacy->components[0].ports[1].connectorId, u"c-sensor"_s);
+        QCOMPARE(*legacy->components[0].ports[1].face, ComponentFace::Top);
 
         // A position that is not three numbers is refused, naming where.
         const QString bad = readErrorAfter([](io::ZipEntries &entries) {

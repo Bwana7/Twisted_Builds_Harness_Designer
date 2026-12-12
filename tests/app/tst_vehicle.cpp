@@ -4,13 +4,19 @@
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "layout/LayoutView.h"
+#include "LibraryStore.h"
 #include "ui/BulkheadDialog.h"
+#include "ui/ComponentDialog.h"
 #include "SelectionModel.h"
 #include "vehicle/SoftRenderer.h"
 #include "vehicle/VehicleView.h"
 
 #include <QApplication>
+#include <QComboBox>
+#include <QDialogButtonBox>
 #include <QLabel>
+#include <QPushButton>
+#include <QTableWidget>
 #include <QListWidget>
 #include <QMenu>
 #include <QSignalSpy>
@@ -384,7 +390,13 @@ private slots:
         ecu.id = u"ecu-box"_s;
         ecu.name = u"ECU"_s;
         ecu.sizeMm = {200, 150, 40};
-        ecu.connectorIds = {u"ecu"_s, u"ms3x"_s};
+        for (const QString &id : {u"ecu"_s, u"ms3x"_s}) {
+            ComponentPort p;
+            p.id = id;
+            p.name = id;
+            p.connectorId = id;
+            ecu.ports.push_back(p);
+        }
         h.components = {ecu};
         h.info.vehiclePackage = u"demo-body"_s;
         doc.model()->reset(h);
@@ -418,7 +430,7 @@ private slots:
         const Component *placed = &doc.model()->harness().components[0];
         QVERIFY(placed->vehiclePos && near(*placed->vehiclePos, {600, -200, 470}, 3));
         QVERIFY(near(placed->up, {0, 0, 1}, 1e-9));
-        std::vector<vehicle::Vec3> at = calc::componentConnectorPoints(*placed);
+        std::vector<vehicle::Vec3> at = calc::componentPortPoints(*placed);
         QVERIFY(near(*doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos, at[0], 0.1));
         QVERIFY(near(*doc.model()->find<LayoutNode>(u"n2"_s)->vehiclePos, at[1], 0.1));
         QVERIFY(near(at[0], {700, -237.5, 470}, 3));
@@ -454,7 +466,7 @@ private slots:
         view->turnComponent();
         placed = &doc.model()->harness().components[0];
         QCOMPARE(placed->turnDeg, 90.0);
-        at = calc::componentConnectorPoints(*placed);
+        at = calc::componentPortPoints(*placed);
         QVERIFY(near(*doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos, at[0], 0.1));
         QVERIFY(std::abs(at[0].y - (placed->vehiclePos->y + 100)) < 0.01); // its end now faces +y
 
@@ -503,6 +515,86 @@ private slots:
         QVERIFY(doc.model()->harness().components.empty());
         QVERIFY(doc.model()->find<LayoutNode>(u"n1"_s)->vehiclePos);
         QVERIFY(selection.selection().components.isEmpty());
+    }
+
+    void componentDialogAndLibrary()
+    {
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        Harness h;
+        for (const auto &[id, label] : {std::pair{u"ecu"_s, u"ECU-MAIN"_s}, std::pair{u"ms3x"_s, u"MS3X"_s}}) {
+            Connector c;
+            c.id = id;
+            c.label = label;
+            h.connectors.push_back(c);
+        }
+        h.info.units = Units::Millimeters;
+        doc.model()->reset(h);
+        doc.model()->setUserLibrary(libraryStore::defaultLibrary());
+        const ComponentPart *ms3 = doc.model()->library().componentPart(u"MS3 V3.57 + MS3X"_s);
+        QVERIFY(ms3);
+
+        // Starting from the library part fills in its size and ports.
+        Component fresh;
+        fresh.id = u"cmp"_s;
+        ComponentDialog dialog(doc.model()->harness(), doc.model()->library(), fresh);
+        dialog.applyPart(*ms3);
+        QTableWidget *ports = dialog.portTable();
+        QCOMPARE(ports->rowCount(), int(ms3->ports.size()));
+        Component c = dialog.component();
+        QCOMPARE(c.sizeMm.x, 161.0);
+        QCOMPARE(*c.flangeLengthMm, 182.0);
+        QVERIFY(!c.sizeConfirmed);
+        QVERIFY(c.mountingNotes.contains(u"85"_s));
+
+        // Put the two DB37s on the end at measured spots, either side of center, and plug
+        // the harness connectors in.
+        auto set = [&](int row, int faceIndex, const QString &across, const QString &up, const QString &connector) {
+            static_cast<QComboBox *>(ports->cellWidget(row, 2))->setCurrentIndex(faceIndex);
+            ports->item(row, 3)->setText(across);
+            ports->item(row, 4)->setText(up);
+            ports->item(row, 5)->setCheckState(Qt::Checked);
+            auto *plugged = static_cast<QComboBox *>(ports->cellWidget(row, 6));
+            plugged->setCurrentIndex(plugged->findData(connector));
+        };
+        set(0, 1, u"-25"_s, u"5"_s, u"ecu"_s);  // index 1: End
+        set(1, 1, u"25"_s, u"5"_s, u"ms3x"_s);
+        c = dialog.component();
+        QCOMPARE(*c.ports[0].face, ComponentFace::End);
+        QCOMPARE(*c.ports[0].acrossMm, -25.0);
+        QVERIFY(c.ports[0].positionConfirmed);
+        QCOMPARE(c.ports[0].connectorId, u"ecu"_s);
+        QCOMPARE(c.ports[1].connectorId, u"ms3x"_s);
+        QVERIFY(!c.ports[6].face); // the MAP port's place is still not known
+        auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        QVERIFY(ok->isEnabled());
+        // One connector in two ports is refused.
+        auto *third = static_cast<QComboBox *>(ports->cellWidget(2, 6));
+        third->setCurrentIndex(third->findData(u"ecu"_s));
+        QVERIFY(!ok->isEnabled());
+        third->setCurrentIndex(0);
+        QVERIFY(ok->isEnabled());
+        // A spot that is not a number is refused.
+        ports->item(3, 3)->setText(u"abc"_s);
+        QVERIFY(!ok->isEnabled());
+        ports->item(3, 3)->setText(QString());
+
+        // Saved to the library: the measured spots go with it, the harness connectors do not.
+        QSignalSpy saved(&dialog, &ComponentDialog::saveToLibraryRequested);
+        for (QPushButton *b : dialog.findChildren<QPushButton *>()) {
+            if (b->text() == u"Save to &Library"_s)
+                b->click();
+        }
+        QCOMPARE(saved.count(), 1);
+        const ComponentPart part = saved.last().at(0).value<ComponentPart>();
+        QCOMPARE(part.partNumber, u"MS3 V3.57 + MS3X"_s);
+        QVERIFY(part.ports[0].positionConfirmed && part.ports[0].connectorId.isEmpty());
+        editor.vehicleView()->saveComponentPart(part);
+        const ComponentPart *kept = doc.model()->userLibrary().componentPart(u"MS3 V3.57 + MS3X"_s);
+        QVERIFY(kept);
+        QCOMPARE(*kept->ports[0].acrossMm, -25.0);
+        QVERIFY(kept->description.contains(u"MS3X"_s)); // kept from the library entry
     }
 };
 

@@ -385,13 +385,16 @@ def test_vehicle_components_validated():
         def add(entries, face="end", twice=False):
             layout = entries["layout.json"]
             ecu = next(c["id"] for c in entries["connectors.json"] if c["label"] == "ECU-MAIN")
-            component = {"id": "ecu-box", "name": "ECU", "size": [200, 150, 40], "connectorIds": [ecu],
-                         "connectorFace": face, "vehicle": [1100, -300, 700], "up": [-1, 0, 0], "turnDeg": 90}
+            component = {"id": "ecu-box", "name": "ECU", "size": [200, 150, 40], "flangeLengthMm": 220,
+                         "ports": [{"id": "main", "name": "Main DB37", "kind": "connector", "face": face,
+                                    "acrossMm": -25, "upMm": 5, "positionConfirmed": True, "connectorId": ecu},
+                                   {"id": "map", "name": "MAP", "kind": "vacuum"}],
+                         "vehicle": [1100, -300, 700], "up": [-1, 0, 0], "turnDeg": 90}
             layout["components"] = [component, dict(component)] if twice else [component]
 
         edit_tbh(tbh, add)
         subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
-        for bad, message in [(lambda e: add(e, face="bottom"), 'unknown connectorFace "bottom"'),
+        for bad, message in [(lambda e: add(e, face="underneath"), 'unknown face "underneath"'),
                              (lambda e: add(e, twice=True), "component")]:
             edit_tbh(tbh, bad)
             r = subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], capture_output=True, text=True)

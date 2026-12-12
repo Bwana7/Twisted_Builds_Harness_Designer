@@ -45,6 +45,17 @@ const QStringList &ConnectorPart::parts(PinPartKind kind) const
     return terminals;
 }
 
+const ComponentPart *Library::componentPart(const QString &partNumber) const
+{
+    if (partNumber.trimmed().isEmpty())
+        return nullptr;
+    for (const ComponentPart &p : componentParts) {
+        if (p.partNumber == partNumber.trimmed())
+            return &p;
+    }
+    return nullptr;
+}
+
 const ConnectorPart *Library::connectorPart(const QString &partNumber) const
 {
     if (partNumber.trimmed().isEmpty())
@@ -95,6 +106,10 @@ Library mergeLibraries(const Library &user, const Library &embedded)
     for (const PinPart &p : embedded.pinParts) {
         if (!user.pinPart(p.kind, p.partNumber))
             merged.pinParts.push_back(p);
+    }
+    for (const ComponentPart &p : embedded.componentParts) {
+        if (!user.componentPart(p.partNumber))
+            merged.componentParts.push_back(p);
     }
     return merged;
 }

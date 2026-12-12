@@ -47,8 +47,9 @@ Library withSeedConnectorParts(const Library &library)
 
 // Revision of the seed's part data the user library has been brought up to (see
 // withSeedUpdates). 2: contact sizes, ratings, mating parts and flange receptacles.
+// 3: component parts.
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 2;
+constexpr int kSeedRevision = 3;
 
 } // namespace
 
@@ -92,6 +93,11 @@ Library withSeedUpdates(const Library &library, const Library &seed)
             it->insulationMinMm = s.insulationMinMm;
             it->insulationMaxMm = s.insulationMaxMm;
         }
+    }
+    // Component parts: added when missing; one the user has kept is theirs.
+    for (const ComponentPart &s : seed.componentParts) {
+        if (!updated.componentPart(s.partNumber))
+            updated.componentParts.push_back(s);
     }
     return updated;
 }

@@ -105,10 +105,12 @@ void unmountRemoved(HarnessModel *model, const QSet<QString> &removedConnectorId
     std::vector<Component> components = model->harness().components;
     bool changed = false;
     for (Component &c : components) {
-        const auto removed = std::remove_if(c.connectorIds.begin(), c.connectorIds.end(),
-                                            [&](const QString &id) { return removedConnectorIds.contains(id); });
-        changed = changed || removed != c.connectorIds.end();
-        c.connectorIds.erase(removed, c.connectorIds.end());
+        for (ComponentPort &p : c.ports) {
+            if (!p.connectorId.isEmpty() && removedConnectorIds.contains(p.connectorId)) {
+                p.connectorId.clear(); // the port stays: it is part of the component
+                changed = true;
+            }
+        }
     }
     if (changed)
         new SetComponentsCommand(model, components, {}, parent);

@@ -99,6 +99,8 @@ public:
     void editComponent();
     void turnComponent();
     void removeComponent();
+    // Keeps a component part in the user's parts library (replacing one of the same number).
+    void saveComponentPart(const tbh::ComponentPart &part);
     // The right-click menu for what is at `pos` (it is selected first). The caller owns it.
     QMenu *contextMenuFor(const QPointF &pos);
 

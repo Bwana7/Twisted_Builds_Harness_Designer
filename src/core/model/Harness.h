@@ -90,22 +90,48 @@ struct Module {
     bool operator==(const Module &) const = default;
 };
 
-// Where on a component's box its connectors sit: its end (+x), other end (-x), side (+y)
-// or top (+z), in the box's own axes.
-enum class ComponentFace { End, OtherEnd, Side, Top };
+// A face of a component's box, in its own axes: end (+x) and other end (-x) across its
+// length, side (+y) and other side (-y) across its width, top (+z, away from where it mounts)
+// and bottom (-z).
+enum class ComponentFace { End, OtherEnd, Side, Top, OtherSide, Bottom };
+
+// What a component connection is: a connector the harness plugs into, a vacuum or pressure
+// fitting, a service socket (USB, serial, SD card), or something else.
+enum class PortKind { Connector, Vacuum, Service, Other };
+
+// A connection on a component, and where it sits: a face, and a spot on that face measured
+// from the face's center: `across` along its first direction and `up` along its second
+// (end faces: width, height; side faces: length, height; top and bottom: length, width).
+struct ComponentPort {
+    QString id; // unique within its component
+    QString name; // e.g. "MS3X DB37"
+    PortKind kind = PortKind::Connector;
+    QString partNumber; // e.g. its mating connector or fitting
+    std::optional<ComponentFace> face; // unset: not known yet
+    std::optional<double> acrossMm;
+    std::optional<double> upMm;
+    bool positionConfirmed = false; // measured on the part ([CONFIRMED]); otherwise [VERIFY]
+    QString connectorId; // in a harness: the connector plugged in here
+    QString notes;
+    QJsonObject extra;
+
+    bool operator==(const ComponentPort &) const = default;
+};
 
 // A part being added to the vehicle (an ECU, a fuse and relay panel), drawn in the Vehicle
-// view as its outside box. The connectors mounted on it sit on one face of the box and move
+// view as its outside box. The connectors plugged into its ports sit at those ports and move
 // with it (their layout points' LayoutNode::vehiclePos).
 struct Component {
     QString id;
     QString name; // e.g. "ECU"
-    QString partNumber;
-    vehicle::Vec3 sizeMm; // the box: length (x), width (y), height (z) in its own axes
+    QString partNumber; // also the key of its library part (Library::componentParts), if any
+    QString manufacturer;
+    vehicle::Vec3 sizeMm; // the body's box: length (x), width (y), height (z) in its own axes
+    std::optional<double> flangeLengthMm; // overall length with its mounting flanges, if longer
     QString sizeSource;   // where the size comes from, e.g. a maker's drawing
     bool sizeConfirmed = false; // measured on the part ([CONFIRMED]); otherwise [VERIFY]
-    std::vector<QString> connectorIds;
-    ComponentFace connectorFace = ComponentFace::End;
+    std::vector<ComponentPort> ports;
+    QString mountingNotes; // e.g. the maker's limits on where it may go
     // In the vehicle: the center of the box, its z axis (out of the surface it mounts on) and
     // its turn about that axis. Unset vehiclePos = not placed yet.
     std::optional<vehicle::Vec3> vehiclePos;
@@ -522,22 +548,42 @@ struct ConnectorPart {
     bool operator==(const ConnectorPart &) const = default;
 };
 
+// A component in the parts library: what a Component starts from (its size, ports and
+// mounting notes, with where they come from). Its ports carry no connectors.
+struct ComponentPart {
+    QString partNumber; // the key
+    QString manufacturer;
+    QString description;
+    vehicle::Vec3 sizeMm;
+    std::optional<double> flangeLengthMm;
+    QString source; // where the size and ports come from: documents, pages, links
+    bool sizeConfirmed = false;
+    std::vector<ComponentPort> ports;
+    QString mountingNotes;
+    QJsonObject extra;
+
+    bool operator==(const ComponentPart &) const = default;
+};
+
 struct Library {
     std::vector<WireType> wireTypes;
     std::vector<Sleeving> sleevings;
     std::vector<ConnectorPart> connectorParts;
     std::vector<PinPart> pinParts;
+    std::vector<ComponentPart> componentParts;
 
     const WireType *wireType(const QString &id) const;
     const Sleeving *sleeving(const QString &id) const;
     // By part number; empty part numbers match nothing.
     const ConnectorPart *connectorPart(const QString &partNumber) const;
     const PinPart *pinPart(PinPartKind kind, const QString &partNumber) const;
+    const ComponentPart *componentPart(const QString &partNumber) const;
     // Distinct sleeving families in catalog order.
     QStringList sleevingFamilies() const;
     bool isEmpty() const
     {
-        return wireTypes.empty() && sleevings.empty() && connectorParts.empty() && pinParts.empty();
+        return wireTypes.empty() && sleevings.empty() && connectorParts.empty() && pinParts.empty()
+               && componentParts.empty();
     }
     bool operator==(const Library &) const = default;
 };

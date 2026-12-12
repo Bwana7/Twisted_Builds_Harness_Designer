@@ -784,7 +784,10 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
     }
     QHash<QString, QString> mountedOn;
     for (const Component &c : harness.components) {
-        for (const QString &id : c.connectorIds) {
+        for (const ComponentPort &port : c.ports) {
+            const QString &id = port.connectorId;
+            if (id.isEmpty())
+                continue;
             const Connector *connector = nullptr;
             for (const Connector &x : harness.connectors) {
                 if (x.id == id)

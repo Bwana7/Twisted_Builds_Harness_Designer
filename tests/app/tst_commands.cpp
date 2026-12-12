@@ -799,11 +799,19 @@ private slots:
         ecu.id = u"ecu"_s;
         ecu.name = u"ECU"_s;
         ecu.sizeMm = {200, 100, 40};
-        ecu.connectorIds = {u"main"_s, u"aux"_s};
+        for (const QString &id : {u"main"_s, u"aux"_s}) {
+            ComponentPort p;
+            p.id = id;
+            p.name = id;
+            p.connectorId = id;
+            ecu.ports.push_back(p);
+        }
         h.components = {ecu};
         model->reset(h);
         doc.undoStack()->push(removeItems(model, {u"aux"_s}, {}, {}, {}, {}, {}).release());
-        QCOMPARE(model->harness().components[0].connectorIds, std::vector<QString>{u"main"_s});
+        QCOMPARE(model->harness().components[0].ports.size(), size_t(2)); // the port stays, empty
+        QCOMPARE(model->harness().components[0].ports[0].connectorId, u"main"_s);
+        QVERIFY(model->harness().components[0].ports[1].connectorId.isEmpty());
         doc.undoStack()->undo();
         QVERIFY(model->harness() == h);
     }
