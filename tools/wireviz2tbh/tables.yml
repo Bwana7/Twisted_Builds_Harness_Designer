@@ -20,14 +20,114 @@ sources:
   SW-50040:
     title: "Southwire Spec 50040 - SAE J1128 TXL/GXL/SXL primary wire, 125 C XLPE, Table 1 DC resistance"
     url: https://cabletechsupport.southwire.com/tile/53/spec/50040/?country=US
+    note: 22 and 20 AWG are 7-strand in TXL, GXL and SXL. The sheet's Ampacity section is empty.
+  FAA-AC43-13:
+    title: >-
+      FAA AC 43.13-1B CHG 1 (editorial update), Chapter 11: Table 11-10 Current carrying capacity and
+      resistance of copper wire; Table 11-4 DC wire and circuit protector chart
+    url: https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_CHG_1_Ed_Upd_FAA.pdf
+    alt_url: https://www.faasafety.gov/files/events/SO/SO35/2020/SO35100907/AC_43.13_Chapter_11_Electrical.pdf
+    note: >-
+      FAA lists the AC as Active. The FAA Safety Team chapter copy numbers the same tables 11-9 and
+      11-3; both copies give the same values. Table 11-10 ratings are for wire in a bundle: 70 C
+      ambient, 33 or more wires for sizes 24-10 and 9 or more for size 8 and larger, no more than 20%
+      of bundle capacity in use, 60,000 ft (note 1). Its resistance is the maximum for tin-plated
+      conductor at 20 C (note 2). Table 11-4 basis: bundles of 15 or more wires at 135 F ambient up to
+      30,000 ft, protectors at 75-85 F, fuses to MIL-PRF-15160 or equivalent; the AC calls it a guide.
+  NEPP-AS22759:
+    title: >-
+      NASA NEPP parts selection list, AS22759 detail specifications: /16 and /18 extruded ETFE, /32 and
+      /34 crosslinked ETFE, tin-coated copper, 600 V, 150 C
+    url: https://nepp.nasa.gov/npsl/wire/22759/22759pn.htm
+    alt_url: https://nepp.nasa.gov/npsl/wire/22759/22759sty_bottom.htm
+    note: >-
+      M22759/16 22 AWG is 19/34 with 16.20 ohm/1000 ft max at 20 C, the same conductor FAA Table
+      11-10 lists (FDH Aero W816-22 sheet; Glenair and Allied Wire also give 150 C for /16).
+  FREEAIR-MC:
+    title: >-
+      Multi/Cable Corp., Current carrying capacity of copper conductors: single conductor in free air,
+      30 C ambient; the 125 C column lists crosslinked polyethylene
+    url: https://www.multicable.com/resources/reference-data/current-carrying-capacity-of-copper-conductors/
+  FREEAIR-RI:
+    title: >-
+      Remington Industries, Copper hook-up wire ampacity by insulation temperature rating (Rev 0):
+      single conductor in free air, 30 C ambient
+    url: https://www.remingtonindustries.com/content/Remington%20Copper%20Hook-Up%20Wire%20Ampacity%20Charts.pdf
+
+# Wire families. A wire's family comes from its wire type name in the file (the library wire type
+# its wireTypeId points to), else design.yml default_wire_type. names match anywhere in the type
+# name, case ignored; generic_names are rated with the family but the finding asks for the exact
+# spec. Each ampacity block lists single-conductor ratings and how they are derated:
+#   cfr  = 33 CFR 183.425 Table 5 note 1 (engine spaces) x note 2 (bundles), as for Table 5 itself
+#   none = the table is already for a large bundle; nothing more is applied
+# AWG sizes 1/0, 2/0, 3/0, 4/0 are written 0, -1, -2, -3, the numbers the app stores.
+wire_families:
+  SAE-J1128:
+    title: "SAE J1128 primary wire: TXL, GXL, SXL (125 C crosslinked polyethylene)"
+    names: [TXL, GXL, SXL, J1128]
+    rating_c: 125
+    rating_source: SW-50040
+    resistance: {table: resistance, hot: r75}          # Southwire 75 C column
+    ampacity:
+      - source: CFR183-425
+        table: cfr_table5           # ampacity.by_rating at rating_c
+        derate: cfr
+      - source: [FREEAIR-MC, FREEAIR-RI]
+        amps: {22: 11, 20: 14}
+        derate: cfr
+        basis: >-
+          No standard rates SAE J1128 below 18 AWG: 33 CFR Table 5 stops at 18. Single conductor in free
+          air at 30 C, 125 C column, the lower of the two makers' figures (Multi/Cable 11 A and 14 A,
+          Remington 12 A and 15 A). At 18 and 16 AWG the same makers' figures are 7-20% below Table 5.
+          Derated with the Table 5 notes like the larger sizes. Makers' reference data, not a standard.
+    overcurrent:
+      - source: CFR183-455          # 18 AWG and larger: fuse at most 150% of the Table 5 rating
+        rule: cfr150
+      - source: FAA-AC43-13         # 22 and 20 AWG: Table 11-4 fuse column
+        fuse_max: {22: 5, 20: 5}
+  AS22759-TIN-150:
+    title: "AS22759 (M22759) ETFE / Tefzel, tin-coated copper, 150 C: /16, /18, /32, /34"
+    names: [M22759/16, M22759/18, M22759/32, M22759/34, AS22759/16, AS22759/18, AS22759/32, AS22759/34]
+    generic_names: [Tefzel, ETFE]
+    rating_c: 150
+    rating_source: NEPP-AS22759
+    resistance: {table: faa_table11_10, at_20c: max_ohm_per_kft_20c}   # scaled to 75 C for voltage drop
+    ampacity:
+      - source: FAA-AC43-13
+        table: faa_table11_10       # column: the highest of 105 / 150 / 200 C not above rating_c
+        derate: none
+        basis: >-
+          FAA AC 43.13-1B Table 11-10, wire in a bundle: 70 C ambient, 33 or more wires (sizes 24-10)
+          or 9 or more (8 and larger), at most 20% of bundle capacity in use, 60,000 ft.
+    overcurrent:
+      - source: FAA-AC43-13
+        fuse_max: faa_table11_4
+
+# FAA AC 43.13-1B Table 11-10: continuous duty current, wire in bundles, by conductor temperature
+# rating (C) -> AWG -> amps; and the maximum resistance of tin-plated conductor at 20 C, ohm/1000 ft.
+faa_table11_10:
+  source: FAA-AC43-13
+  by_conductor_c:
+    105: {24: 2.5, 22: 3, 20: 4, 18: 6, 16: 7, 14: 10, 12: 13, 10: 17, 8: 38, 6: 50, 4: 68, 2: 95, 1: 113, 0: 128, -1: 147, -2: 172, -3: 204}
+    150: {24: 4, 22: 5, 20: 7, 18: 9, 16: 11, 14: 14, 12: 19, 10: 26, 8: 57, 6: 76, 4: 103, 2: 141, 1: 166, 0: 192, -1: 222, -2: 262, -3: 310}
+    200: {24: 5, 22: 6, 20: 9, 18: 12, 16: 14, 14: 18, 12: 25, 10: 32, 8: 71, 6: 97, 4: 133, 2: 179, 1: 210, 0: 243, -1: 285, -2: 335, -3: 395}
+  max_ohm_per_kft_20c: {24: 28.40, 22: 16.20, 20: 9.88, 18: 6.23, 16: 4.81, 14: 3.06, 12: 2.02, 10: 1.26, 8: 0.70, 6: 0.44, 4: 0.28, 2: 0.18, 1: 0.15, 0: 0.12, -1: 0.09, -2: 0.07, -3: 0.06}
+
+# FAA AC 43.13-1B Table 11-4 fuse column: largest fuse (A) for a copper wire size. 1 and 0 AWG are
+# left out: the FAA copy and the FAA Safety Team copy disagree on whether their breaker or their
+# fuse cell is the blank one. The chart lists nothing larger.
+faa_table11_4:
+  source: FAA-AC43-13
+  fuse_max: {22: 5, 20: 5, 18: 10, 16: 10, 14: 15, 12: 20, 10: 30, 8: 50, 6: 70, 4: 70, 2: 100}
 
 # Allowable amperage by insulation temperature rating (C) -> AWG -> amps. 33 CFR 183.425 Table 5.
+# Checked against the eCFR text on law.cornell.edu and the 2012 govinfo PDF.
 ampacity:
   source: CFR183-425
   by_rating:
-    105: {18: 20, 16: 25, 14: 35, 12: 45, 10: 60, 8: 80, 6: 120, 4: 160}
-    125: {18: 25, 16: 30, 14: 40, 12: 50, 10: 70, 8: 90, 6: 125, 4: 170}
-    200: {18: 25, 16: 35, 14: 45, 12: 55, 10: 70, 8: 100, 6: 135, 4: 180}
+    105: {18: 20, 16: 25, 14: 35, 12: 45, 10: 60, 8: 80, 6: 120, 4: 160, 3: 180, 2: 210, 1: 245, 0: 285, -1: 330, -2: 385, -3: 445}
+    125: {18: 25, 16: 30, 14: 40, 12: 50, 10: 70, 8: 90, 6: 125, 4: 170, 3: 195, 2: 225, 1: 265, 0: 305, -1: 355, -2: 410, -3: 475}
+    200: {18: 25, 16: 35, 14: 45, 12: 55, 10: 70, 8: 100, 6: 135, 4: 180, 3: 210, 2: 240, 1: 280, 0: 325, -1: 370, -2: 430, -3: 510}
   engine_space_factor:      # Table 5 note 1, by insulation rating
     105: 0.85
     125: 0.89

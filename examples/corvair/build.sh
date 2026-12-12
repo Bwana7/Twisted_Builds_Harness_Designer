@@ -18,7 +18,7 @@ done
 python3 "$TOOLS/wireviz2tbh.py" -p common.yml \
   01_ecu_sensors.yml 02_injectors_coils.yml 03_power_grounds.yml \
   -t topology.yml -o "$OUT" --revision P1 \
-  --name "1965 Corvair EFI harness" \
+  --name "1965 Corvair EFI harness" --wire-type TXL \
   --description "MS3/MS3X sequential EFI and coil-on-plug on Triumph 955 ITBs. Generated from WireViz sheets; loom lengths are 0 placeholders."
 
 python3 "$TOOLS/validate_tbh.py" "$OUT"

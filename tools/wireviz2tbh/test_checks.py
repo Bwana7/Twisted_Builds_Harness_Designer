@@ -67,7 +67,14 @@ def hits(result, rule, severity):
 
 def test_baseline():
     r = build()
-    assert not [f for f in r["findings"] if f["severity"] == "error"], "baseline should have no errors"
+    # The one open error: R1's 10 A fuse feeds 20 AWG TXL, and FAA AC 43.13-1B Table 11-4 gives
+    # 5 A as the largest fuse for 20 AWG. (Before 20 AWG had a table this was a "can't check" warning.)
+    errors = [f for f in r["findings"] if f["severity"] == "error"]
+    assert [f["title"] for f in errors] == ["PDM:R1-OUT: 10 A fuse is too big for some wires"], errors
+    assert all("20 AWG TXL): largest fuse 5 A" in i for i in errors[0]["items"]), errors[0]["items"]
+    ecu = next(w for w in r["wires"] if w["name"] == "ECU +12 in")
+    assert (ecu["wire_type"], ecu["allowed_a"]) == ("TXL", 8.4), ecu   # 14 A free air x 0.6, 4-6 wires
+    assert ecu["rating_sources"] == ["FREEAIR-MC", "FREEAIR-RI"], ecu
     assert len(hits(r, "CABLE-ROUTE", "ok")) == 2
     assert hits(r, "SENSOR-RETURN", "ok")
     assert hits(r, "SHORT", "ok") and hits(r, "WIRE-COLOR", "ok")
@@ -220,8 +227,64 @@ def test_wire_colour_alone_is_not_a_failure():
         replace(d / "common.yml", "    colors: [BK, BK, BK, BK, BK]\n    wirelabels: [ECU power ground",
                 "    colors: [RD, BK, BK, BK, BK]\n    wirelabels: [ECU power ground")
     r = build(edit)
-    assert not [f for f in r["findings"] if f["severity"] == "error"], hits(r, "SHORT", "error")
+    assert not hits(r, "SHORT", "error") and not hits(r, "WIRE-COLOR", "error"), hits(r, "SHORT", "error")
     assert hits(r, "SHORT", "ok") and len(hits(r, "WIRE-COLOR", "advice")) == 1, r["findings"]
+
+
+def test_wire_family_tables():
+    # Spot values straight from the cited tables, through the same code the checks use.
+    sys.path.insert(0, str(HERE))
+    import yaml
+    from harness_checks import WireRater
+    tables = yaml.safe_load((HERE / "tables.yml").read_text())
+    r = WireRater(tables, {}, {})
+    txl, tef = "SAE-J1128", "AS22759-TIN-150"
+    assert r.ratings(txl)[22][:2] == (11.0, "cfr") and r.ratings(txl)[20][:2] == (14.0, "cfr")
+    assert r.ratings(txl)[18][:2] == (25.0, "cfr") and r.ratings(txl)[-3][0] == 475.0   # Table 5, 125 C
+    assert r.ratings(tef)[22][:2] == (5.0, "none") and r.ratings(tef)[20][0] == 7.0      # Table 11-10, 150 C
+    assert r.ratings(tef)[-3][0] == 310.0 and 3 not in r.ratings(tef)                  # no odd sizes
+    assert r.fuse_limit(txl, 18)[0] == 37.5 and r.fuse_limit(txl, 20)[0] == 5.0        # 150% of 25 A; 11-4
+    assert r.fuse_limit(tef, 2)[0] == 100.0 and r.fuse_limit(tef, 1) is None          # 1 AWG unresolved
+    assert r.factor(txl, "cfr", True, 8, True) == 0.89 * 0.5 and r.factor(tef, "none", True, 40, True) == 1.0
+    assert abs(r.ohm_per_kft(tef, 22) - 16.20 * 309.5 / 254.5) < 1e-9 and r.ohm_per_kft(txl, 20) == 13.638
+    for name, fam in [("TXL", txl), ("GXL 18", txl), ("M22759/16-20-9", tef), ("m22759/34", tef)]:
+        assert WireRater(tables, {"t": name}, {}).family({"wireTypeId": "t"})[::2] == (fam, False), name
+    assert WireRater(tables, {}, {"default_wire_type": "Tefzel"}).family({"wireTypeId": ""})[::2] == (tef, True)
+    assert WireRater(tables, {"t": "PVC hookup"}, {}).family({"wireTypeId": "t"})[0] is None
+
+
+def test_tefzel_cable_rated_from_faa_table():
+    # A cable typed M22759/16 in WireViz gets that wire type in the file and FAA ratings, no derating.
+    def edit(d):
+        replace(d / "common.yml", "  W_ECU28:\n    category: bundle\n",
+                "  W_ECU28:\n    category: bundle\n    type: M22759/16\n")
+    r = build(edit)
+    ecu = next(w for w in r["wires"] if w["name"] == "ECU +12 in")
+    assert (ecu["wire_type"], ecu["family"], ecu["allowed_a"], ecu["factor"]) == \
+        ("M22759/16", "AS22759-TIN-150", 7.0, 1.0), ecu
+    assert any("ECU +12 in (20 AWG M22759/16): largest fuse 5 A" in i
+               for i in hits(r, "FUSE", "error")[0]["items"])
+
+
+def test_generic_tefzel_rated_low_end_with_advice():
+    def edit(d):
+        replace(d / "common.yml", "  W_ECU28:\n    category: bundle\n",
+                "  W_ECU28:\n    category: bundle\n    type: Tefzel\n")
+    r = build(edit)
+    ecu = next(w for w in r["wires"] if w["name"] == "ECU +12 in")
+    assert (ecu["wire_type"], ecu["allowed_a"]) == ("Tefzel", 7.0), ecu
+    adv = [f for f in hits(r, "AMPACITY", "advice") if f["title"].startswith('"Tefzel" names no AS22759')]
+    assert adv and adv[0]["items"] == ["C066 ECU +12 in"], adv
+
+
+def test_wire_without_type_not_sized():
+    def edit(d):
+        replace(d / "design.yml", "default_wire_type: TXL\n", "")
+    r = build(edit)
+    warn = [f for f in hits(r, "AMPACITY", "warning") if "no wire type the tables cover" in f["title"]]
+    assert warn and any("Fuel pump +12 (no wire type)" in i for i in warn[0]["items"]), warn
+    assert any("no fuse limit" in f["title"] for f in hits(r, "FUSE", "warning"))
+    assert not hits(r, "FUSE", "error")
 
 
 def test_schematic_lines_clear():

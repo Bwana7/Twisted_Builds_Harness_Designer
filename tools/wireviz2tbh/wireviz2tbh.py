@@ -26,6 +26,9 @@ Conventions read from the WireViz data:
   * A shield connection ('s') becomes the cable's shield wire; an end left open becomes a
     bare free end placed at the far end of the cable in the layout.
   * Wire names come from `wirelabels`; circuit ids are numbered C001, C002, ... in file order.
+  * Wire type: a wire type named in the cable's `type` (any name or generic name a wire family in
+    tables.yml lists, e.g. "TXL", "M22759/16", "Tefzel"), else --wire-type. Each wire type used is
+    written to the file's library (library.json) and the wires point to it by wireTypeId.
 """
 from __future__ import annotations
 
@@ -34,6 +37,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import re
 from collections import defaultdict
 import sys
 import uuid
@@ -52,6 +56,22 @@ SCHEMA_VERSION = 4
 APP_VERSION = "0.1.1"
 NAMESPACE = uuid.UUID("6f1c1b8e-0d6a-4c1e-9a43-7a2f3c1e5b10")
 IN_TO_MM = 25.4
+HERE = Path(__file__).resolve().parent
+
+
+def wire_type_names(tables_path: Path = HERE / "tables.yml") -> list[str]:
+    """Wire type names the checks can rate (tables.yml wire_families), longest first."""
+    fams = (yaml.safe_load(tables_path.read_text()) or {}).get("wire_families", {})
+    names = {n for f in fams.values() for n in [*f.get("names", []), *f.get("generic_names", [])]}
+    return sorted(names, key=lambda n: (-len(n), n))
+
+
+def wire_type_in(text: str, names: list[str]) -> str:
+    """The first known wire type name in a cable's type text, as tables.yml writes it, or ""."""
+    for n in names:
+        if re.search(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", text or "", re.IGNORECASE):
+            return n
+    return ""
 
 # WireViz two-letter codes -> Harness Designer standard codes (src/app/ui/WireColors.cpp).
 WV_TO_TBH = {
@@ -156,6 +176,9 @@ class Bridge:
         self.free_ends: dict[str, dict] = {}
         self.wires: dict[tuple, dict] = {}       # (cable, port) -> wire
         self.cables: dict[str, dict] = {}
+        self.wire_types: dict[str, dict] = {}   # wire type name -> library entry
+        self.default_wire_type = ""
+        self.known_wire_types = wire_type_names()
         self.sheets: list[dict] = []
         self.sheet_members: dict[str, list[str]] = {}   # designator -> sheet ids, home first
         self.cable_meta: dict[str, object] = {}
@@ -279,6 +302,11 @@ class Bridge:
         labels = list(cable.wirelabels or [])
         colors = list(cable.colors or [])
         gauge = gauge_of(cable)
+        wtype = wire_type_in(cable.type or "", self.known_wire_types) or self.default_wire_type
+        wtype_id = ""
+        if wtype:
+            wtype_id = self.wire_types.setdefault(wtype, {
+                "approximate": False, "id": sid("wiretype", wtype), "name": wtype, "outerDiameters": []})["id"]
         for port in sorted(by_port, key=lambda p: (p == "s", str(p).zfill(4))):
             key = (cname, port)
             if key in self.wires:
@@ -304,7 +332,7 @@ class Bridge:
                 "name": name,
                 "routeSegmentIds": [],
                 "stripeColor": stripe,
-                "wireTypeId": "",
+                "wireTypeId": wtype_id,
             }
             self.wires[key]["_ends"] = (ends["A"], ends["B"])
             self.wires[key]["_sheet"] = self._current_sheet
@@ -658,6 +686,9 @@ class Bridge:
         }
         if topo:
             out["layout.json"] = self.build_layout(topo)
+        if self.wire_types:
+            out["library.json"] = {"connectorParts": [], "pinParts": [], "sleevings": [],
+                                   "wireTypes": sorted(self.wire_types.values(), key=lambda t: t["name"])}
         return out
 
     def write(self, path: Path, topo: dict | None) -> dict[str, object]:
@@ -681,11 +712,14 @@ def main(argv=None) -> int:
     ap.add_argument("--part-number", default="")
     ap.add_argument("--quick-schematic", action="store_true",
                     help="skip choosing wire run positions (faster; the drawing may overlap)")
+    ap.add_argument("--wire-type", default="",
+                    help="wire type for cables whose WireViz type names none, e.g. TXL or M22759/16")
     args = ap.parse_args(argv)
 
     prefix = "".join(p.read_text() + "\n" for p in args.prepend)
     bridge = Bridge(args.name, args.description, args.revision, args.part_number)
     bridge.quick_schematic = args.quick_schematic
+    bridge.default_wire_type = args.wire_type.strip()
     for sheet in args.sheets:
         bridge.add_sheet(prefix + sheet.read_text(), sheet.stem)
     topo = yaml.safe_load(args.topology.read_text()) if args.topology else None
@@ -694,6 +728,15 @@ def main(argv=None) -> int:
     print(f"{args.output}: {len(entries['connectors.json'])} connectors, {len(entries['wires.json'])} wires, "
           f"{len(entries['cables.json'])} cables, {len(entries['splices.json'])} splices, "
           f"{len(entries['freeEnds.json'])} free ends, {len(bridge.sheets)} sheets")
+    if bridge.wire_types:
+        counts = defaultdict(int)
+        for w in entries["wires.json"]:
+            counts[w["wireTypeId"]] += 1
+        print("  wire types: " + ", ".join(f"{t['name']} ({counts[t['id']]})"
+                                           for t in sorted(bridge.wire_types.values(), key=lambda t: t["name"])))
+    untyped = sum(1 for w in entries["wires.json"] if not w["wireTypeId"])
+    if untyped:
+        print(f"  {untyped} wires have no wire type (name one in the cable type or pass --wire-type)")
     if "layout.json" in entries:
         lay = entries["layout.json"]
         print(f"  layout: {len(lay['nodes'])} nodes, {len(lay['segments'])} segments")

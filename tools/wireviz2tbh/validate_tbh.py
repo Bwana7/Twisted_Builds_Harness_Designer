@@ -271,6 +271,19 @@ def validate(path) -> dict:
             route = strings(r.array("routeSegmentIds"), f"wires[{i}].routeSegmentIds")
             wires.append((wid, a, b, route))
 
+        library = R(entry("library.json", False, dict), "library")
+        type_ids = []
+        for i, t in enumerate(library.array("wireTypes")):
+            r = R(t, f"library.wireTypes[{i}]")
+            type_ids.append(r.id()); r.string("name"); r.boolean("approximate")
+            for j, od in enumerate(r.array("outerDiameters")):
+                o = R(od, f"library.wireTypes[{i}].outerDiameters[{j}]")
+                g = R(o.obj("gauge", True), o.ctx + ".gauge")
+                g.number("value"); g.enum("system", "gaugeSystem", "awg")
+                if o.number("odMm", required=True) <= 0:
+                    fail(f'{o.ctx}: "odMm" must be positive.')
+        unique(type_ids, "wire type")
+
         cables = []
         for i, c in enumerate(entry("cables.json")):
             r = R(c, f"cables[{i}]")

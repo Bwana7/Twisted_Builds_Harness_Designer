@@ -2,7 +2,10 @@
 # Harness-level inputs for tools/wireviz2tbh/harness_checks.py.
 
 system_voltage: 12
-insulation_rating_c: 125        # SAE J1128 TXL/GXL XLPE (Southwire Spec 50040)
+# Wire type for wires the file leaves without one. The build gives every wire TXL (build.sh
+# --wire-type); name a different type in a cable's WireViz type, e.g. "M22759/16", or set it in
+# the app. tables.yml rates SAE J1128 (TXL/GXL/SXL) and AS22759 tin-coated ETFE (Tefzel).
+default_wire_type: TXL
 
 operating_point:
   fuel_pressure_psi: 58         # NA phase base pressure (decision D-16); turbo phase: 58 + boost

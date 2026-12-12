@@ -37,6 +37,9 @@ Requires Python 3.10+, PyYAML, WireViz 0.4 and Graphviz.
   free end, placed in the layout at the item most of the cable's conductors share.
 - Wire names come from `wirelabels`, colors from WireViz codes (base + first tracer), gauges
   from `gauge: 20 AWG` / mm². Circuit ids are numbered C001… in file order.
+- Wire type: a name from `tables.yml` `wire_families` found in the cable's `type` (`TXL`,
+  `M22759/16`, `Tefzel`…), else `--wire-type`. Each type used goes into the file's library
+  (`library.json`) and its wires point to it by `wireTypeId`, as when picked in the app.
 - Ids are uuid5 values of the WireViz designators, so re-running on edited YAML keeps the ids
   of unchanged items and the extracted JSON diffs cleanly.
 - Sheet files carry only `metadata` and `connections`; put every connector and cable in the
@@ -45,7 +48,8 @@ Requires Python 3.10+, PyYAML, WireViz 0.4 and Graphviz.
 ## Design checks (`harness_checks.py`)
 
 Inputs: the `.tbh`, `partslib.yml` (components), `tables.yml` (published tables) and the harness's
-`design.yml` (system voltage, insulation rating, operating point, fuses). Components are identified
+`design.yml` (system voltage, `default_wire_type` for wires the file leaves untyped, operating
+point, fuses). Components are identified
 by `pn:` on the WireViz part, which the bridge stores as `partRef` in the `.tbh` (an extra key
 Harness Designer keeps on save).
 
@@ -61,13 +65,30 @@ ECU 5 V reference) and its return (ECU output or ground), and summed per wire. R
 | SENSOR-RETURN | Sensor returns end only at the ECU sensor ground | Best practice |
 | ECU-OUTPUT | Load on each ECU output / 5 V reference within its rating | ECU manual |
 | RELAY, PDM-TERMINAL | Relay contact and module terminal ratings | Relay datasheet, Eaton |
-| FUSE | Load within fuse; fuse at most 150% of Table 5 for every wire it protects | 33 CFR 183.455 |
-| AMPACITY | Current within Table 5 x engine-space factor x bundle factor; minimum AWG | 33 CFR 183.425 |
-| VOLTAGE-DROP | 3% critical / 10% non-critical, once loom lengths are measured | ABYC E-11, Southwire 50040 |
+| FUSE | Load within fuse; fuse no larger than the limit for each wire's type and size | 33 CFR 183.455 (J1128, 18 AWG up); FAA AC 43.13-1B Table 11-4 (J1128 20-22, AS22759) |
+| AMPACITY | Current within the rating for each wire's type and size, derated; minimum AWG | See wire families below |
+| VOLTAGE-DROP | 3% critical / 10% non-critical, once loom lengths are measured | ABYC E-11; Southwire 50040 or FAA Table 11-10 resistance |
 | DATA | Parts with no datasheet current, listed instead of guessed | — |
 
 Data policy: datasheet values only, each with a source and status (`allow_calculated: false`).
 Advisory findings (e.g. fuse margin) are labelled as shop practice, not table rules.
+
+### Wire families (`tables.yml`)
+
+Each wire is rated by its wire type's family. A wire whose type no family names is not sized
+(a warning lists it).
+
+| Family | Names | Ampacity | Derating | Largest fuse | Resistance |
+|---|---|---|---|---|---|
+| SAE-J1128 (125 C XLPE) | TXL, GXL, SXL, J1128 | 18 AWG to 4/0: 33 CFR Table 5, 125 C column. 22 and 20 AWG: single conductor in free air at 30 C, the lower of Multi/Cable and Remington (11 A, 14 A) | Table 5 note 1 (engine zone) x note 2 (bundle) | 18 AWG up: 150% of Table 5. 22, 20: FAA Table 11-4 (5 A) | Southwire 50040, 75 C |
+| AS22759-TIN-150 (Tefzel) | M22759/16, /18, /32, /34 (generic: Tefzel, ETFE) | 24 AWG to 4/0: FAA AC 43.13-1B Table 11-10, 150 C column | None: the table is for a large bundle at 70 C ambient and 60,000 ft | FAA Table 11-4, 22 to 2 AWG | Table 11-10 at 20 C, scaled to 75 C |
+
+No standard rates SAE J1128 below 18 AWG, so its 22 and 20 AWG ratings are makers' reference
+data; at 18 and 16 AWG the same tables are 7-20% below Table 5. AS22759 wires through the engine
+zone get advice to confirm the ambient there is within Table 11-10's 70 C. A generic "Tefzel" is
+rated at 150 C, the lowest rating among the AS22759 ETFE sheets on NASA's parts list, with advice to
+name the slash sheet (the table assumes copper, not the high-strength alloy sheets). The FAA's
+two copies disagree on the 1 and 0 AWG rows of Table 11-4, so those are left out.
 
 ### Porting to Harness Designer (C++)
 

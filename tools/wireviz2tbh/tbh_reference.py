@@ -173,7 +173,8 @@ def main(argv=None) -> int:
         op = ", ".join(f"{k} = {v}" for k, v in (d.get("operating_point") or {}).items())
         checks_html = (f'<div class="cks">{counts}</div>'
                        f'<p class="lede">Rules re-run on every build from the parts library, the published tables and '
-                       f'design.yml ({d.get("system_voltage", 12)} V system, {checks["insulation_rating_c"]} C insulation'
+                       f'design.yml ({d.get("system_voltage", 12)} V system; wire types: '
+                       f'{e(", ".join(f"{k} ({v})" for k, v in checks.get("wire_types", {}).items()))}'
                        f'{", " + e(op) if op else ""}). Datasheet values only.</p>'
                        f'{"".join(finding(f) for f in top)}'
                        f'<details><summary>Info ({len(info)}): data needed and pending checks</summary>{"".join(finding(f) for f in info)}</details>'
