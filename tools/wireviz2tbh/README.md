@@ -55,6 +55,8 @@ ECU 5 V reference) and its return (ECU output or ground), and summed per wire. R
 | Rule | Checks | Basis |
 |---|---|---|
 | CABLE-ROUTE | Twisted/shielded cables run whole: no mid-run split, no early breakout, shield drain follows the run, untwisted fan-out past each breakout within `max_untwisted_mm` | Best practice; limit from a named source (VERIFY) |
+| SHORT | No net (wires joined at pins, splices, free ends) holds both a supply and a ground | Electrical |
+| WIRE-COLOR | No ground colour on a +12 V net, no supply colour on a ground net | Shop convention (`design.yml` `color_convention`) |
 | SHIELD-DRAIN | Shield connected at one end only, at an ECU ground | Best practice |
 | SENSOR-RETURN | Sensor returns end only at the ECU sensor ground | Best practice |
 | ECU-OUTPUT | Load on each ECU output / 5 V reference within its rating | ECU manual |
@@ -93,6 +95,19 @@ same icon. The port should:
 4. **Fix.** On a mid-run split, offer "Route with the cable": replace the stray conductor's
    route with the majority run plus its own stubs (one undo step). Early breakout and long
    fan-out are design changes (move the splice or the breakout); the problem names where.
+
+## Schematic drawing
+
+Harness Designer draws each wire out of its ends, along one vertical run, and back; without a
+stored run it puts the run halfway between the ends, which lands on whatever column lies in
+between (a +12 V run through the engine-ground eyelet looked like a dead short). The bridge
+therefore stores every wire's run position (a schematic placement keyed by the wire id) and the
+sheet it is drawn on (`<wire id>#sheet`, the sheet whose YAML holds the connection). Runs are
+chosen so that no wire crosses another item and no line touches or overlies a line of a
+different net; splices, free ends or small connectors that still block are moved down and the
+runs chosen again. The bridge prints both counts; `test_checks.py` requires zero. Geometry
+mirrors `src/app/schematic/SchematicItems` (item outlines plus 8 px), so a change there should be
+copied here. The app's own wire router should get the same rule (port note).
 
 ## Topology file
 

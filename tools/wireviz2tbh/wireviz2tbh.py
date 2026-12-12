@@ -34,6 +34,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+from collections import defaultdict
 import sys
 import uuid
 import zipfile
@@ -306,6 +307,7 @@ class Bridge:
                 "wireTypeId": "",
             }
             self.wires[key]["_ends"] = (ends["A"], ends["B"])
+            self.wires[key]["_sheet"] = self._current_sheet
         # cable entity for shielded / twisted, non-bundle cables
         ctype = (cable.type or "").lower()
         if cable.category != "bundle" and (cable.shield or "twist" in ctype):
@@ -423,7 +425,27 @@ class Bridge:
 
     # ---------------------------------------------------------------- schematic
     def build_schematic(self) -> dict:
+        # Place, route the wire runs, then push down any splice or free end that a wire still
+        # crosses (and the items below it in its column), and repeat while that helps.
+        gaps: dict[tuple[str, str], float] = defaultdict(float)
+        best = None
+        for _ in range(40):
+            placements = self._place_items(gaps)
+            self._route_wires(placements)
+            stats = self.route_stats
+            bad = stats["crossings"] + stats["conflicts"]
+            if best is None or bad < best[1]["crossings"] + best[1]["conflicts"]:
+                best = (placements, stats)
+            if not bad:
+                break
+            for sheet, iid in stats["hit_items"]:
+                gaps[(sheet, iid)] += 40
+        placements, self.route_stats = best
+        return {"placements": placements, "sheets": self.sheets, "notes": []}
+
+    def _place_items(self, gaps) -> dict:
         placements = {}
+        self._pos: dict[tuple[str, str], tuple[float, float]] = {}
         cursor: dict[tuple[str, int], float] = {}
         # four columns per sheet: big connectors | splices | free ends | small connectors
         col_x = [-900, -300, 150, 600]
@@ -443,7 +465,7 @@ class Bridge:
             col = col_of(item)
             spots = {}
             for sh in sheets:
-                y = cursor.get((sh, col), -700.0)
+                y = cursor.get((sh, col), -700.0) + gaps.get((sh, item["id"]), 0.0)
                 spots[sh] = (col_x[col], y)
                 cursor[(sh, col)] = y + height(item) + 30
             home = sheets[0]
@@ -454,7 +476,159 @@ class Bridge:
             if also:
                 p["alsoOn"] = also
             placements[item["id"]] = p
-        return {"placements": placements, "sheets": self.sheets, "notes": []}
+            for sh, xy in spots.items():
+                self._pos[(item["id"], sh)] = xy
+        return placements
+
+    # Harness Designer draws a schematic wire out of each end, along one vertical run, and back;
+    # the run sits halfway between the ends unless the file gives its x (placement keyed by the
+    # wire id). Halfway lands on whatever column is in between, so pick each run's x here: no
+    # crossing of other items where possible, apart from other runs, close to halfway. Geometry
+    # mirrors src/app/schematic/SchematicItems (connector 300 wide, 46 header, 20 per row, 14
+    # lead; free end lead 12 + 14; 16 straight out of each anchor).
+    def _route_wires(self, placements: dict) -> None:
+        pin_row = {}
+        for c in self.connectors.values():
+            for i, pin in enumerate(c["pins"]):
+                pin_row[pin["id"]] = (c["id"], i, len(c["pins"]))
+        kind_of = {it["id"]: it["kind"] for it in self.items.values()}
+        rows_of = {c["id"]: len(c["pins"]) for c in self.connectors.values()}
+        symbol_of = {x["id"]: x.get("symbol") for x in list(self.splices.values()) + list(self.free_ends.values())}
+
+        def box(item_id, sheet):
+            x, y = self._pos[(item_id, sheet)]
+            k = kind_of[item_id]
+            # SchematicItems bounding rects (label above, symbol below) plus 8 px clearance
+            if k == "connector":
+                return (x - 22, y - 8, x + 322, y + 54 + 20 * max(rows_of.get(item_id, 1), 1))
+            sym = symbol_of.get(item_id) not in (None, "", "none")
+            if k == "splice":
+                return (x - 68, y - 38, x + 68, y + (39 if sym else 18))
+            return (x - 68, y - 38, x + 68, y + (44 if sym else 24))
+
+        def ref(end, sheet):
+            iid = end.get("connectorId") or end.get("spliceId") or end.get("freeEndId")
+            x0, y0, x1, y1 = box(iid, sheet)
+            if end["type"] == "pin":
+                return iid, ((x0 + x1) / 2, (y0 + y1) / 2)
+            return iid, self._pos[(iid, sheet)]
+
+        def stub_end(end, sheet, towards):
+            """(x, y) where the route leaves this end: past the lead and the 16 px straight run."""
+            iid, _ = ref(end, sheet)
+            x, y = self._pos[(iid, sheet)]
+            if end["type"] == "pin":
+                _, row, _ = pin_row[end["pinId"]]
+                right = towards[0] > x + 150
+                return iid, ((x + 300 + 14 + 16) if right else (x - 14 - 16), y + 46 + 20 * row + 10)
+            if end["type"] == "splice":
+                return iid, (x, y)                      # lead "Auto": from the dot, no straight run
+            right = towards[0] >= x
+            return iid, ((x + 26 + 16) if right else (x - 26 - 16), y)
+
+        def crossings(legs, boxes, hit=None):
+            n = 0
+            for iid, (x0, y0, x1, y1) in boxes:
+                for (ax, ay, bx, by) in legs:
+                    lo_x, hi_x, lo_y, hi_y = min(ax, bx), max(ax, bx), min(ay, by), max(ay, by)
+                    if lo_x < x1 and hi_x > x0 and lo_y < y1 and hi_y > y0:
+                        n += 1
+                        if hit is not None:
+                            hit.append(iid)
+                        break
+            return n
+
+        # Electrical nets: wires joined at a shared pin, splice or free end. Lines of different
+        # nets must never touch or run on top of each other in the drawing, or the sheet shows a
+        # connection that is not there (a +12 V run drawn through a ground eyelet reads as a short).
+        parent: dict[str, str] = {}
+
+        def find(k):
+            parent.setdefault(k, k)
+            while parent[k] != k:
+                parent[k] = parent[parent[k]]
+                k = parent[k]
+            return k
+
+        node_key = lambda e: e.get("pinId") or e.get("spliceId") or e.get("freeEndId")
+        for w in self.wires.values():
+            parent[find(node_key(w["endA"]))] = find(node_key(w["endB"]))
+        net_of = {w["id"]: find(node_key(w["endA"])) for w in self.wires.values()}
+
+        self.route_stats = {"wires": 0, "default_crossings": 0, "crossings": 0, "conflicts": 0,
+                            "left": [], "hit_items": set()}
+        label_of = {it["id"]: it["name"] for it in self.items.values()}
+        movable = lambda iid: kind_of[iid] != "connector"
+        by_sheet = defaultdict(list)
+        for w in self.wires.values():
+            by_sheet[w["_sheet"]].append(w)
+        for sheet, wires in by_sheet.items():
+            items_here = [iid for (iid, sh) in self._pos if sh == sheet]
+            boxes = {iid: box(iid, sheet) for iid in items_here}
+            runs = []                                   # (x, y_lo, y_hi, net) vertical runs placed
+            hlegs = []                                  # (y, x_lo, x_hi, net) horizontal legs placed
+            jobs = []
+            for w in wires:
+                ia, ra = ref(w["endA"], sheet)
+                ib, rb = ref(w["endB"], sheet)
+                if (ia, sheet) not in self._pos or (ib, sheet) not in self._pos:
+                    continue
+                _, pa = stub_end(w["endA"], sheet, rb)
+                _, pb = stub_end(w["endB"], sheet, ra)
+                others = [(iid, b) for iid, b in boxes.items() if iid not in (ia, ib)]
+                jobs.append((abs(pa[1] - pb[1]), w, pa, pb, others, (ia, ib)))
+            for _, w, pa, pb, others, ends in sorted(jobs, key=lambda j: -j[0]):
+                net = net_of[w["id"]]
+                legs = lambda x: [(pa[0], pa[1], x, pa[1]), (x, pa[1], x, pb[1]), (x, pb[1], pb[0], pb[1])]
+                ylo, yhi = sorted((pa[1], pb[1]))
+
+                def conflicts(x):
+                    """Places where this wire would touch or overlie a line of another net."""
+                    bad = 0
+                    for (rx, a, b, n) in runs:
+                        if n != net and abs(rx - x) < 10 and a < yhi + 10 and b > ylo - 10:
+                            bad += 1
+                    for hy, hx in ((pa[1], pa[0]), (pb[1], pb[0])):
+                        xlo, xhi = sorted((hx, x))
+                        for (y2, a, b, n) in hlegs:
+                            if n != net and abs(y2 - hy) < 8 and a < xhi + 80 and b > xlo - 80:
+                                bad += 1
+                    return bad
+
+                mid = (pa[0] + pb[0]) / 2
+                lo, hi = sorted((pa[0], pb[0]))
+                best = None
+                for x in range(int(lo // 10 * 10) - 200, int(hi // 10 * 10) + 210, 10):
+                    cross, bad = crossings(legs(x), others), conflicts(x)
+                    same = sum(1 for (rx, a, b, n) in runs
+                               if n == net and abs(rx - x) < 10 and a < yhi + 10 and b > ylo - 10)
+                    detour = max(0, lo - x, x - hi)
+                    score = ((cross + bad) * 1000 + same * 5 + detour * 2 + abs(x - mid) * 0.01, x)
+                    if best is None or score < best[0]:
+                        best = (score, x, cross, bad)
+                _, x, cross, bad = best
+                if cross:
+                    hit = []
+                    crossings(legs(x), others, hit)
+                    self.route_stats["left"].append(f'{w["name"]} ({sheet}) crosses {", ".join(label_of[i] for i in hit)}')
+                    self.route_stats["hit_items"].update((sheet, i) for i in hit if movable(i))
+                if bad:
+                    self.route_stats["left"].append(f'{w["name"]} ({sheet}) touches a line of another net')
+                    # move a splice or free end at either end; with connectors at both, the smaller
+                    push = [i for i in ends if movable(i)] or [min(ends, key=lambda i: rows_of.get(i, 0))]
+                    self.route_stats["hit_items"].update((sheet, i) for i in push)
+                self.route_stats["wires"] += 1
+                self.route_stats["crossings"] += cross
+                self.route_stats["conflicts"] += bad
+                self.route_stats["default_crossings"] += crossings(legs(mid), others)
+                runs.append((x, ylo, yhi, net))
+                for hy, hx in ((pa[1], pa[0]), (pb[1], pb[0])):
+                    hlegs.append((hy, *sorted((hx, x)), net))
+                placements[w["id"]] = {"collapsed": False, "maxVisibleRows": 0, "sheet": sheet,
+                                       "x": float(x), "y": 0.0}
+                # the sheet the wire is drawn on: where its connection set is
+                placements[w["id"] + "#sheet"] = {"collapsed": False, "maxVisibleRows": 0, "sheet": sheet,
+                                                  "x": 0.0, "y": 0.0}
 
     # ---------------------------------------------------------------- output
     def entries(self, topo: dict | None) -> dict[str, object]:
@@ -512,6 +686,13 @@ def main(argv=None) -> int:
     if "layout.json" in entries:
         lay = entries["layout.json"]
         print(f"  layout: {len(lay['nodes'])} nodes, {len(lay['segments'])} segments")
+    rs = getattr(bridge, "route_stats", None)
+    if rs:
+        print(f"  schematic: {rs['wires']} wire runs placed; wire legs crossing other items: "
+              f"{rs['crossings']} (halfway default: {rs['default_crossings']}); lines touching another "
+              f"net: {rs['conflicts']}")
+        for line in rs["left"]:
+            print("    still crossing:", line)
     for w in bridge.warnings:
         print("  warning:", w)
     return 0
