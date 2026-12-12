@@ -453,9 +453,11 @@ def run(h: Harness, tables: dict, design: dict) -> dict:
             f"{cb['label']}: shield drained at {h.name(e)}" + ("" if at_ecu else " (not an ECU ground pin)"),
             "", [sw["name"]])
 
-    # ---- rule: no supply net touches ground, and wire colours follow the shop convention
-    # A net is everything joined by wires: shared pins, splices and free ends. A net holding
-    # both a +12 V / 5 V source or load feed and a ground is a dead short (or a reversed load).
+    # ---- rule: no supply wired to ground without a load between (dead short)
+    # A net is everything joined by conductors alone: wires meeting at a shared pin, splice or
+    # free end. A load's feed and return pins are different nets, so current through a load
+    # never joins them; a net holding both a +12 V / 5 V source or feed and a ground therefore
+    # has no load between them. Wire colour is checked after, as documentation only.
     POSITIVE = {"relay_output", "supply", "power_in", "vref_out", "sensor_supply"}
     NEGATIVE = GROUND_ROLES | {"sensor_ground", "sensor_return", "power_return"}
     parent = {}
@@ -487,11 +489,28 @@ def run(h: Harness, tables: dict, design: dict) -> dict:
         neg = sorted(h.name(n) for n, r in roles.items() if r in NEGATIVE)
         if pos and neg:
             shorts += 1
-            via = sorted(h.name(n) for n in net["nodes"] if n[0] == "splice")
-            add("SHORT", "error", f"Dead short: {pos[0]} is wired to {neg[0]}",
-                f"This net joins a supply ({', '.join(pos)}) to ground ({', '.join(neg)})"
-                + (f" through {', '.join(via)}" if via else "")
-                + ". Find the wire that lands on the wrong pin, splice or eyelet.",
+            # Name the ground nearest the main source, and the conductors between them.
+            src = min((n for n, r in roles.items() if r in POSITIVE),
+                      key=lambda n: (rank.get(roles[n], 9), h.name(n)))
+            back, todo, hit = {src: None}, deque([src]), None
+            while todo and hit is None:
+                n = todo.popleft()
+                for w, m in sorted(h.adj[n], key=lambda wm: h.name(wm[1])):
+                    if m not in back:
+                        back[m] = (n, w)
+                        if roles.get(m) in NEGATIVE:
+                            hit = m
+                            break
+                        todo.append(m)
+            path, at = [], hit                  # (not "cur": that name holds wire currents)
+            while back[at]:
+                prev, w = back[at]
+                path = [w["name"], h.name(at)] + path
+                at = prev
+            add("SHORT", "error", f"Dead short: {h.name(src)} is wired to {h.name(hit)}",
+                f"No load between them: {' -> '.join([h.name(src)] + path)}. The whole net joins "
+                f"supply ({', '.join(pos)}) to ground ({', '.join(neg)}). Find the wire that lands on "
+                f"the wrong pin, splice or eyelet.",
                 sorted({w["name"] for w in net["wires"]}))
             continue
         kind = "supply" if any(r in {"relay_output", "supply", "power_in"} for r in roles.values()) else \
@@ -503,12 +522,12 @@ def run(h: Harness, tables: dict, design: dict) -> dict:
             elif kind == "ground" and base in supply_bases:
                 miscolored.append((w, f"{base} on the ground net of {neg[0]}"))
     if not shorts:
-        add("SHORT", "ok", f"No net joins a supply to ground ({len(nets)} nets checked)", "")
+        add("SHORT", "ok", f"No supply is wired to ground without a load ({len(nets)} nets checked)", "")
     if convention:
         for w, why in miscolored:
-            add("WIRE-COLOR", "error", f"{w['name']}: {why}",
-                "A supply colour on a ground wire (or the reverse) invites a miswire at the bench. "
-                "Change the colour, or the connection if the colour is right.", [w["name"]],
+            add("WIRE-COLOR", "advice", f"{w['name']}: {why}",
+                "Documentation only, not an electrical fault (SHORT checks the connections). A supply "
+                "colour on a ground wire, or the reverse, invites a miswire at the bench.", [w["name"]],
                 "Shop colour convention (design.yml color_convention)")
         if not miscolored:
             add("WIRE-COLOR", "ok", "Supply and ground wires follow the colour convention",

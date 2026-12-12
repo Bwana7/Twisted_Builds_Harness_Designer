@@ -425,6 +425,14 @@ class Bridge:
 
     # ---------------------------------------------------------------- schematic
     def build_schematic(self) -> dict:
+        if getattr(self, "quick_schematic", False):
+            # Items placed, each wire on its own sheet, run positions left to the app: for
+            # checks and tests that do not look at the drawing.
+            placements = self._place_items({})
+            for w in self.wires.values():
+                placements[w["id"] + "#sheet"] = {"collapsed": False, "maxVisibleRows": 0,
+                                                  "sheet": w["_sheet"], "x": 0.0, "y": 0.0}
+            return {"placements": placements, "sheets": self.sheets, "notes": []}
         # Place, route the wire runs, then push down any splice or free end that a wire still
         # crosses (and the items below it in its column), and repeat while that helps.
         gaps: dict[tuple[str, str], float] = defaultdict(float)
@@ -671,10 +679,13 @@ def main(argv=None) -> int:
     ap.add_argument("--description", default="")
     ap.add_argument("--revision", default="")
     ap.add_argument("--part-number", default="")
+    ap.add_argument("--quick-schematic", action="store_true",
+                    help="skip choosing wire run positions (faster; the drawing may overlap)")
     args = ap.parse_args(argv)
 
     prefix = "".join(p.read_text() + "\n" for p in args.prepend)
     bridge = Bridge(args.name, args.description, args.revision, args.part_number)
+    bridge.quick_schematic = args.quick_schematic
     for sheet in args.sheets:
         bridge.add_sheet(prefix + sheet.read_text(), sheet.stem)
     topo = yaml.safe_load(args.topology.read_text()) if args.topology else None

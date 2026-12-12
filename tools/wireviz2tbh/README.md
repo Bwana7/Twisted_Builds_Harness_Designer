@@ -55,8 +55,8 @@ ECU 5 V reference) and its return (ECU output or ground), and summed per wire. R
 | Rule | Checks | Basis |
 |---|---|---|
 | CABLE-ROUTE | Twisted/shielded cables run whole: no mid-run split, no early breakout, shield drain follows the run, untwisted fan-out past each breakout within `max_untwisted_mm` | Best practice; limit from a named source (VERIFY) |
-| SHORT | No net (wires joined at pins, splices, free ends) holds both a supply and a ground | Electrical |
-| WIRE-COLOR | No ground colour on a +12 V net, no supply colour on a ground net | Shop convention (`design.yml` `color_convention`) |
+| SHORT | No supply wired to ground without a load between (a net of conductors alone holding both); names the nearest ground and the conductor path | Electrical |
+| WIRE-COLOR | Advice only: a ground colour on a +12 V net or a supply colour on a ground net (documentation, not a fault) | Shop convention (`design.yml` `color_convention`) |
 | SHIELD-DRAIN | Shield connected at one end only, at an ECU ground | Best practice |
 | SENSOR-RETURN | Sensor returns end only at the ECU sensor ground | Best practice |
 | ECU-OUTPUT | Load on each ECU output / 5 V reference within its rating | ECU manual |
@@ -105,7 +105,8 @@ therefore stores every wire's run position (a schematic placement keyed by the w
 sheet it is drawn on (`<wire id>#sheet`, the sheet whose YAML holds the connection). Runs are
 chosen so that no wire crosses another item and no line touches or overlies a line of a
 different net; splices, free ends or small connectors that still block are moved down and the
-runs chosen again. The bridge prints both counts; `test_checks.py` requires zero. Geometry
+runs chosen again. The bridge prints both counts; `test_checks.py` requires zero. `--quick-schematic`
+skips the run search (tests that only read the checks use it). Geometry
 mirrors `src/app/schematic/SchematicItems` (item outlines plus 8 px), so a change there should be
 copied here. The app's own wire router should get the same rule (port note).
 

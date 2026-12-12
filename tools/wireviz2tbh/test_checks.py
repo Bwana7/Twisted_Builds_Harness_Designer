@@ -35,7 +35,8 @@ def build(edit=None, tbh_edit=None) -> dict:
             edit(d)
         tbh, out = d / "h.tbh", d / "checks.json"
         subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
-                        *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh],
+                        *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh,
+                        "--quick-schematic"],      # checks do not read the drawing; see the last test
                        check=True, capture_output=True)
         if tbh_edit:
             edit_tbh(tbh, tbh_edit)
@@ -197,16 +198,30 @@ def test_dead_short_caught():
     r = build(edit)
     errs = hits(r, "SHORT", "error")
     assert errs and errs[0]["title"] == "Dead short: PDM:R1-OUT is wired to ECU-MAIN:15", errs
-    assert "through ECU +12, EFI +12" in errs[0]["detail"], errs[0]["detail"]
+    assert "PDM:R1-OUT -> EFI main +12 -> EFI +12 -> ECU power ground -> ECU-MAIN:15" in errs[0]["detail"], \
+        errs[0]["detail"]
 
 
-def test_red_ground_wire_caught():
+def test_feed_wired_to_ground_caught():
+    # The fuel pump feed from relay 3 landed on the engine ground eyelet: +12 V straight to
+    # ground with no load between.
+    def edit(d):
+        replace(d / "03_power_grounds.yml", "    - W_FP: [1]\n    - FP_LEAD", "    - W_FP: [1]\n    - G_ENG")
+    r = build(edit)
+    errs = hits(r, "SHORT", "error")
+    assert errs and errs[0]["title"] == "Dead short: PDM:R3-OUT is wired to Engine ground", errs
+    assert "PDM:R3-OUT -> Fuel pump +12 -> Engine ground" in errs[0]["detail"], errs[0]["detail"]
+
+
+def test_wire_colour_alone_is_not_a_failure():
+    # A red wire on a correct ground connection is a documentation slip, not a short: it is
+    # advice, and the harness has no errors.
     def edit(d):
         replace(d / "common.yml", "    colors: [BK, BK, BK, BK, BK]\n    wirelabels: [ECU power ground",
                 "    colors: [RD, BK, BK, BK, BK]\n    wirelabels: [ECU power ground")
     r = build(edit)
-    errs = hits(r, "WIRE-COLOR", "error")
-    assert len(errs) == 1 and "RED on the ground net" in errs[0]["title"], errs
+    assert not [f for f in r["findings"] if f["severity"] == "error"], hits(r, "SHORT", "error")
+    assert hits(r, "SHORT", "ok") and len(hits(r, "WIRE-COLOR", "advice")) == 1, r["findings"]
 
 
 def test_schematic_lines_clear():
