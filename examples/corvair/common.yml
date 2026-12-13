@@ -62,8 +62,9 @@ connectors:
     pn: EATON-31S-002-0
     mpn: 31S-002-0
     subtype: by function; cavities TBD
-    notes: Cavity numbers TBD after the coil-feed continuity check (BOM E-04). Relays are
-      Song Chuan 303 ultra-micro, 16-20 A. CTL = the one coil end brought out to a cavity.
+    notes: Cavities from Eaton's drawing 31S-002-0 rev 1, assigned when the harness is redrawn
+      around the 31S. Relays are 12 V 20 A micro (service part B120-7022-SRV). CTL = coil 86,
+      switched to ground; 85 is fed internally behind the relay's own fuse.
     pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, R4-OUT, R4-CTL]
     pinlabels: [EFI main out, EFI main coil ctl, Coils out, Coils coil ctl,
                 Fuel pump out, Fuel pump coil ctl, Oil fan out, Oil fan coil ctl]

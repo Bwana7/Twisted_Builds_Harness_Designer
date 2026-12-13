@@ -56,6 +56,64 @@
         67
       ],
       "source": "Megasquirt-3 product page, msextra.com: case 161 mm long end plate to end plate (182 mm with flanges), 105 mm wide, 67 mm high. https://www.msextra.com/product-range/traditional-megasquirt/megasquirt-3/ (read 2026-12-12). One source: measure your unit to confirm. Ports: MS3X/V3.57 Hardware manual 1.5 (2018), http://www.msextra.com/doc/pdf/MS3XV357_Hardware-1.5.pdf, and DIYAutoTune's V3.57 case and connector pages. Neither gives where each port sits on the case."
+    },
+    {
+      "description": "ssVEC power distribution module: 8 relays (12 V 20 A micro) and 16 mini fuses (10 A), M8 stud input",
+      "manufacturer": "Eaton (Bussmann series)",
+      "mountingNotes": "Four feet on a 120 x 120 mm hole pattern; hole size not given. Maximum torque: mounting 300 in-lb (25 ft-lb) and M8 input studs 216 in-lb (18 ft-lb) per the part drawing; the series datasheet allows 200-300 in-lb only with compression limiters in the feet, 24 in-lb without, so check the feet. -40 to 105 C; IP66 depending on the installation. Outputs: Delphi Metri-Pack 280 sealed terminals, 12-22 AWG with wire seals, cavity plugs in unused cavities; 30 A per terminal, 100 A per connector, 200 A for the module.",
+      "partNumber": "31S-002-0",
+      "ports": [
+        {
+          "acrossMm": 14.75,
+          "face": "end",
+          "id": "stud-6s",
+          "kind": "connector",
+          "name": "BAT+ stud 6S",
+          "notes": "Battery input, 100 A max; both studs feed the same bus. Points up from a ledge at this end.",
+          "partNumber": "M8 stud"
+        },
+        {
+          "acrossMm": -14.75,
+          "face": "end",
+          "id": "stud-5s",
+          "kind": "connector",
+          "name": "BAT+ stud 5S",
+          "notes": "Battery input, 100 A max; both studs feed the same bus.",
+          "partNumber": "M8 stud"
+        },
+        {
+          "acrossMm": 22.85,
+          "face": "otherEnd",
+          "id": "conn-1",
+          "kind": "connector",
+          "name": "Connector 1 (black)",
+          "notes": "Mates 32006-A22 (sealed, tanged terminals) or 32006-A12 (sealed, tangless). 1A R1-87, 1B R1-86, 1C R2-87, 1D R2-86, 1E R3-86, 1F R3-87, 1G R8-86, 1H R8-87.",
+          "partNumber": "32006-A22"
+        },
+        {
+          "acrossMm": -22.85,
+          "face": "otherEnd",
+          "id": "conn-2",
+          "kind": "connector",
+          "name": "Connector 2 (grey)",
+          "notes": "Mates 32006-B22 or 32006-B12. 2A F13, 2B F15, 2C R7-87, 2D R7-86, 2E R6-86, 2F F14, 2G R6-87, 2H F16.",
+          "partNumber": "32006-B22"
+        },
+        {
+          "face": "otherSide",
+          "id": "conn-4",
+          "kind": "connector",
+          "name": "Connector 4 (green)",
+          "notes": "Mates 32006-C22 or 32006-C12. 4A R4-86, 4B R4-87, 4C F11, 4D F12, 4E R5-87, 4F R5-86, 4G F10, 4H F9. On the side toward the stud end; its spot along the side is not dimensioned. The other position on this side is blank. Drawing rev 1 renamed it from \"connector 3 (blue)\".",
+          "partNumber": "32006-C22"
+        }
+      ],
+      "size": [
+        156.5,
+        143,
+        75
+      ],
+      "source": "Eaton drawing 31S-002-0 rev 1 (2018-03-14): circuit, cavity map, device placement, torque, temperature. Eaton Series 31s ssVEC datasheet (Commercial vehicle solutions pp. 36-37, copy dated 2020-01-11): 156.5 mm overall from the studs to connectors 1 and 2, 143 mm across the feet, 75 mm high, mounting holes on a 120 x 120 mm pattern, studs 29.5 mm apart, connectors 1 and 2 45.7 mm apart. The datasheet covers the 31S series, not this part alone: measure the unit. Spots assume the studs and connectors 1-2 are centered across the width, as drawn."
     }
   ],
   "connectorParts": [
@@ -1132,6 +1190,138 @@
         "770520-1",
         "770520-3"
       ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, black, for tanged Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-A22",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, black, for tangless Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-A12",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, grey, for tanged Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-B22",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, grey, for tangless Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-B12",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, green, for tanged Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-C22",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H"
+      ],
+      "description": "Sealed 8-way VEC output connector, green, for tangless Delphi Metri-Pack 280 female terminals. TPA 32006-TP2, CPA 32006-CP. Terminal part numbers not in the library yet.",
+      "family": "Eaton 32006 VEC output",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "partNumber": "32006-C12",
+      "plugs": [],
+      "seals": [],
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
+      "terminals": []
     }
   ],
   "pinParts": [

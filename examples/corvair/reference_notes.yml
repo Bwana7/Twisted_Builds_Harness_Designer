@@ -6,16 +6,19 @@ status: >-
   items below are closed: pinouts marked VERIFY come from sources, not from your parts.
 
 open_items:
-  - title: Eaton 31S coil feed and cavity map
+  - title: Eaton 31S cavities (coil feed settled)
     detail: >-
-      24 cavities = 16 outputs + 8 control pins, so one coil end per relay is internal,
-      most likely the + bus. Sheet 3 assumes ground-side triggers. With relays pulled, check
-      continuity from the BAT stud to each socket's coil terminal (87V), then assign cavities.
+      Eaton's drawing 31S-002-0 rev 1 settles the coil feed: each relay's 85 is tied to its
+      30 behind its own 10 A fuse (F1-F8), and 86 (control) and 87 (output) come out to
+      cavities, so control pins switch to ground as sheet 3 assumes. F9-F16 are direct
+      fused outputs. Connector 1 black, 2 grey, 4 green (the third position is blank). Assign
+      the sheet's R1-R4 to cavities when the harness is redrawn around the 31S.
   - title: Fuel pump output current vs. the 31S relay coil
     detail: >-
-      The MS3/V3.57 manual rates the FP output (main pin 37) at 0.1 A. The Song Chuan 303
-      coil draws about 80 mA at 12 V plus about 18 mA through its 680 ohm resistor, about
-      0.1 A, more at charging voltage. Measure the coil current with the 87V. If it is over,
+      The MS3/V3.57 manual rates the FP output (main pin 37) at 0.1 A. Eaton's drawing lists
+      the relay as service part B120-7022-SRV (12 V, 20 A); a Song Chuan 303 coil draws about
+      80 mA at 12 V plus about 18 mA through its 680 ohm resistor, about 0.1 A, more at
+      charging voltage. Measure the coil current from 86 to the fused feed. If it is over,
       drive the pump relay through a small intermediate relay.
   - title: MS3/V3.57 main DB37 pinout
     detail: >-
@@ -28,11 +31,18 @@ open_items:
       TunerStudio assignments - oil temp on EGO2 (22), baro on external MAP (23), oil fan on
       nitrous out 1 (24), tach on 26. Check whether the MS3X mid-current outputs want an
       external diode on relay coils (MS3X hardware manual).
-  - title: Firing order, cylinder numbering and bank sides
+  - title: Clutch start switch (new, not factory)
     detail: >-
-      Sheet 2 maps outputs A-F to cylinders 1-4-5-2-3-6 (firing order from a single source)
-      and puts 1-3-5 on one bank. Confirm in the 1965 shop manual (BOM M-03), and confirm
-      the MS3 output-to-cylinder rule in the MS3 Setting Up manual.
+      Normally open switch on the clutch pedal bracket, in series with the start wire
+      (ignition switch START to the starter S terminal, 12 PPL on the 1965 schematic). It
+      carries the solenoid current the ignition switch carries today: choose a switch rated
+      for it, and keep the wire the size of the existing start wire.
+  - title: Bank sides and the MS3 output rule
+    detail: >-
+      Firing order 1-4-5-2-3-6 and 1-3-5 / 2-4-6 on opposite banks now agree with the 1965
+      shop manual (Fig. 8i, distributor cap read in the rotation arrow's direction). Still
+      open: which side of the car 1-3-5 is on (sets the B_BANK_ODD / B_BANK_EVEN branch
+      sides), and the MS3 output-to-cylinder rule in the MS3 Setting Up manual.
   - title: Sensor, coil and controller pinouts
     detail: >-
       Crank and cam Hall sensors (pinout and 5 V or 12 V supply; sheets assume 12 V from the

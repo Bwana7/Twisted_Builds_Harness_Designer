@@ -47,9 +47,9 @@ Library withSeedConnectorParts(const Library &library)
 
 // Revision of the seed's part data the user library has been brought up to (see
 // withSeedUpdates). 2: contact sizes, ratings, mating parts and flange receptacles.
-// 3: component parts.
+// 3: component parts. 4: Eaton 31S-002-0 and its 32006 output connectors.
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 3;
+constexpr int kSeedRevision = 4;
 
 } // namespace
 

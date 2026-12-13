@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Sheet 3: Eaton 31S relays, switched power splices, relay controls and ECU grounds.
-# Relay CTL wires assume the 31S coils are fed from the internal + bus (ground-side trigger).
-# That is an inference from the cavity count; settle it with the continuity check (BOM E-04).
+# Relay CTL wires switch the 31S coils to ground: Eaton's drawing 31S-002-0 rev 1 ties each
+# relay's 85 to its 30 behind its own fuse, and brings 86 (CTL) and 87 (OUT) out to cavities.
 
 metadata:
   title: Corvair EFI P1 - Sheet 3 - Power, relays and grounds

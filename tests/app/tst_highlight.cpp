@@ -558,10 +558,19 @@ private slots:
         for (const ComponentPart &p : seed.componentParts) {
             QVERIFY2(!p.sizeConfirmed && !p.source.isEmpty(), qPrintable(p.partNumber));
             QVERIFY(p.sizeMm.x > 0 && p.sizeMm.y > 0 && p.sizeMm.z > 0);
-            for (const ComponentPort &port : p.ports) {
+            for (const ComponentPort &port : p.ports)
                 QVERIFY2(!port.positionConfirmed && port.connectorId.isEmpty(), qPrintable(port.name));
-                QVERIFY2(!port.face && !port.acrossMm, qPrintable(port.name)); // not known from the sources
-            }
+        }
+        // The MS3's sources give no port spots; the 31S drawing places its studs and connectors.
+        for (const ComponentPort &port : seed.componentPart(u"MS3 V3.57 + MS3X"_s)->ports)
+            QVERIFY2(!port.face && !port.acrossMm, qPrintable(port.name));
+        const ComponentPart *eaton = seed.componentPart(u"31S-002-0"_s);
+        QVERIFY(eaton);
+        QCOMPARE(eaton->ports.size(), size_t(5));
+        QCOMPARE(eaton->sizeMm.x, 156.5);
+        for (const QString &mate : {u"32006-A22"_s, u"32006-B22"_s, u"32006-C22"_s, u"32006-A12"_s}) {
+            const ConnectorPart *c = seed.connectorPart(mate);
+            QVERIFY2(c && c->cavityLabels.size() == 8, qPrintable(mate));
         }
         // An older user library gets the component parts, and keeps its own edits.
         Library older = seed;
