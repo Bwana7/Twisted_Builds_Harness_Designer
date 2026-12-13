@@ -11,8 +11,10 @@
 #   - MS3X DB37 pins: DIYAutoTune and PMB Performance MS3X harness tables (agree).
 #     [VERIFY] against the MS3X hardware manual.
 #   - Sensor, coil, wideband and IAC pinouts are placeholders until parts are chosen: [VERIFY].
-#   - Eaton 31S cavity numbers are unknown until the coil-feed continuity check; the PDM is
-#     modelled by function (R1-OUT, R1-CTL, ...), not by cavity.
+#   - Eaton 31S (under the dash) and Eaton RTMR 15305-5-2-4 (front compartment) are modelled by
+#     function (R1-OUT, R1-CTL, PUMP-OUT, ...), not by cavity, until the panels are wired.
+#   - Power layout decided 2026-12-12 (reference notes, "Power layout"); battery cables and the
+#     battery fuse bank are not drawn.
 #   - Wire gauges and colors are a proposed scheme, not a spec. Final gauges come from the
 #     Circuits tab loads in the build sheet.
 
@@ -64,13 +66,68 @@ connectors:
     type: Eaton Bussmann 31S-002-0 ssVEC
     pn: EATON-31S-002-0
     mpn: 31S-002-0
-    subtype: by function; cavities TBD
-    notes: Cavities from Eaton's drawing 31S-002-0 rev 1, assigned when the harness is redrawn
-      around the 31S. Relays are 12 V 20 A micro (service part B120-7022-SRV). CTL = coil 86,
-      switched to ground; 85 is fed internally behind the relay's own fuse.
-    pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, R4-OUT, R4-CTL]
+    subtype: under the dash; by function, cavities TBD
+    notes: Eaton drawing 31S-002-0 rev 1 ties each relay's coil 85 to its 30 behind its own fuse,
+      so CTL (86) switches to ground; relays 12 V 20 A micro (service part B120-7022-SRV). Stud 6S
+      takes the main feed from the battery fuse bank (not drawn); stud 5S feeds the ignition switch
+      breaker. Relays for the blower and gauges/turn/backup circuits go on the body sheets.
+    pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, STUD-5S]
     pinlabels: [EFI main out, EFI main coil ctl, Coils out, Coils coil ctl,
-                Fuel pump out, Fuel pump coil ctl, Oil fan out, Oil fan coil ctl]
+                Oil fan out, Oil fan coil ctl, BAT+ stud 5S (to ignition breaker)]
+
+  RTMR:
+    type: Eaton Bussmann 15305-5-2-4 RTMR
+    pn: EATON-15305-5-2-4
+    mpn: 15305-5-2-4
+    subtype: front compartment; by function, cavities read off the panel
+    notes: Fuse side bussed to stud L1, fed from the battery fuse bank (not drawn); relay side not
+      bussed. Pump relay 30 is jumpered from a fuse output in the panel wiring. Its coil 85 takes
+      EFI main (live only while the ECU is), and ECU pin 37 grounds 86 (MS3 manual 3.1.6). The
+      headlamp, horn, wiper and intercooler heat exchanger fan relays go on the body sheets.
+    pins: [PUMP-OUT, PUMP-COIL, PUMP-CTL]
+    pinlabels: [Fuel pump out (87), Pump coil + (85), Pump coil ctl (86)]
+
+  IGN_SW:
+    type: Ignition switch (factory 1965)
+    subtype: carries relay coils in Run, the solenoid in Start
+    notes: Factory feed 12 R and start wire 12 PPL (shop manual p. 12-25, read from photos [VERIFY]).
+      GM switches of this era drop ACC while cranking and keep IGN live; check with a meter which
+      terminal is live in both Run and Start before wiring the ignition relay to it.
+    pins: [BAT, IGN, ACC, START]
+    pinlabels: [BAT (from breaker), IGN (live in Run and Start; VERIFY), ACC (off in Start), START]
+    hide_disconnected_pins: true
+
+  CB_IGN:
+    type: Stud-mount circuit breaker, SAE J1625 Type I (auto reset)
+    subtype: beside the 31S; rating TBD
+    notes: Protects the 12 AWG ignition switch feed tapped off 31S stud 5S, and must pass the
+      solenoid's pull-in while cranking. Rating from the breaker maker's wire chart and trip curve
+      against the solenoid's draw [VERIFY]. Keep the jumper from the stud to the breaker short.
+    pins: [BAT, AUX]
+
+  IGN_RLY:
+    type: Ignition relay (ISO, part TBD)
+    pn: TBD-IGN-RELAY
+    subtype: under the dash, by the 31S
+    notes: Coil from the ignition switch IGN terminal; contact switches ground to the control pins
+      of the key-on 31S relays (EFI main, coils; blower and gauges on the body sheets).
+    pins: [85, 86, 30, 87]
+    pinlabels: [Coil + (from IGN), Coil - (ground), Common (ground), NO (key-on ground out)]
+
+  CLUTCH_SW:
+    type: Clutch pedal start switch, normally open
+    subtype: closed with the pedal down
+    notes: In series with the start wire, as the 1965 neutral safety switch was on Powerglide cars.
+      It carries the solenoid current, so choose a switch rated for it [VERIFY].
+    pins: [1, 2]
+
+  STARTER:
+    type: Starter solenoid (factory)
+    notes: Factory start wire 12 PPL to S. The R terminal (factory coil bypass, 20 B/Y to coil +)
+      has no job with EFI coils fed from the 31S; leave it unconnected.
+    pins: [S, R]
+    pinlabels: [S (start), R (not used)]
+    hide_disconnected_pins: true
 
   # ---------------------------------------------------------------- sensors (placeholders)
   CKP:
@@ -184,6 +241,10 @@ connectors:
     style: simple
     type: Splice (power)
     subtype: Coil +12 2-4-6
+  SP_KEYGND:
+    style: simple
+    type: Splice (switched ground)
+    subtype: Key-on ground
   SP_SGND:
     style: simple
     type: Splice (ground)
@@ -206,11 +267,15 @@ connectors:
     style: simple
     type: Ring terminal (ground)
     subtype: Head ground 2-4-6
-  KEY_TRIG:
+  G_DASH:
     style: simple
-    type: Flying lead
-    pn: KEY-TRIGGER
-    subtype: Key-run trigger
+    type: Ring terminal (ground)
+    subtype: Body ground under the dash
+  FAN_TSW:
+    style: simple
+    type: Thermostatic switch, grounds when hot
+    pn: TBD-OIL-TSW
+    subtype: Oil cooler fan switch
   FP_LEAD:
     style: simple
     type: Flying lead
@@ -396,11 +461,51 @@ cables:
     gauge: 14 AWG
     colors: [RDBU]
     wirelabels: [Oil fan +12]
+  W_KEYGND:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VTWH]
+    wirelabels: [Key-on ground from ignition relay]
   W_TRIG:
     category: bundle
     gauge: 20 AWG
     colors: [VTWH, VTWH]
-    wirelabels: [EFI main trigger, Coils trigger]
+    wirelabels: [EFI main relay control, Coils relay control]
+  W_IGNRUN:
+    category: bundle
+    gauge: 20 AWG
+    colors: [PK]
+    wirelabels: [IGN to ignition relay coil]
+  W_IGNRLYGND:
+    category: bundle
+    gauge: 20 AWG
+    colors: [BK, BK]
+    wirelabels: [Ignition relay coil ground, Ignition relay common ground]
+  W_CBJMP:
+    category: bundle
+    gauge: 12 AWG
+    colors: [RD]
+    wirelabels: [31S stud 5S to ignition breaker]
+  W_IGNFEED:
+    category: bundle
+    gauge: 12 AWG
+    colors: [RD]
+    wirelabels: [Ignition switch feed]
+  W_START1:
+    category: bundle
+    gauge: 12 AWG
+    colors: [VT]
+    wirelabels: [Start, switch to clutch switch]
+  W_START2:
+    category: bundle
+    gauge: 12 AWG
+    colors: [VT]
+    wirelabels: [Start, clutch switch to solenoid S]
+  W_FPCOIL:
+    category: bundle
+    gauge: 20 AWG
+    colors: [RDVT]
+    wirelabels: [Pump relay coil +12 (EFI main)]
   W_FPCTL:
     category: bundle
     gauge: 20 AWG
@@ -410,7 +515,7 @@ cables:
     category: bundle
     gauge: 20 AWG
     colors: [VTYE]
-    wirelabels: [Oil fan relay control]
+    wirelabels: [Oil fan relay control (thermostatic switch)]
   W_ECUGND:
     category: bundle
     gauge: 20 AWG

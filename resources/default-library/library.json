@@ -130,6 +130,47 @@
         75
       ],
       "source": "Eaton drawing 31S-002-0 rev 1 (2018-03-14): circuit, cavity map, device placement, torque, temperature. Eaton Series 31s ssVEC datasheet (Commercial vehicle solutions pp. 36-37, copy dated 2020-01-11): 156.5 mm overall from the studs to connectors 1 and 2, 143 mm across the feet, 75 mm high, mounting holes on a 120 x 120 mm pattern, studs 29.5 mm apart, connectors 1 and 2 45.7 mm apart. The datasheet covers the 31S series, not this part alone: measure the unit. Spots assume the studs and connectors 1-2 are centered across the width, as drawn."
+    },
+    {
+      "description": "RTMR rear terminal mini fuse and relay panel: wired base with the fuse side bussed to one M6 stud; 10 mini fuses or breakers and 5 micro (or 3 mini) ISO 280 relays, not supplied; #10-32 brass inserts, nuts shipped assembled, relay/breaker cover",
+      "manufacturer": "Eaton (Bussmann series)",
+      "mountingNotes": "Rear terminal: wires and the input stud leave through the base, so mount it over a panel cut-out (sheet 3: 63.8 x 106.8 mm with relief, holes 5.6 mm) or on Eaton surface-mount brackets B028-7021-O (plated) or -P (stainless). Holes 75.0 x 90.8 mm (90.6 on the cut-out sheet). The base below the flange is not dimensioned. Torque: #10-32 inserts 18 +/- 2 in-lb, 22 max (drawing note 1; the 2026 catalog says 24 max: use the drawing); M6 input stud 40 +/- 5 in-lb, 50 max. IP66 only with the cover, sealed terminals and cavity plugs, mounted no more than 90 degrees from horizontal (catalog). -40 to 105 C (2026 catalog; an older datasheet says 125 C). 80 A max into the bussed fuse side; 30 A per output terminal, temperature dependent.",
+      "partNumber": "15305-5-2-4",
+      "ports": [
+        {
+          "acrossMm": -4.0,
+          "face": "bottom",
+          "id": "fuse-side",
+          "kind": "connector",
+          "name": "Fuse outputs A1-A10",
+          "notes": "Column A, rows 1-10: one output cavity per fuse. The fuse inputs are bussed to stud L1. Spots scaled from sheet 2 figure 4 (scale 2:3) against the 112.8 x 84.5 mm outline; about 1 mm.",
+          "upMm": 10.0
+        },
+        {
+          "acrossMm": -4.0,
+          "face": "bottom",
+          "id": "relay-side",
+          "kind": "connector",
+          "name": "Relay side B1-D10",
+          "notes": "Columns B, C, D, rows 1-10, not bussed. Feed each relay's 30 from a fuse output with a jumper wire; coil 85 and 86 are free for +12 V or ground switching. Cavity per relay pin: read it off the panel. Spots scaled from sheet 2 figure 4 (scale 2:3) against the 112.8 x 84.5 mm outline; about 1 mm.",
+          "upMm": -9.5
+        },
+        {
+          "acrossMm": 43.0,
+          "face": "bottom",
+          "id": "stud-l1",
+          "kind": "connector",
+          "name": "Input stud L1 (M6)",
+          "notes": "Feeds the fuse bus; 80 A max. Nut 40 +/- 5 in-lb, 50 max. Beside row 10, on the fuse side. Spots scaled from sheet 2 figure 4 (scale 2:3) against the 112.8 x 84.5 mm outline; about 1 mm.",
+          "upMm": 18.5
+        }
+      ],
+      "size": [
+        112.8,
+        84.5,
+        60.3
+      ],
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11): 112.8 x 84.5 mm outline, 60.3 mm high with the relay/breaker cover (34.6 with the fuse cover), hole pattern, cavity layout, torques. Eaton Series 15300 RTMR catalog page (Commercial vehicle solutions pp. 43-44, 2026 copy from Waytek 46077): ratings, part-number key (15305 = #10-32 brass insert, base 5 = input stud fuse side only, 2 = nuts assembled, 4 = relay/CB cover). Measure your unit."
     }
   ],
   "connectorParts": [
@@ -1248,8 +1289,14 @@
       "partNumber": "32006-A12",
       "plugs": [],
       "seals": [],
-      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
-      "terminals": []
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed). Terminals: Metri-Pack 280 tangless sealed part numbers from Eaton's RTMR drawing 1530X-X-X-X-SALES rev A sheet 3 (same terminal family); confirm the fit in the housing.",
+      "terminals": [
+        "12110846",
+        "12110847",
+        "12129409",
+        "12110845",
+        "12110853"
+      ]
     },
     {
       "approximate": true,
@@ -1292,8 +1339,14 @@
       "partNumber": "32006-B12",
       "plugs": [],
       "seals": [],
-      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
-      "terminals": []
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed). Terminals: Metri-Pack 280 tangless sealed part numbers from Eaton's RTMR drawing 1530X-X-X-X-SALES rev A sheet 3 (same terminal family); confirm the fit in the housing.",
+      "terminals": [
+        "12110846",
+        "12110847",
+        "12129409",
+        "12110845",
+        "12110853"
+      ]
     },
     {
       "approximate": true,
@@ -1336,8 +1389,116 @@
       "partNumber": "32006-C12",
       "plugs": [],
       "seals": [],
-      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed).",
-      "terminals": []
+      "source": "Eaton drawing 31S-002-0 rev 1 (mating connectors); Eaton VEC Connector 32006 sheet (color A black, B grey, C green; 1 tangless / 2 tanged Delphi 280 female; last digit 2 = sealed). Terminals: Metri-Pack 280 tangless sealed part numbers from Eaton's RTMR drawing 1530X-X-X-X-SALES rev A sheet 3 (same terminal family); confirm the fit in the housing.",
+      "terminals": [
+        "12110846",
+        "12110847",
+        "12129409",
+        "12110845",
+        "12110853"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7",
+        "A8",
+        "A9",
+        "A10"
+      ],
+      "contactSize": "280",
+      "description": "Fuse output cavities A1-A10 of the RTMR panel itself (one per fuse; the fuse inputs are bussed to stud L1). Not a separate housing: the terminals go into the panel's base.",
+      "family": "Eaton RTMR rear cavities",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "panelMount": false,
+      "partNumber": "15305-5-2-4 fuse side",
+      "plugs": [
+        "12010300"
+      ],
+      "seals": [
+        "12034365",
+        "12089679",
+        "12041351",
+        "12015323",
+        "12010293",
+        "12015193"
+      ],
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A, sheet 2 figure 4 (1530X-5-X-X wired base, fuse side bussed: cavity rows and columns) and sheet 3 (terminals, seals, plug, removal tool 12094430).",
+      "terminals": [
+        "12110846",
+        "12110847",
+        "12129409",
+        "12110845",
+        "12110853"
+      ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "B1",
+        "B2",
+        "B3",
+        "B4",
+        "B5",
+        "B6",
+        "B7",
+        "B8",
+        "B9",
+        "B10",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10",
+        "D1",
+        "D2",
+        "D3",
+        "D4",
+        "D5",
+        "D6",
+        "D7",
+        "D8",
+        "D9",
+        "D10"
+      ],
+      "contactSize": "280",
+      "description": "Relay-side cavities B1-D10 of the RTMR panel itself, not bussed: every relay terminal is wired on its own. Which cavity carries 30, 87, 85 and 86 at each relay position is not on the drawing: read it off the panel. Not a separate housing.",
+      "family": "Eaton RTMR rear cavities",
+      "gender": "female",
+      "manufacturer": "Eaton (Bussmann series)",
+      "panelMount": false,
+      "partNumber": "15305-5-2-4 relay side",
+      "plugs": [
+        "12010300"
+      ],
+      "seals": [
+        "12034365",
+        "12089679",
+        "12041351",
+        "12015323",
+        "12010293",
+        "12015193"
+      ],
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A, sheet 2 figure 4 (1530X-5-X-X wired base, fuse side bussed: cavity rows and columns) and sheet 3 (terminals, seals, plug, removal tool 12094430).",
+      "terminals": [
+        "12110846",
+        "12110847",
+        "12129409",
+        "12110845",
+        "12110853"
+      ]
     }
   ],
   "pinParts": [
@@ -1651,6 +1812,159 @@
       "kind": "plug",
       "manufacturer": "Molex",
       "partNumber": "64325-1023"
+    },
+    {
+      "approximate": true,
+      "contactSize": "280",
+      "description": "Metri-Pack 280 female terminal, tangless, sealed; 0.35-0.50 mm2 (22-20 AWG)",
+      "kind": "terminal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12110846",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'.",
+      "wireMax": {
+        "system": "awg",
+        "value": 20
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 22
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "280",
+      "description": "Metri-Pack 280 female terminal, tangless, sealed; 0.80-1.0 mm2 (18-16 AWG)",
+      "kind": "terminal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12110847",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'.",
+      "wireMax": {
+        "system": "awg",
+        "value": 16
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 18
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "280",
+      "description": "Metri-Pack 280 female terminal, tangless, sealed; 1.0-2.0 mm2 (16-14 AWG)",
+      "kind": "terminal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12129409",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'.",
+      "wireMax": {
+        "system": "awg",
+        "value": 14
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 16
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "280",
+      "description": "Metri-Pack 280 female terminal, tangless, sealed; 2.0-3.0 mm2 (14-12 AWG)",
+      "kind": "terminal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12110845",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'.",
+      "wireMax": {
+        "system": "awg",
+        "value": 12
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 14
+      }
+    },
+    {
+      "approximate": true,
+      "contactSize": "280",
+      "description": "Metri-Pack 280 female terminal, tangless, sealed; 3.0-5.0 mm2 (12-10 AWG)",
+      "kind": "terminal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12110853",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'.",
+      "wireMax": {
+        "system": "awg",
+        "value": 10
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 12
+      }
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, dark red, 1.29-1.7 mm insulation",
+      "insulationMaxMm": 1.7,
+      "insulationMinMm": 1.29,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12034365",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, purple, 1.6-2.15 mm insulation",
+      "insulationMaxMm": 2.15,
+      "insulationMinMm": 1.6,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12089679",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, tan, 2.03-2.42 mm insulation",
+      "insulationMaxMm": 2.42,
+      "insulationMinMm": 2.03,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12041351",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, green, 2.03-2.85 mm insulation",
+      "insulationMaxMm": 2.85,
+      "insulationMinMm": 2.03,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12015323",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, light gray, 2.81-3.49 mm insulation",
+      "insulationMaxMm": 3.49,
+      "insulationMinMm": 2.81,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12010293",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cable seal, blue, 3.45-4.3 mm insulation",
+      "insulationMaxMm": 4.3,
+      "insulationMinMm": 3.45,
+      "kind": "seal",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12015193",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "description": "Metri-Pack 280 cavity plug, green",
+      "kind": "plug",
+      "manufacturer": "Aptiv (Delphi)",
+      "partNumber": "12010300",
+      "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
     }
   ],
   "sleevings": [

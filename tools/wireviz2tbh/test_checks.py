@@ -86,7 +86,7 @@ def test_split_cable_caught():
     # the original layout: crank sensor +V from the EFI splice out at the engine hub
     def edit(d):
         replace(d / "01_ecu_sensors.yml", "  - - SP_ECU12\n    - W_CKP: [2]", "  - - SP_EFI12\n    - W_CKP: [2]")
-        replace(d / "topology.yml", "  B_PASSTHRU:  [PDM, SP_EFI12, FP_LEAD]", "  B_PASSTHRU:  [PDM, FP_LEAD]")
+        replace(d / "topology.yml", "PDM, SP_EFI12, CB_IGN", "PDM, CB_IGN")
         replace(d / "topology.yml", "  B_ENGINE:    [SP_COIL12,", "  B_ENGINE:    [SP_EFI12, SP_COIL12,")
     r = build(edit)
     errs = hits(r, "CABLE-ROUTE", "error")
@@ -102,10 +102,12 @@ def test_sensor_return_to_power_ground_caught():
 
 
 def test_turbo_pressure_blows_pump_fuse():
+    # Turbo-phase pressure on a 10 A pump fuse (the 31S default; the RTMR proposal is 15 A).
     def edit(d):
         replace(d / "design.yml", "fuel_pressure_psi: 58", "fuel_pressure_psi: 73")
+        replace(d / "design.yml", "RTMR:PUMP-OUT: 15", "RTMR:PUMP-OUT: 10")
     r = build(edit)
-    errs = [f for f in hits(r, "FUSE", "error") if "R3-OUT" in f["title"]]
+    errs = [f for f in hits(r, "FUSE", "error") if "PUMP-OUT" in f["title"]]
     assert errs and "11.2" in errs[0]["title"], errs    # TI data 80 psi row, 12 V column 11.23 A
 
 
@@ -210,14 +212,14 @@ def test_dead_short_caught():
 
 
 def test_feed_wired_to_ground_caught():
-    # The fuel pump feed from relay 3 landed on the engine ground eyelet: +12 V straight to
-    # ground with no load between.
+    # The fuel pump feed from the RTMR pump relay landed on the engine ground eyelet: +12 V
+    # straight to ground with no load between.
     def edit(d):
         replace(d / "03_power_grounds.yml", "    - W_FP: [1]\n    - FP_LEAD", "    - W_FP: [1]\n    - G_ENG")
     r = build(edit)
     errs = hits(r, "SHORT", "error")
-    assert errs and errs[0]["title"] == "Dead short: PDM:R3-OUT is wired to Engine ground", errs
-    assert "PDM:R3-OUT -> Fuel pump +12 -> Engine ground" in errs[0]["detail"], errs[0]["detail"]
+    assert errs and errs[0]["title"] == "Dead short: RTMR:PUMP-OUT is wired to Engine ground", errs
+    assert "RTMR:PUMP-OUT -> Fuel pump +12 -> Engine ground" in errs[0]["detail"], errs[0]["detail"]
 
 
 def test_wire_colour_alone_is_not_a_failure():
@@ -274,7 +276,7 @@ def test_generic_tefzel_rated_low_end_with_advice():
     ecu = next(w for w in r["wires"] if w["name"] == "ECU +12 in")
     assert (ecu["wire_type"], ecu["allowed_a"]) == ("Tefzel", 7.0), ecu
     adv = [f for f in hits(r, "AMPACITY", "advice") if f["title"].startswith('"Tefzel" names no AS22759')]
-    assert adv and adv[0]["items"] == ["C066 ECU +12 in"], adv
+    assert adv and len(adv[0]["items"]) == 1 and adv[0]["items"][0].endswith(" ECU +12 in"), adv
 
 
 def test_wire_without_type_not_sized():

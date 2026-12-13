@@ -40,6 +40,9 @@ sources:
   EATON-31S:
     title: Eaton Series 31S ssVEC catalog page
     url: https://www.eaton.com/us/en-us/catalog/emobility/series-31s-ssvec.html
+  EATON-RTMR:
+    title: Eaton Series 15300 RTMR catalog page (2026) and RTMR sales drawing 1530X-X-X-X-SALES rev A
+    url: https://www.eaton.com/ch/fr-fr/catalog/emobility/series-15300-rear-terminal-mini-fuse-relay.html
   BOSCH-DTEC:
     title: Bosch injector technical data (DTEC reprint), 0 280 155 890
     url: https://www.accurateis.com/images/23641354-Injectors-calc-flow-data.pdf
@@ -124,8 +127,15 @@ parts:
       R2-CTL: {role: relay_coil_ctl}
       R3-OUT: {role: relay_output}
       R3-CTL: {role: relay_coil_ctl}
-      R4-OUT: {role: relay_output}
-      R4-CTL: {role: relay_coil_ctl}
+
+  EATON-15305-5-2-4:
+    kind: pdm
+    description: Eaton Bussmann 15305-5-2-4 RTMR, fuse side bussed, relays not bussed (relays not chosen)
+    terminal_rating_a: {value: 30, condition: temperature dependent, source: EATON-RTMR, status: VERIFY}
+    pins:
+      PUMP-OUT: {role: relay_output}
+      PUMP-CTL: {role: relay_coil_ctl}
+      PUMP-COIL: {role: supply, note: relay coil feed; coil current unknown until the relay is chosen}
 
   SC-303-1AH-C-R1-12V:
     kind: relay
@@ -222,7 +232,11 @@ parts:
     pins: {"1": {role: vref_in}, "2": {role: signal}, "3": {role: sensor_return}}
 
   # ------------------------------------------------------------------ switches
-  KEY-TRIGGER:
+  TBD-IGN-RELAY:
     kind: switch
-    description: Key-run relay trigger lead
+    description: Ignition relay (part not chosen); its contact grounds the key-on 31S relay controls
+    pins: {"87": {role: trigger}}
+  TBD-OIL-TSW:
+    kind: switch
+    description: Oil thermostatic switch, grounds when hot (part not chosen)
     pins: {"1": {role: trigger}}

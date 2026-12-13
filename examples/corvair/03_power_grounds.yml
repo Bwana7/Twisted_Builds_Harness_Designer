@@ -1,17 +1,50 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Sheet 3: Eaton 31S relays, switched power splices, relay controls and ECU grounds.
-# Relay CTL wires switch the 31S coils to ground: Eaton's drawing 31S-002-0 rev 1 ties each
-# relay's 85 to its 30 behind its own fuse, and brings 86 (CTL) and 87 (OUT) out to cavities.
-# OPEN (reference notes, "31S coil feed vs. the MS3"): as drawn, KEY_TRIG puts +12 V on R1-CTL
-# and R2-CTL, which leaves their coils with 12 V on both ends, so they never pull in; and the
-# ECU-driven R3 and R4 coils are live with the ECU off. To be redrawn with the 31S harness.
+# Sheet 3: EFI power. Layout decided 2026-12-12 (reference notes, "Power layout"):
+#   - Eaton 31S under the dash: relay coils are fed inside the module, so every CTL pin switches
+#     to ground. Key-on relays (EFI main, coils) are grounded by the ignition relay.
+#   - Eaton RTMR 15305-5-2-4 in the front compartment: relay coils are free, so the pump relay
+#     coil takes EFI main and ECU pin 37 grounds it (MS3 manual 3.1.6: ECU-switched relays are
+#     powered only while the ECU is).
+#   - Oil cooler fan: thermostatic switch grounds its 31S relay control; no ECU.
+#   - Start circuit as the factory: ignition switch START, clutch switch, 12 AWG to solenoid S.
+# Not drawn: battery, battery fuse bank and the cables to 31S stud 6S and RTMR stud L1.
 
 metadata:
   title: Corvair EFI P1 - Sheet 3 - Power, relays and grounds
-  description: Eaton 31S-002-0 relay outputs to the EFI and coil splices. Prototype; see common.yml header.
+  description: 31S and RTMR relays for the EFI, ignition switch feed, start circuit and ECU grounds. Prototype; see common.yml header.
 
 connections:
-  # EFI main relay -> EFI +12 splice -> ECU, injector bank splices
+  # Ignition switch feed: 31S stud 5S -> Type I breaker -> ignition switch BAT
+  - - PDM: [STUD-5S]
+    - W_CBJMP: [1]
+    - CB_IGN: [BAT]
+  - - CB_IGN: [AUX]
+    - W_IGNFEED: [1]
+    - IGN_SW: [BAT]
+  # Start circuit: ignition switch START -> clutch switch (closed with pedal down) -> solenoid S
+  - - IGN_SW: [START]
+    - W_START1: [1]
+    - CLUTCH_SW: [1]
+  - - CLUTCH_SW: [2]
+    - W_START2: [1]
+    - STARTER: [S]
+  # Ignition relay: coil from IGN, contact switches ground to the key-on 31S relay controls
+  - - IGN_SW: [IGN]
+    - W_IGNRUN: [1]
+    - IGN_RLY: [85]
+  - - IGN_RLY: [86, 30]
+    - W_IGNRLYGND: [1, 2]
+    - G_DASH
+  - - IGN_RLY: [87]
+    - W_KEYGND: [1]
+    - SP_KEYGND
+  - - SP_KEYGND
+    - W_TRIG: [1]
+    - PDM: [R1-CTL]
+  - - SP_KEYGND
+    - W_TRIG: [2]
+    - PDM: [R2-CTL]
+  # EFI main relay -> EFI +12 splice -> ECU, injector bank splices, pump relay coil
   - - PDM: [R1-OUT]
     - W_EFIMAIN: [1]
     - SP_EFI12
@@ -27,6 +60,9 @@ connections:
   - - SP_EFI12
     - W_INJFEED: [2]
     - SP_INJ_EVEN
+  - - SP_EFI12
+    - W_FPCOIL: [1]
+    - RTMR: [PUMP-COIL]
   # Coil relay -> coil splices
   - - PDM: [R2-OUT]
     - W_COILMAIN: [1]
@@ -37,26 +73,20 @@ connections:
   - - SP_COIL12
     - W_COILFEED: [2]
     - SP_COIL_EVEN
-  # Fuel pump and oil cooler fan outputs
-  - - PDM: [R3-OUT]
-    - W_FP: [1]
-    - FP_LEAD
-  - - PDM: [R4-OUT]
-    - W_FAN: [1]
-    - FAN_LEAD
-  # Relay controls
-  - - KEY_TRIG
-    - W_TRIG: [1]
-    - PDM: [R1-CTL]
-  - - KEY_TRIG
-    - W_TRIG: [2]
-    - PDM: [R2-CTL]
+  # Fuel pump: RTMR relay, coil grounded by the ECU
   - - ECU-MAIN: [37]
     - W_FPCTL: [1]
-    - PDM: [R3-CTL]
-  - - MS3X: [24]
+    - RTMR: [PUMP-CTL]
+  - - RTMR: [PUMP-OUT]
+    - W_FP: [1]
+    - FP_LEAD
+  # Oil cooler fan: 31S relay, control grounded by the thermostatic switch
+  - - PDM: [R3-OUT]
+    - W_FAN: [1]
+    - FAN_LEAD
+  - - PDM: [R3-CTL]
     - W_FANCTL: [1]
-    - PDM: [R4-CTL]
+    - FAN_TSW
   # ECU power grounds to the engine ground point
   - - ECU-MAIN: [15, 16, 17, 18, 19]
     - W_ECUGND: [1, 2, 3, 4, 5]

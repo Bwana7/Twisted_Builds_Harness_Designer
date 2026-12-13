@@ -603,6 +603,24 @@ private slots:
             const ConnectorPart *c = seed.connectorPart(mate);
             QVERIFY2(c && c->cavityLabels.size() == 8, qPrintable(mate));
         }
+        // The front RTMR: cavities and the stud on the base (rear terminal), Metri-Pack 280
+        // tangless terminals by wire size.
+        const ComponentPart *rtmr = seed.componentPart(u"15305-5-2-4"_s);
+        QVERIFY(rtmr);
+        QCOMPARE(rtmr->sizeMm.z, 60.3);
+        QCOMPARE(rtmr->ports.size(), size_t(3));
+        for (const ComponentPort &port : rtmr->ports)
+            QVERIFY2(port.face == ComponentFace::Bottom && !port.positionConfirmed, qPrintable(port.name));
+        QCOMPARE(seed.connectorPart(u"15305-5-2-4 fuse side"_s)->cavityLabels.size(), qsizetype(10));
+        const ConnectorPart *relaySide = seed.connectorPart(u"15305-5-2-4 relay side"_s);
+        QCOMPARE(relaySide->cavityLabels.size(), qsizetype(30));
+        QCOMPARE(relaySide->cavityLabels.first(), u"B1"_s);
+        QCOMPARE(relaySide->cavityLabels.last(), u"D10"_s);
+        const PinPart *mp280 = seed.pinPart(PinPartKind::Terminal, u"12110846"_s);
+        QVERIFY(mp280 && mp280->wireMin && mp280->wireMax);
+        QVERIFY(relaySide->terminals.contains(u"12110845"_s));
+        QVERIFY(seed.connectorPart(u"32006-A12"_s)->terminals.contains(u"12110846"_s));
+        QVERIFY(seed.connectorPart(u"32006-A22"_s)->terminals.isEmpty()); // tanged: not these
         // An older user library gets the component parts, and keeps its own edits.
         Library older = seed;
         older.componentParts.clear();
