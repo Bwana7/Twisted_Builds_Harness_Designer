@@ -3,6 +3,8 @@
 
 #include "ui/Format.h"
 
+#include "calc/VehicleFit.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -149,9 +151,10 @@ ComponentDialog::ComponentDialog(const Harness &harness, const Library &library,
                                         tr("Part number"), tr("Notes")});
     m_ports->setAccessibleName(tr("Ports"));
     m_ports->setToolTip(tr("Each connection on the component: the face it is on, and where on that face from its "
-                           "center (end faces: across the width and up; side faces: along the length and up; top "
-                           "and bottom: along the length and across). Empty spots spread evenly. Tick Measured "
-                           "once you have measured it on the part."));
+                           "center. Stand facing that face with the top of the component up: Across is how far "
+                           "right of center (left is negative), Up how far above center, toward the top (below is "
+                           "negative). Empty spots spread evenly. Tick Measured once you have measured it on the "
+                           "part."));
     m_ports->horizontalHeader()->setSectionResizeMode(Notes, QHeaderView::Stretch);
     m_ports->verticalHeader()->setVisible(false);
     for (const ComponentPort &port : component.ports) {
@@ -237,7 +240,10 @@ void ComponentDialog::setPortRow(int row, const ComponentPort &port)
     auto length = [this](const std::optional<double> &mm) {
         return mm ? formatLength(*mm, m_units, false) : QString();
     };
-    m_ports->setItem(row, Across, new QTableWidgetItem(length(port.acrossMm)));
+    // Shown as right of center as you face the face; stored along the box's axis.
+    const double right = calc::faceAxes(port.face.value_or(ComponentFace::End)).acrossRight;
+    m_ports->setItem(row, Across, new QTableWidgetItem(length(port.acrossMm ? std::optional(*port.acrossMm * right)
+                                                                            : std::nullopt)));
     m_ports->setItem(row, Up, new QTableWidgetItem(length(port.upMm)));
     auto *measured = new QTableWidgetItem;
     measured->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable | Qt::ItemIsSelectable);
@@ -279,6 +285,8 @@ ComponentPort ComponentDialog::portAt(int row) const
     const int face = static_cast<QComboBox *>(m_ports->cellWidget(row, Face))->currentData().toInt();
     p.face = face < 0 ? std::nullopt : std::optional(ComponentFace(face));
     p.acrossMm = parseOffset(m_ports->item(row, Across)->text(), m_units);
+    if (p.acrossMm)
+        *p.acrossMm *= calc::faceAxes(p.face.value_or(ComponentFace::End)).acrossRight;
     p.upMm = parseOffset(m_ports->item(row, Up)->text(), m_units);
     p.positionConfirmed = m_ports->item(row, Measured)->checkState() == Qt::Checked;
     p.connectorId = static_cast<QComboBox *>(m_ports->cellWidget(row, Plugged))->currentData().toString();

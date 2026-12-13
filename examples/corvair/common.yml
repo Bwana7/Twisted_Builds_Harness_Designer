@@ -28,25 +28,28 @@ connectors:
     type: MS3 on V3.57, main DB37
     pn: MS3-V357-MAIN
     subtype: harness side (female)
-    notes: Pins 1, 2 and 7-19 are tied to the ECU ground plane. DIYAutoTune scheme used here
-      (15-19 power ground, 7 sensor return, 1 VR-/shield drain). [VERIFY] all pins in the MS3/V3.57 manual.
+    notes: Pins 1, 2 and 7-19 are interchangeable grounds (MS3X/V3.0 Hardware Guide 1.3, p. 17);
+      the manual's scheme is used here (1 crank sensor ground, 2 crank shield, 7 sensor ground,
+      15-19 power ground to the engine). Pin table checked against Guide 1.3 p. 18; the MS3X/V3.57
+      manual 1.5 differs only in rating FIDLE and FP at 3 A (V3.0 0.1 A).
     pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
            26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
-    pinlabels: [GND / VR- shield drain, GND, SPR1 (CANH per B&G), SPR2 (CANL per B&G), SPR3, SPR4,
+    pinlabels: [GND crank sensor, GND crank shield, SPR1 (CANH if built so), SPR2 (CANL if built so), SPR3, SPR4,
                 GND sensor return, GND, GND, GND, GND, GND, GND, GND,
                 GND power, GND power, GND power, GND power, GND power,
                 MAT (IAT), CLT, TPS signal, O2 (wideband out), Tach / crank in, IAC1A,
-                TPS VREF 5V (0.1 A), IAC1B, +12V in (under 1 A), IAC2A, FIdle, IAC2B,
+                TPS VREF 5V (0.1 A), IAC1B, +12V in (under 1 A), IAC2A, FIdle (3 A V3.57), IAC2B,
                 INJ1 bank (unused), INJ1 bank (unused), INJ2 bank (unused), INJ2 bank (unused),
-                IGN high-current (unused), FP relay out (0.1 A)]
+                IGN high-current (unused), FP relay out (3 A V3.57)]
     hide_disconnected_pins: true
 
   MS3X:
     type: MS3X expansion, DB37
     pn: MS3X
-    subtype: harness side (female)
-    notes: Pin map from DIYAutoTune / PMB MS3X harness tables. Output assignments for fan,
-      tach and spare inputs are provisional TunerStudio settings. [VERIFY] in the MS3X manual.
+    subtype: harness side (male)
+    notes: The MS3X harness plug is a male DB37, so it cannot go on the main socket (MS3X/V3.0
+      Hardware Guide 1.3, p. 19). Pin table checked against Guide 1.3 p. 20 and the MS3X/V3.57
+      manual 1.5. Output assignments for fan, tach and spare inputs are provisional TunerStudio settings.
     pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
            26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37]
     pinlabels: [INJ G, GND, GND, INJ F, Flex fuel in, Boost out, INJ E, GND, Idle out, INJ D,

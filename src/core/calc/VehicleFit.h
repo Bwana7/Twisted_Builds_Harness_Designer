@@ -32,13 +32,16 @@ Box partBox(const vehicle::Part &part);
 // placed): on its face at its spot. A port with no face counts as on the end; ports on a face
 // with no `across` spread evenly along it, and no `up` is the face's middle.
 std::vector<vehicle::Vec3> componentPortPoints(const Component &component);
-// A face's outward axis (0 x, 1 y, 2 z) and sign, and its across and up axes.
+// A face's outward axis (0 x, 1 y, 2 z) and sign, and its across and up axes. acrossRight is
+// +1 where the across axis points to your right as you face the face (with its up axis up),
+// -1 where it points to your left: ComponentDialog shows `across` as right of center.
 struct FaceAxes
 {
     int out = 0;
     double sign = 1;
     int across = 1;
     int up = 2;
+    double acrossRight = 1;
 };
 FaceAxes faceAxes(ComponentFace face);
 // The center a component of `sizeMm` takes when set with its bottom on a surface at `at`

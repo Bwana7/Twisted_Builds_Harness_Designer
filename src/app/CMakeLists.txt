@@ -57,6 +57,7 @@ qt_add_resources(tbh_app_lib "default_library"
     PREFIX "/"
     BASE "${PROJECT_SOURCE_DIR}/resources"
     FILES "${PROJECT_SOURCE_DIR}/resources/default-library/library.json"
+          "${PROJECT_SOURCE_DIR}/resources/default-library/seed-history.json"
           "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png"
           "${PROJECT_SOURCE_DIR}/resources/vehicles/demo-body.json")
 target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets)

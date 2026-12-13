@@ -547,6 +547,14 @@ private slots:
         QCOMPARE(*c.flangeLengthMm, 182.0);
         QVERIFY(!c.sizeConfirmed);
         QVERIFY(c.mountingNotes.contains(u"85"_s));
+        // Across shows as right of center as you face the face: on the other end that is the
+        // box's -y, so a spot round-trips unchanged and a typed one is stored mirrored.
+        QCOMPARE(*c.ports[4].face, ComponentFace::OtherEnd); // USB
+        QCOMPARE(*c.ports[4].acrossMm, *ms3->ports[4].acrossMm);
+        QCOMPARE(ports->item(4, 3)->text().toDouble(), -*ms3->ports[4].acrossMm);
+        ports->item(4, 3)->setText(u"20"_s);
+        QCOMPARE(*dialog.component().ports[4].acrossMm, -20.0);
+        ports->item(4, 3)->setText(QString::number(-*ms3->ports[4].acrossMm));
 
         // Put the two DB37s on the end at measured spots, either side of center, and plug
         // the harness connectors in.

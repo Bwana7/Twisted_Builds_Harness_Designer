@@ -96,6 +96,24 @@ private slots:
         QVERIFY(near(at[1], {490, 20, 450}));
     }
 
+    void acrossRightIsYourRightFacingTheFace()
+    {
+        // Facing a face from outside with its up axis up, your right is up x outward.
+        Vec3 axes[3];
+        componentAxes({0, 0, 1}, 30, axes);
+        for (ComponentFace face : {ComponentFace::End, ComponentFace::OtherEnd, ComponentFace::Side,
+                                   ComponentFace::OtherSide, ComponentFace::Top, ComponentFace::Bottom}) {
+            const FaceAxes f = faceAxes(face);
+            const Vec3 &o = axes[f.out];
+            const Vec3 outward{o.x * f.sign, o.y * f.sign, o.z * f.sign};
+            const Vec3 &u = axes[f.up];
+            const Vec3 right{u.y * outward.z - u.z * outward.y, u.z * outward.x - u.x * outward.z,
+                             u.x * outward.y - u.y * outward.x};
+            const Vec3 &a = axes[f.across];
+            QCOMPARE(right.x * a.x + right.y * a.y + right.z * a.z, f.acrossRight);
+        }
+    }
+
     void boxesThatRunIntoEachOther()
     {
         Box a;

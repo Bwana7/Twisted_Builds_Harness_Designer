@@ -561,9 +561,40 @@ private slots:
             for (const ComponentPort &port : p.ports)
                 QVERIFY2(!port.positionConfirmed && port.connectorId.isEmpty(), qPrintable(port.name));
         }
-        // The MS3's sources give no port spots; the 31S drawing places its studs and connectors.
-        for (const ComponentPort &port : seed.componentPart(u"MS3 V3.57 + MS3X"_s)->ports)
-            QVERIFY2(!port.face && !port.acrossMm, qPrintable(port.name));
+        // The MS3's two DB37s are on one end, the MS3X above the main; USB, serial and SD on the
+        // other end. The DB15 and MAP barb have no spot (the manual's photos are of a V3.0 case).
+        const ComponentPart *ms3 = seed.componentPart(u"MS3 V3.57 + MS3X"_s);
+        auto port = [&](const QString &id) {
+            return *std::find_if(ms3->ports.begin(), ms3->ports.end(),
+                                 [&](const ComponentPort &p) { return p.id == id; });
+        };
+        QCOMPARE(*port(u"main-db37"_s).face, ComponentFace::End);
+        QCOMPARE(*port(u"ms3x-db37"_s).face, ComponentFace::End);
+        QVERIFY(*port(u"ms3x-db37"_s).upMm > *port(u"main-db37"_s).upMm);
+        for (const QString &id : {u"usb"_s, u"db9"_s, u"sd"_s})
+            QVERIFY2(port(id).face == ComponentFace::OtherEnd && port(id).acrossMm, qPrintable(id));
+        QVERIFY(!port(u"db15"_s).acrossMm);
+        QVERIFY(!port(u"map"_s).face);
+        // A user library still holding an earlier seed version of a component part gets the
+        // new one; one the user changed is kept.
+        const std::vector<ComponentPart> retired = libraryStore::retiredSeedComponentParts();
+        QVERIFY(!retired.empty());
+        auto earlier = std::find_if(retired.begin(), retired.end(),
+                                    [](const ComponentPart &p) { return p.partNumber == u"MS3 V3.57 + MS3X"_s; });
+        QVERIFY(earlier != retired.end());
+        QVERIFY(*earlier != *ms3);
+        Library unedited = seed;
+        for (ComponentPart &p : unedited.componentParts) {
+            if (p.partNumber == earlier->partNumber)
+                p = *earlier;
+        }
+        QVERIFY(*libraryStore::withSeedUpdates(unedited, seed, retired).componentPart(ms3->partNumber) == *ms3);
+        Library changed = unedited;
+        for (ComponentPart &p : changed.componentParts) {
+            if (p.partNumber == earlier->partNumber)
+                p.sizeConfirmed = true;
+        }
+        QVERIFY(libraryStore::withSeedUpdates(changed, seed, retired).componentPart(ms3->partNumber)->sizeConfirmed);
         const ComponentPart *eaton = seed.componentPart(u"31S-002-0"_s);
         QVERIFY(eaton);
         QCOMPARE(eaton->ports.size(), size_t(5));

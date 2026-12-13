@@ -107,18 +107,19 @@ Box partBox(const vehicle::Part &part)
 FaceAxes faceAxes(ComponentFace face)
 {
     switch (face) {
+    // Facing a face, your right is up x outward (the axes are right-handed: y = z x x).
     case ComponentFace::End:
-        return {0, 1, 1, 2};
+        return {0, 1, 1, 2, 1};
     case ComponentFace::OtherEnd:
-        return {0, -1, 1, 2};
+        return {0, -1, 1, 2, -1};
     case ComponentFace::Side:
-        return {1, 1, 0, 2};
+        return {1, 1, 0, 2, -1};
     case ComponentFace::OtherSide:
-        return {1, -1, 0, 2};
+        return {1, -1, 0, 2, 1};
     case ComponentFace::Top:
-        return {2, 1, 0, 1};
+        return {2, 1, 0, 1, 1};
     case ComponentFace::Bottom:
-        return {2, -1, 0, 1};
+        return {2, -1, 0, 1, -1};
     }
     return {};
 }

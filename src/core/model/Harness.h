@@ -102,6 +102,8 @@ enum class PortKind { Connector, Vacuum, Service, Other };
 // A connection on a component, and where it sits: a face, and a spot on that face measured
 // from the face's center: `across` along its first direction and `up` along its second
 // (end faces: width, height; side faces: length, height; top and bottom: length, width).
+// `across` is stored along the box's own +axis; the component dialog shows and takes it as
+// right of center as you face the face (calc::FaceAxes::acrossRight).
 struct ComponentPort {
     QString id; // unique within its component
     QString name; // e.g. "MS3X DB37"

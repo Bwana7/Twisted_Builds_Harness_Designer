@@ -7,6 +7,9 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
@@ -47,13 +50,14 @@ Library withSeedConnectorParts(const Library &library)
 
 // Revision of the seed's part data the user library has been brought up to (see
 // withSeedUpdates). 2: contact sizes, ratings, mating parts and flange receptacles.
-// 3: component parts. 4: Eaton 31S-002-0 and its 32006 output connectors.
+// 3: component parts. 4: Eaton 31S-002-0 and its 32006 output connectors. 5: MS3 ports
+// placed from the MS3X hardware manual's photos.
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 4;
+constexpr int kSeedRevision = 5;
 
 } // namespace
 
-Library withSeedUpdates(const Library &library, const Library &seed)
+Library withSeedUpdates(const Library &library, const Library &seed, const std::vector<ComponentPart> &retired)
 {
     Library updated = library;
     for (const ConnectorPart &s : seed.connectorParts) {
@@ -94,10 +98,15 @@ Library withSeedUpdates(const Library &library, const Library &seed)
             it->insulationMaxMm = s.insulationMaxMm;
         }
     }
-    // Component parts: added when missing; one the user has kept is theirs.
+    // Component parts: added when missing, replaced when still an earlier seed version; one
+    // the user has changed is theirs.
     for (const ComponentPart &s : seed.componentParts) {
-        if (!updated.componentPart(s.partNumber))
+        auto it = std::find_if(updated.componentParts.begin(), updated.componentParts.end(),
+                               [&](const ComponentPart &p) { return p.partNumber == s.partNumber; });
+        if (it == updated.componentParts.end())
             updated.componentParts.push_back(s);
+        else if (std::find(retired.begin(), retired.end(), *it) != retired.end())
+            *it = s;
     }
     return updated;
 }
@@ -109,7 +118,7 @@ Library withSeedRevision(const Library &library)
 {
     if (QSettings().value(QLatin1StringView(kSeedRevisionKey)).toInt() >= kSeedRevision)
         return library;
-    const Library merged = withSeedUpdates(library, defaultLibrary());
+    const Library merged = withSeedUpdates(library, defaultLibrary(), retiredSeedComponentParts());
     if (merged == library || saveUserLibrary(merged, nullptr)) {
         QSettings().setValue(QLatin1StringView(kSeedRevisionKey), kSeedRevision);
         return merged;
@@ -130,6 +139,22 @@ Library defaultLibrary()
     if (!file.open(QIODevice::ReadOnly))
         return {};
     return io::deserializeLibrary(file.readAll(), nullptr).value_or(Library{});
+}
+
+std::vector<ComponentPart> retiredSeedComponentParts()
+{
+    std::vector<ComponentPart> out;
+    QFile file(QStringLiteral(":/default-library/seed-history.json"));
+    if (!file.open(QIODevice::ReadOnly))
+        return out;
+    const QJsonObject history = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonArray versions = history.value(QStringLiteral("versions")).toArray();
+    for (const QJsonValue &version : versions) {
+        const auto library = io::deserializeLibrary(QJsonDocument(version.toObject()).toJson(), nullptr);
+        if (library)
+            out.insert(out.end(), library->componentParts.begin(), library->componentParts.end());
+    }
+    return out;
 }
 
 Library loadUserLibrary(QString *warning)

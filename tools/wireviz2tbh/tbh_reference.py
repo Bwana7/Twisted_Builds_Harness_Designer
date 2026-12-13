@@ -201,7 +201,10 @@ def main(argv=None) -> int:
 
     items = notes.get("open_items", [])
     open_html = "".join(f'<li><b>{e(o["title"])}.</b> {e(o["detail"])}</li>' for o in items)
-    src_html = "".join(f'<li><a href="{e(s["url"])}">{e(s["title"])}</a></li>' for s in notes.get("sources", []))
+    src_html = "".join(
+        f'<li><a href="{e(s["url"])}">{e(s["title"])}</a></li>' if s.get("url") else f'<li>{e(s["title"])}</li>'
+        for s in notes.get("sources", [])
+    )
     n_shield = sum(1 for cb in cables if cb.get("shieldWireId"))
     figures = [(len(wires), "circuits"), (len(conns), "connectors"), (len(splices), "splices"),
                (n_shield, "shielded cables"), (len(sheets), "sheets"), (len(items), "open items")]
