@@ -238,5 +238,5 @@ parts:
     pins: {"87": {role: trigger}}
   TBD-OIL-TSW:
     kind: switch
-    description: Oil thermostatic switch, grounds when hot (part not chosen)
+    description: Oil thermostatic switch, two-terminal, closes when hot (part not chosen); its other terminal goes to the key-on ground
     pins: {"1": {role: trigger}}

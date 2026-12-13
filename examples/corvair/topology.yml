@@ -8,7 +8,8 @@
 #
 # Locations this layout assumes (change the attach lists if they change):
 #   - ECU (D-09) and Eaton 31S (D-14): under the dash, side by side (Aaron: likely, for heat).
-#   - Eaton RTMR: front compartment by the battery (passenger front corner), with the pump.
+#   - Battery and main fuse bank: passenger front corner of the front compartment.
+#   - Eaton RTMR: on a bracket near the wiper motor, front compartment.
 #   - Sealed pass-through (E-06) to the engine compartment: drawn as a branch point.
 #   - Which side of the car cylinders 1-3-5 are on: still open.
 
@@ -16,6 +17,7 @@ units: in
 
 # zone: engine applies 33 CFR 183.425 note 1 (engine-space derating) to wires routed through it.
 branches:
+  B_BATT:      {x: -800, y: 0,    zone: front}
   B_FRONT:     {x: -400, y: 0,    zone: front}
   B_ECU:       {x: 0,    y: 0,    zone: cabin}
   B_PASSTHRU:  {x: 400,  y: 0,    zone: engine}
@@ -24,18 +26,21 @@ branches:
   B_BANK_EVEN: {x: 1200, y: 350,  zone: engine}
 
 segments:
-  - {a: B_FRONT,    b: B_ECU,       length: 0, label: "Front compartment (RTMR) to dash", zone: front}
+  - {a: B_BATT,     b: B_FRONT,     length: 0, label: "Battery to RTMR (by the wiper motor)", zone: front}
+  - {a: B_FRONT,    b: B_ECU,       length: 0, label: "RTMR to dash", zone: front}
   - {a: B_ECU,      b: B_PASSTHRU,  length: 0, label: "Dash to pass-through (E-06)", zone: cabin}
   - {a: B_PASSTHRU, b: B_ENGINE,    length: 0, label: "Pass-through to engine hub"}
   - {a: B_ENGINE,   b: B_BANK_ODD,  length: 0, label: "Hub to bank 1-3-5"}
   - {a: B_ENGINE,   b: B_BANK_EVEN, length: 0, label: "Hub to bank 2-4-6"}
 
 side:            # which way attached items are drawn from their branch (-1 left, 1 right)
+  B_BATT: -1
   B_FRONT: -1
   B_ECU: -1
 
 attach:          # item -> branch it breaks out of; each becomes a node + one 0-length segment
   # Sensor return, 5 V and ECU +12 splices sit at the ECU so sensor cables run whole from the ECU end.
+  B_BATT:      [BATT]
   B_FRONT:     [RTMR, FP_LEAD]
   B_ECU:       [ECU-MAIN, MS3X, SP_SGND, SP_5V, SP_ECU12, WBO2, BARO, TACH_LEAD,
                 PDM, SP_EFI12, CB_IGN, IGN_SW, IGN_RLY, SP_KEYGND, G_DASH, CLUTCH_SW]
@@ -45,4 +50,4 @@ attach:          # item -> branch it breaks out of; each becomes a node + one 0-
 
 notes:
   - {x: 0, y: -520, text: "PROTOTYPE P1: every segment length is a 0 placeholder. Measure on the car."}
-  - {x: 0, y: -480, text: "ECU and Eaton 31S under the dash (likely); Eaton RTMR in the front compartment."}
+  - {x: 0, y: -480, text: "ECU and Eaton 31S under the dash (likely); battery and RTMR in the front compartment."}

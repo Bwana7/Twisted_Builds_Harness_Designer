@@ -5,15 +5,24 @@
 #   - Eaton RTMR 15305-5-2-4 in the front compartment: relay coils are free, so the pump relay
 #     coil takes EFI main and ECU pin 37 grounds it (MS3 manual 3.1.6: ECU-switched relays are
 #     powered only while the ECU is).
-#   - Oil cooler fan: thermostatic switch grounds its 31S relay control; no ECU.
+#   - Oil cooler fan: two-terminal thermostatic switch between its 31S relay control and the
+#     key-on ground, so it runs only with the key on; no ECU.
 #   - Start circuit as the factory: ignition switch START, clutch switch, 12 AWG to solenoid S.
-# Not drawn: battery, battery fuse bank and the cables to 31S stud 6S and RTMR stud L1.
+#   - Battery with a 2-fuse main bank: fuse 1 to 31S stud 6S, fuse 2 to RTMR stud L1.
+# Not drawn: starter and ground cables.
 
 metadata:
   title: Corvair EFI P1 - Sheet 3 - Power, relays and grounds
-  description: 31S and RTMR relays for the EFI, ignition switch feed, start circuit and ECU grounds. Prototype; see common.yml header.
+  description: Battery main fuses, 31S and RTMR relays for the EFI, ignition switch feed, start circuit and ECU grounds. Prototype; see common.yml header.
 
 connections:
+  # Main feeds from the battery fuse bank
+  - - BATT: [MAIN-1]
+    - W_MAIN31S: [1]
+    - PDM: [STUD-6S]
+  - - BATT: [MAIN-2]
+    - W_MAINRTMR: [1]
+    - RTMR: [STUD-L1]
   # Ignition switch feed: 31S stud 5S -> Type I breaker -> ignition switch BAT
   - - PDM: [STUD-5S]
     - W_CBJMP: [1]
@@ -80,13 +89,16 @@ connections:
   - - RTMR: [PUMP-OUT]
     - W_FP: [1]
     - FP_LEAD
-  # Oil cooler fan: 31S relay, control grounded by the thermostatic switch
+  # Oil cooler fan: 31S relay, control grounded through the thermostatic switch to key-on ground
   - - PDM: [R3-OUT]
     - W_FAN: [1]
     - FAN_LEAD
   - - PDM: [R3-CTL]
     - W_FANCTL: [1]
-    - FAN_TSW
+    - FAN_TSW: [1]
+  - - FAN_TSW: [2]
+    - W_FANKEY: [1]
+    - SP_KEYGND
   # ECU power grounds to the engine ground point
   - - ECU-MAIN: [15, 16, 17, 18, 19]
     - W_ECUGND: [1, 2, 3, 4, 5]

@@ -15,25 +15,28 @@ open_items:
       the sheet's R1-R3 to cavities when the 31S harness is wired.
   - title: Power layout (decided 2026-12-12)
     detail: >-
-      Battery in the passenger front corner of the front compartment with a high-amp fuse bank on
-      it, feeding the 31S (stud 6S) and the front RTMR (stud L1); those cables are not drawn. Eaton
+      Battery in the passenger front corner of the front compartment with a 2-fuse main bank on
+      it: fuse 1 to the 31S (stud 6S), fuse 2 to the RTMR (stud L1). Eaton
       31S under the dash beside the ECU: EFI main, coils, oil fan, plus blower and gauges/turn
       signals/backup lamps on the body sheets; key-on relays are grounded by an ignition relay
-      whose coil runs from the ignition switch IGN terminal. Eaton RTMR 15305-5-2-4 in the front
-      compartment: fuel pump (coil from EFI main, grounded by ECU pin 37, as MS3 manual 3.1.6
+      whose coil runs from the ignition switch IGN terminal. Eaton RTMR 15305-5-2-4 on a bracket
+      near the wiper motor: fuel pump (coil from EFI main, grounded by ECU pin 37, as MS3 manual 3.1.6
       requires), headlamps (one relay feeding the dimmer switch), horn, wipers, and the future
-      intercooler heat exchanger fan. Oil fan and heat exchanger fan run from thermostatic
-      switched grounds, not the ECU, so MS3X pin 24 is free. Ignition switch fed from 31S stud 5S
+      intercooler heat exchanger fan. Both fans run from thermostatic switches, not the ECU (MS3X
+      pin 24 is free), and only with the key on: the oil fan through a two-terminal switch to the
+      ignition relay's key-on ground (its 31S coil is always powered); the heat exchanger fan's
+      RTMR coil can take a key-on feed so a case-ground switch will do. Ignition switch fed from 31S stud 5S
       through a stud-mount Type I (auto-reset) breaker; start circuit as the factory (START,
       clutch switch, 12 AWG to solenoid S), no start relay.
   - title: Power layout - checks before wiring
     detail: >-
-      Meter the ignition switch: the ignition relay must go on the terminal live in both Run and
-      Start (GM switches of this era drop ACC while cranking). Breaker rating against the 12 AWG
+      Meter the ignition switch (Aaron, later): the ignition relay must go on the terminal live in
+      both Run and Start (GM switches of this era drop ACC while cranking). Main fuse ratings and
+      feed sizes from the load list (feeds drawn at the panels' stud maximums). Breaker rating against the 12 AWG
       feed and the solenoid's pull-in, and a clutch switch rated for the solenoid current. RTMR
       relay-side cavities for each relay pin (not on Eaton's drawing): read them off the panel.
-      Pump fuse in the RTMR (15 A proposed in design.yml). Whether the oil fan may run after
-      shutdown: its 31S coil is always powered, so a closed switch runs it with the key off.
+      Pump fuse in the RTMR (15 A proposed in design.yml). Starter and battery ground cables
+      (front-to-rear run) and where the alternator output lands: not drawn yet.
   - title: FP output current (settled for V3.57)
     detail: >-
       The MS3X/V3.57 manual 1.5 pin table rates FP (main pin 37) and FIDLE (30) at 3 A; the

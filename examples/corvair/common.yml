@@ -69,23 +69,35 @@ connectors:
     subtype: under the dash; by function, cavities TBD
     notes: Eaton drawing 31S-002-0 rev 1 ties each relay's coil 85 to its 30 behind its own fuse,
       so CTL (86) switches to ground; relays 12 V 20 A micro (service part B120-7022-SRV). Stud 6S
-      takes the main feed from the battery fuse bank (not drawn); stud 5S feeds the ignition switch
+      takes main fuse 1 at the battery; stud 5S feeds the ignition switch
       breaker. Relays for the blower and gauges/turn/backup circuits go on the body sheets.
-    pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, STUD-5S]
+    pins: [R1-OUT, R1-CTL, R2-OUT, R2-CTL, R3-OUT, R3-CTL, STUD-6S, STUD-5S]
     pinlabels: [EFI main out, EFI main coil ctl, Coils out, Coils coil ctl,
-                Oil fan out, Oil fan coil ctl, BAT+ stud 5S (to ignition breaker)]
+                Oil fan out, Oil fan coil ctl, BAT+ stud 6S (main feed), BAT+ stud 5S (to ignition breaker)]
 
   RTMR:
     type: Eaton Bussmann 15305-5-2-4 RTMR
     pn: EATON-15305-5-2-4
     mpn: 15305-5-2-4
     subtype: front compartment; by function, cavities read off the panel
-    notes: Fuse side bussed to stud L1, fed from the battery fuse bank (not drawn); relay side not
-      bussed. Pump relay 30 is jumpered from a fuse output in the panel wiring. Its coil 85 takes
+    notes: On a bracket near the wiper motor. Fuse side bussed to stud L1, fed by main fuse 2 at the
+      battery; relay side not bussed. Pump relay 30 is jumpered from a fuse output in the panel wiring. Its coil 85 takes
       EFI main (live only while the ECU is), and ECU pin 37 grounds 86 (MS3 manual 3.1.6). The
       headlamp, horn, wiper and intercooler heat exchanger fan relays go on the body sheets.
-    pins: [PUMP-OUT, PUMP-COIL, PUMP-CTL]
-    pinlabels: [Fuel pump out (87), Pump coil + (85), Pump coil ctl (86)]
+    pins: [PUMP-OUT, PUMP-COIL, PUMP-CTL, STUD-L1]
+    pinlabels: [Fuel pump out (87), Pump coil + (85), Pump coil ctl (86), Input stud L1 (M6, fuse bus)]
+
+  BATT:
+    type: Battery with 2-fuse main distribution bank
+    subtype: passenger front corner of the front compartment; bank part TBD
+    notes: Main fuse 1 feeds 31S stud 6S, main fuse 2 feeds RTMR stud L1. Ratings TBD from the load
+      list, no more than 100 A for the 31S stud and 80 A into the RTMR fuse bus (Eaton). The feeds
+      are drawn sized to those maximums (33 CFR 183.425 Table 5, 125 C column, single conductor
+      outside the engine space - 6 AWG 125 A, 8 AWG 90 A); size them down to the fuses chosen. The
+      starter and ground cables are sized separately and are not drawn.
+    pins: [POS, NEG, MAIN-1, MAIN-2]
+    pinlabels: [+ post (starter cable), "- post (ground cable)", Main fuse 1 (31S), Main fuse 2 (RTMR)]
+    hide_disconnected_pins: true
 
   IGN_SW:
     type: Ignition switch (factory 1965)
@@ -119,6 +131,15 @@ connectors:
     subtype: closed with the pedal down
     notes: In series with the start wire, as the 1965 neutral safety switch was on Powerglide cars.
       It carries the solenoid current, so choose a switch rated for it [VERIFY].
+    pins: [1, 2]
+
+  FAN_TSW:
+    type: Thermostatic switch, two-terminal (insulated), closes when hot
+    pn: TBD-OIL-TSW
+    subtype: Oil cooler fan; part TBD
+    notes: In series between the 31S fan relay control and the ignition relay's key-on ground, so the
+      fan can only run with the key on (the 31S relay coil itself is always powered). A case-grounded
+      switch would run the fan after shutdown.
     pins: [1, 2]
 
   STARTER:
@@ -271,11 +292,6 @@ connectors:
     style: simple
     type: Ring terminal (ground)
     subtype: Body ground under the dash
-  FAN_TSW:
-    style: simple
-    type: Thermostatic switch, grounds when hot
-    pn: TBD-OIL-TSW
-    subtype: Oil cooler fan switch
   FP_LEAD:
     style: simple
     type: Flying lead
@@ -501,6 +517,21 @@ cables:
     gauge: 12 AWG
     colors: [VT]
     wirelabels: [Start, clutch switch to solenoid S]
+  W_MAIN31S:
+    category: bundle
+    gauge: 6 AWG
+    colors: [RD]
+    wirelabels: [Main feed to 31S stud 6S]
+  W_MAINRTMR:
+    category: bundle
+    gauge: 8 AWG
+    colors: [RD]
+    wirelabels: [Main feed to RTMR stud L1]
+  W_FANKEY:
+    category: bundle
+    gauge: 20 AWG
+    colors: [VTWH]
+    wirelabels: [Oil fan switch to key-on ground]
   W_FPCOIL:
     category: bundle
     gauge: 20 AWG
