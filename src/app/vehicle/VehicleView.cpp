@@ -697,15 +697,24 @@ void VehicleView::labelHarness(QPainter &painter)
         if (!m_renderer.kept(toQt(top)))
             continue;
         if (const auto s = m_renderer.project(toQt(top)))
-            painter.drawText(*s + QPointF(-20, -8), c.sizeConfirmed ? c.name : tr("%1 [VERIFY]").arg(c.name));
+            painter.drawText(*s + QPointF(-20, -8),
+                             painter.fontMetrics().elidedText(c.sizeConfirmed ? c.name : tr("%1 [VERIFY]").arg(c.name),
+                                                              Qt::ElideMiddle, 260));
     }
     // The selected component's ports by name; "?" where the face or spot is not known yet.
+    // Ports on faces turned away from the camera are behind the box: no name for those.
     if (const Component *c = selectedComponent()) {
         const std::vector<vehicle::Vec3> ports = calc::componentPortPoints(*c);
+        const auto box = calc::componentBox(*c);
+        const QVector3D eye = eyePosition();
         painter.setPen(palette().color(QPalette::Text));
         for (size_t i = 0; i < ports.size(); ++i) {
             const ComponentPort &port = c->ports[i];
             if (!m_renderer.kept(toQt(ports[i])))
+                continue;
+            const calc::FaceAxes f = calc::faceAxes(port.face.value_or(ComponentFace::End));
+            const QVector3D outward = toQt(box->axis[f.out]) * float(f.sign);
+            if (QVector3D::dotProduct(outward, eye - toQt(ports[i])) <= 0)
                 continue;
             const bool known = port.face && port.acrossMm;
             if (const auto s = m_renderer.project(toQt(ports[i])))

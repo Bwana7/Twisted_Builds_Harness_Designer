@@ -309,7 +309,7 @@ void ComponentDialog::applyPart(const ComponentPart &part)
     for (int row = 0; row < m_ports->rowCount(); ++row)
         previous.push_back(portAt(row));
     if (m_name->text().trimmed().isEmpty())
-        m_name->setText(part.description.isEmpty() ? part.partNumber : part.description);
+        m_name->setText(part.partNumber); // short, for the label in the view; rename freely
     m_partNumber->setText(part.partNumber);
     m_manufacturer->setText(part.manufacturer);
     const double sizes[3] = {part.sizeMm.x, part.sizeMm.y, part.sizeMm.z};
