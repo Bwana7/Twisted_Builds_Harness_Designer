@@ -1,0 +1,51 @@
+id,name,group,kind,ref,x_in,y_in,z_in,mirror,dx_in,dy_in,dz_in,note
+# Reference points: measure x y and z. They tie the floor to the factory datum and check the survey.,,,,,,,,,,,,
+ref-fs-L,Front suspension attaching bolt center (the x = 0 line) L,Underbody,point,fs-L,,,,,,,,x is 0 by construction; y and z still needed
+ref-fs-R,Front suspension attaching bolt center (the x = 0 line) R,Underbody,point,fs-R,,,,,,,,x is 0 by construction; y and z still needed
+ref-td-L,Tie-down slot: lower surface of the front compartment rail L,Underbody,point,td-L,,,,,,,,z to the rail's lower surface at the slot
+ref-td-R,Tie-down slot: lower surface of the front compartment rail R,Underbody,point,td-R,,,,,,,,z to the rail's lower surface at the slot
+ref-mg-L,3/4 in master gage hole: motor compartment side rail to rocker brace L,Underbody,point,mg-L,,,,,,,,z to the hole center
+ref-mg-R,3/4 in master gage hole: motor compartment side rail to rocker brace R,Underbody,point,mg-R,,,,,,,,z to the hole center
+# Front compartment,,,,,,,,,,,,
+fc-floor-front-L,Front compartment floor: front outboard corner L,Front compartment,point,,,,,,,,,
+fc-floor-front-R,Front compartment floor: front outboard corner R,Front compartment,point,,,,,,,,,
+fc-floor-rear-L,Front compartment floor: rear outboard corner L,Front compartment,point,,,,,,,,,
+fc-floor-rear-R,Front compartment floor: rear outboard corner R,Front compartment,point,,,,,,,,,
+fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,,,,,,,,,
+fc-top-front-R,Hood opening: front outboard corner R,Front compartment,point,,,,,,,,,
+fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,,,,,,,,,
+fc-top-rear-R,Hood opening: rear outboard corner at the cowl R,Front compartment,point,,,,,,,,,
+# Dash and cowl,,,,,,,,,,,,
+dash-bottom-L,Dash panel: bottom outboard corner (cabin side at the toe board) L,Dash and cowl,point,,,,,,,,,
+dash-bottom-R,Dash panel: bottom outboard corner (cabin side at the toe board) R,Dash and cowl,point,,,,,,,,,
+dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,,,,,,,,,
+dash-top-R,Dash panel: top outboard corner under the cowl R,Dash and cowl,point,,,,,,,,,
+# Cabin,,,,,,,,,,,,
+cab-floor-front-L,Cabin floor: front outboard corner at the rocker L,Cabin,point,,,,,,,,,
+cab-floor-front-R,Cabin floor: front outboard corner at the rocker R,Cabin,point,,,,,,,,,
+cab-floor-rear-L,Cabin floor: rear outboard corner at the rear seat riser L,Cabin,point,,,,,,,,,
+cab-floor-rear-R,Cabin floor: rear outboard corner at the rear seat riser R,Cabin,point,,,,,,,,,
+cab-sill-front-L,Rocker sill top inner edge: front L,Cabin,point,,,,,,,,,
+cab-sill-front-R,Rocker sill top inner edge: front R,Cabin,point,,,,,,,,,
+cab-sill-rear-L,Rocker sill top inner edge: rear L,Cabin,point,,,,,,,,,
+cab-sill-rear-R,Rocker sill top inner edge: rear R,Cabin,point,,,,,,,,,
+cab-tunnel-front-L,Tunnel base: front where it meets the floor L,Cabin,point,,,,,,,,,
+cab-tunnel-front-R,Tunnel base: front where it meets the floor R,Cabin,point,,,,,,,,,
+cab-tunnel-rear-L,Tunnel base: rear L,Cabin,point,,,,,,,,,
+cab-tunnel-rear-R,Tunnel base: rear R,Cabin,point,,,,,,,,,
+cab-tunnel-top-front,Tunnel top centerline: front,Cabin,point,,,,,,,,,y is 0
+cab-tunnel-top-rear,Tunnel top centerline: rear,Cabin,point,,,,,,,,,y is 0
+# Engine compartment,,,,,,,,,,,,
+bh-bottom-L,Rear seat bulkhead (engine compartment front wall): bottom outboard corner L,Engine compartment,point,,,,,,,,,
+bh-bottom-R,Rear seat bulkhead (engine compartment front wall): bottom outboard corner R,Engine compartment,point,,,,,,,,,
+bh-top-L,Rear seat bulkhead: top outboard corner at the deck lid opening L,Engine compartment,point,,,,,,,,,
+bh-top-R,Rear seat bulkhead: top outboard corner at the deck lid opening R,Engine compartment,point,,,,,,,,,
+ec-top-rear-L,Deck lid opening: rear outboard corner L,Engine compartment,point,,,,,,,,,
+ec-top-rear-R,Deck lid opening: rear outboard corner R,Engine compartment,point,,,,,,,,,
+ec-rear-bottom-L,Engine compartment rear panel: bottom outboard corner L,Engine compartment,point,,,,,,,,,
+ec-rear-bottom-R,Engine compartment rear panel: bottom outboard corner R,Engine compartment,point,,,,,,,,,
+# Factory parts as boxes: center x y z and size dx dy dz,,,,,,,,,,,,
+wiper-motor,Windshield wiper motor,Dash and cowl,part,,,,,,,,,
+heater-blower,Heater blower and air inlet assembly,Engine compartment,part,,,,,,,,,
+fuel-tank,Fuel tank,Front compartment,part,,,,,,,,,
+engine,Engine with shrouds (outer envelope),Engine compartment,part,,,,,,,,,

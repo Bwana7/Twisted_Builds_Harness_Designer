@@ -9,7 +9,8 @@
 #     key-on ground, so it runs only with the key on; no ECU.
 #   - Start circuit as the factory: ignition switch START, clutch switch, 12 AWG to solenoid S.
 #   - Battery with a 2-fuse main bank: fuse 1 to 31S stud 6S, fuse 2 to RTMR stud L1.
-# Not drawn: starter and ground cables.
+#   - Battery cables (Aaron): + to the starter B stud, - to the engine block and to the body up
+#     front, engine-to-body strap; alternator output to the starter B stud.
 
 metadata:
   title: Corvair EFI P1 - Sheet 3 - Power, relays and grounds
@@ -23,6 +24,22 @@ connections:
   - - BATT: [MAIN-2]
     - W_MAINRTMR: [1]
     - RTMR: [STUD-L1]
+  # Battery cables, ground strap and alternator output
+  - - BATT: [POS]
+    - W_STARTER: [1]
+    - STARTER: [B]
+  - - BATT: [NEG]
+    - W_BATTGND_ENG: [1]
+    - G_ENG_BATT
+  - - BATT: [NEG]
+    - W_BATTGND_BODY: [1]
+    - G_BODY_FRONT
+  - - G_STRAP_ENG
+    - W_STRAP: [1]
+    - G_STRAP_BODY
+  - - ALT: [BAT]
+    - W_ALT: [1]
+    - STARTER: [B]
   # Ignition switch feed: 31S stud 5S -> Type I breaker -> ignition switch BAT
   - - PDM: [STUD-5S]
     - W_CBJMP: [1]

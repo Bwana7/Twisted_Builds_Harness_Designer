@@ -40,11 +40,12 @@ side:            # which way attached items are drawn from their branch (-1 left
 
 attach:          # item -> branch it breaks out of; each becomes a node + one 0-length segment
   # Sensor return, 5 V and ECU +12 splices sit at the ECU so sensor cables run whole from the ECU end.
-  B_BATT:      [BATT]
+  B_BATT:      [BATT, G_BODY_FRONT]
   B_FRONT:     [RTMR, FP_LEAD]
   B_ECU:       [ECU-MAIN, MS3X, SP_SGND, SP_5V, SP_ECU12, WBO2, BARO, TACH_LEAD,
                 PDM, SP_EFI12, CB_IGN, IGN_SW, IGN_RLY, SP_KEYGND, G_DASH, CLUTCH_SW]
-  B_ENGINE:    [SP_COIL12, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD, FAN_TSW, STARTER]
+  B_ENGINE:    [SP_COIL12, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD, FAN_TSW, STARTER,
+                ALT, G_ENG_BATT, G_STRAP_ENG, G_STRAP_BODY]
   B_BANK_ODD:  [SP_INJ_ODD, SP_COIL_ODD, G_HEAD_ODD, INJ1, INJ3, INJ5, COIL1, COIL3, COIL5, TPS, CLT]
   B_BANK_EVEN: [SP_INJ_EVEN, SP_COIL_EVEN, G_HEAD_EVEN, INJ2, INJ4, INJ6, COIL2, COIL4, COIL6]
 

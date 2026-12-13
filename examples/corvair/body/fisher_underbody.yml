@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Underbody reference points for all 1965-69 Corvair styles, from the Fisher Body Service Manual
+# (1967), Section 3 "Underbody Alignment - All Corvair Styles", Fig. 3-2, read from the copy at
+# https://www.teambuick.com/reference/library/67_body/files/03.pdf (text extracted from the scan).
+# The manual holds underbody alignment "exact to within 1/16 in" of these dimensions.
+#
+# Horizontal dimensions are tram distances measured parallel to the underbody (the pointers set to
+# the vertical dimensions), so they are plan distances. Vertical dimensions are heights above the
+# manual's datum line. Inches, as printed.
+#
+# kind: across = the same point on both sides; same = point a to point b on the same side;
+# opposite = point a on one side to point b on the other.
+# Points not placed: steering gear reinforcement and idler arm support (H, I, J: three dimensions
+# for four unknowns), transmission support bolt and rear bumper holes (no fore-aft dimension).
+
+source:
+  id: fisher-67-s3
+  title: Fisher Body Service Manual 1967, Section 3, Underbody Alignment - All Corvair Styles
+  detail: Fig. 3-2 horizontal (A-AA) and vertical (a-m) dimensions; teambuick.com copy, text read from the scan
+
+points:
+  fb: {name: Front bumper lower attaching bolt hole, z: 15.1875, z_dim: a}
+  sr: {name: Front side rail 3/4 in hole, z: 12.28125, z_dim: b,
+       note: "Height b is printed for the front edge of the 3/4 in paint hole; taken as this hole [VERIFY]"}
+  fs: {name: Front suspension attaching point, z: 12.40625, z_dim: e,
+       note: "e is the front attaching hole (12-13/32 suspension removed, 11-13/16 to the bolt installed); f, the rear hole, is 10-1/4. Which hole the trams use is on Fig. 3-2 [VERIFY]"}
+  td: {name: Tie-down slot (front compartment rail lower surface), z: 6.0, z_dim: g}
+  mg: {name: 3/4 in master gage hole (motor compartment side rail to rocker brace), z: 6.8125, z_dim: h}
+  rl: {name: Rear control arm lower outer attaching hole, z: 8.375, z_dim: i}
+  ru: {name: Rear control arm upper outer attaching hole, z: 12.375, z_dim: j}
+  rc: {name: Rear cross rail joint, z: 15.09375, z_dim: m,
+       note: "m is printed for the lower surface of the rail next to the rear cross rail front edge; taken as this point [VERIFY]"}
+
+horizontal:
+  - {id: A, kind: across, a: fb, in: 33.875}
+  - {id: B, kind: same, a: fb, b: fs, in: 24.375}
+  - {id: C, kind: opposite, a: fb, b: fs, in: 39.0625}
+  - {id: D, kind: same, a: sr, b: fs, in: 15.875}
+  - {id: E, kind: opposite, a: sr, b: fs, in: 35.5625}
+  - {id: F, kind: same, a: sr, b: td, in: 46.0}
+  - {id: G, kind: opposite, a: sr, b: td, in: 59.90625}
+  - {id: K, kind: across, a: fs, in: 27.5625}
+  - {id: L, kind: opposite, a: fs, b: td, in: 45.71875}
+  - {id: M, kind: opposite, a: fs, b: mg, in: 96.125}
+  - {id: N, kind: same, a: fs, b: mg, in: 89.5625}
+  - {id: O, kind: same, a: fs, b: td, in: 31.375}
+  - {id: P, kind: across, a: td, in: 40.1875}
+  - {id: Q, kind: opposite, a: td, b: mg, in: 72.0}
+  - {id: R, kind: same, a: td, b: mg, in: 58.40625}
+  - {id: S, kind: opposite, a: fs, b: rl, in: 98.125}
+  - {id: T, kind: opposite, a: fs, b: ru, in: 101.375}
+  - {id: U, kind: same, a: fs, b: rl, in: 91.375}
+  - {id: V, kind: same, a: fs, b: ru, in: 94.875}
+  - {id: W, kind: across, a: mg, in: 44.0}
+  - {id: Y, kind: opposite, a: mg, b: rc, in: 67.5}
+  - {id: Z, kind: same, a: mg, b: rc, in: 55.03125}
+
+# Order front to rear, for the starting guess and the fore-aft signs.
+order: [fb, sr, fs, td, mg, rl, ru, rc]
+# x = 0 at this point (the package's front datum).
+origin: fb

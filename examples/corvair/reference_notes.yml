@@ -27,7 +27,10 @@ open_items:
       ignition relay's key-on ground (its 31S coil is always powered); the heat exchanger fan's
       RTMR coil can take a key-on feed so a case-ground switch will do. Ignition switch fed from 31S stud 5S
       through a stud-mount Type I (auto-reset) breaker; start circuit as the factory (START,
-      clutch switch, 12 AWG to solenoid S), no start relay.
+      clutch switch, 12 AWG to solenoid S), no start relay. Battery + to the starter B stud and
+      battery - to the engine block, 1 AWG, front to rear; battery - also to the body up front, and
+      an engine-to-body strap; alternator output to the starter B stud, 4 AWG until the alternator
+      is chosen.
   - title: Power layout - checks before wiring
     detail: >-
       Meter the ignition switch (Aaron, later): the ignition relay must go on the terminal live in
@@ -35,8 +38,8 @@ open_items:
       feed sizes from the load list (feeds drawn at the panels' stud maximums). Breaker rating against the 12 AWG
       feed and the solenoid's pull-in, and a clutch switch rated for the solenoid current. RTMR
       relay-side cavities for each relay pin (not on Eaton's drawing): read them off the panel.
-      Pump fuse in the RTMR (15 A proposed in design.yml). Starter and battery ground cables
-      (front-to-rear run) and where the alternator output lands: not drawn yet.
+      Pump fuse in the RTMR (15 A proposed in design.yml). Battery cable runs follow the loom
+      branches in the topology for now; route them on the car.
   - title: FP output current (settled for V3.57)
     detail: >-
       The MS3X/V3.57 manual 1.5 pin table rates FP (main pin 37) and FIDLE (30) at 3 A; the
@@ -77,6 +80,11 @@ open_items:
     detail: >-
       Every layout segment is a 0-length placeholder; measure on the car. Gauges and colors
       are a proposed scheme; size final gauges from the measured loads in the Circuits tab.
+  - title: Body model
+    detail: >-
+      The Vehicle tab's Corvair body starts from the Fisher Body 1967 underbody chart for all
+      1965-69 Corvair styles (examples/corvair/body). Panels come from the survey of the car
+      (body/survey.csv and survey.md); body/build.sh writes the package to the app's vehicles folder.
   - title: Open decisions this layout assumes
     detail: >-
       ECU (D-09) and 31S (D-14) under the dash (likely, for heat); RTMR in the front

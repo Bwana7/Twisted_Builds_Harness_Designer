@@ -1,0 +1,222 @@
+{
+ "formatVersion": 1,
+ "id": "chevrolet-corvair-1965-69-convertible",
+ "name": "Corvair convertible (late model)",
+ "make": "Chevrolet",
+ "model": "Corvair",
+ "bodyStyle": "2-door convertible",
+ "yearFrom": 1965,
+ "yearTo": 1969,
+ "demo": false,
+ "notes": "Underbody reference points solved from the Fisher Body 1967 underbody chart for all 1965-69 Corvair styles (x rearward from the front bumper lower attaching holes, z up from Fisher's datum line). Body panels come from Aaron's survey of his 1965 convertible (body 65-10767 WRN): examples/corvair/body/survey.csv. Points without a survey value are not drawn yet.",
+ "sources": [
+  {
+   "id": "fisher-67-s3",
+   "title": "Fisher Body Service Manual 1967, Section 3, Underbody Alignment - All Corvair Styles",
+   "detail": "Fig. 3-2 horizontal (A-AA) and vertical (a-m) dimensions; teambuick.com copy, text read from the scan"
+  },
+  {
+   "id": "survey",
+   "title": "Body survey of Aaron's 1965 Corvair Corsa convertible",
+   "detail": "examples/corvair/body/survey.csv (inches; plumb-line method in survey.md)"
+  }
+ ],
+ "points": [
+  {
+   "id": "fb-L",
+   "name": "Front bumper lower attaching bolt hole L",
+   "mm": [
+    0.0,
+    -430.1,
+    385.8
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 0.000 in, half-width 16.935 in; height a 15.1875 in."
+  },
+  {
+   "id": "fb-R",
+   "name": "Front bumper lower attaching bolt hole R",
+   "mm": [
+    0.0,
+    430.1,
+    385.8
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 0.000 in, half-width 16.935 in; height a 15.1875 in."
+  },
+  {
+   "id": "sr-L",
+   "name": "Front side rail 3/4 in hole L",
+   "mm": [
+    227.5,
+    -466.3,
+    311.9
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 8.958 in, half-width 18.359 in; height b 12.28125 in. Height b is printed for the front edge of the 3/4 in paint hole; taken as this hole [VERIFY]"
+  },
+  {
+   "id": "sr-R",
+   "name": "Front side rail 3/4 in hole R",
+   "mm": [
+    227.5,
+    466.3,
+    311.9
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 8.958 in, half-width 18.359 in; height b 12.28125 in. Height b is printed for the front edge of the 3/4 in paint hole; taken as this hole [VERIFY]"
+  },
+  {
+   "id": "fs-L",
+   "name": "Front suspension attaching point L",
+   "mm": [
+    613.7,
+    -350.0,
+    315.1
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 24.160 in, half-width 13.779 in; height e 12.40625 in. e is the front attaching hole (12-13/32 suspension removed, 11-13/16 to the bolt installed); f, the rear hole, is 10-1/4. Which hole the trams use is on Fig. 3-2 [VERIFY]"
+  },
+  {
+   "id": "fs-R",
+   "name": "Front suspension attaching point R",
+   "mm": [
+    613.7,
+    350.0,
+    315.1
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 24.160 in, half-width 13.779 in; height e 12.40625 in. e is the front attaching hole (12-13/32 suspension removed, 11-13/16 to the bolt installed); f, the rear hole, is 10-1/4. Which hole the trams use is on Fig. 3-2 [VERIFY]"
+  },
+  {
+   "id": "td-L",
+   "name": "Tie-down slot (front compartment rail lower surface) L",
+   "mm": [
+    1394.9,
+    -510.2,
+    152.4
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 54.918 in, half-width 20.085 in; height g 6.0 in."
+  },
+  {
+   "id": "td-R",
+   "name": "Tie-down slot (front compartment rail lower surface) R",
+   "mm": [
+    1394.9,
+    510.2,
+    152.4
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 54.918 in, half-width 20.085 in; height g 6.0 in."
+  },
+  {
+   "id": "mg-L",
+   "name": "3/4 in master gage hole (motor compartment side rail to rocker brace) L",
+   "mm": [
+    2878.7,
+    -558.9,
+    173.0
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 113.336 in, half-width 22.003 in; height h 6.8125 in."
+  },
+  {
+   "id": "mg-R",
+   "name": "3/4 in master gage hole (motor compartment side rail to rocker brace) R",
+   "mm": [
+    2878.7,
+    558.9,
+    173.0
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 113.336 in, half-width 22.003 in; height h 6.8125 in."
+  },
+  {
+   "id": "rl-L",
+   "name": "Rear control arm lower outer attaching hole L",
+   "mm": [
+    2922.2,
+    -589.5,
+    212.7
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 115.048 in, half-width 23.207 in; height i 8.375 in."
+  },
+  {
+   "id": "rl-R",
+   "name": "Rear control arm lower outer attaching hole R",
+   "mm": [
+    2922.2,
+    589.5,
+    212.7
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 115.048 in, half-width 23.207 in; height i 8.375 in."
+  },
+  {
+   "id": "ru-L",
+   "name": "Rear control arm upper outer attaching hole L",
+   "mm": [
+    3011.7,
+    -587.8,
+    314.3
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 118.572 in, half-width 23.144 in; height j 12.375 in."
+  },
+  {
+   "id": "ru-R",
+   "name": "Rear control arm upper outer attaching hole R",
+   "mm": [
+    3011.7,
+    587.8,
+    314.3
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 118.572 in, half-width 23.144 in; height j 12.375 in."
+  },
+  {
+   "id": "rc-L",
+   "name": "Rear cross rail joint L",
+   "mm": [
+    4271.5,
+    -440.9,
+    383.4
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 168.171 in, half-width 17.359 in; height m 15.09375 in. m is printed for the lower surface of the rail next to the rear cross rail front edge; taken as this point [VERIFY]"
+  },
+  {
+   "id": "rc-R",
+   "name": "Rear cross rail joint R",
+   "mm": [
+    4271.5,
+    440.9,
+    383.4
+   ],
+   "status": "verify",
+   "source": "fisher-67-s3",
+   "note": "Solved from the tram table: x 168.171 in, half-width 17.359 in; height m 15.09375 in. m is printed for the lower surface of the rail next to the rear cross rail front edge; taken as this point [VERIFY]"
+  }
+ ],
+ "panels": [],
+ "parts": [],
+ "looms": [],
+ "connectors": []
+}

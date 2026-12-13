@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Package header for tools/body_survey/build_package.py.
+id: chevrolet-corvair-1965-69-convertible
+name: Corvair convertible (late model)
+make: Chevrolet
+model: Corvair
+bodyStyle: 2-door convertible
+yearFrom: 1965
+yearTo: 1969
+notes: >-
+  Underbody reference points solved from the Fisher Body 1967 underbody chart for all 1965-69
+  Corvair styles (x rearward from the front bumper lower attaching holes, z up from Fisher's
+  datum line). Body panels come from Aaron's survey of his 1965 convertible (body 65-10767 WRN):
+  examples/corvair/body/survey.csv. Points without a survey value are not drawn yet.
+# Survey x is measured along the floor centerline from the plumb line of this underbody point.
+survey_origin: fs
+survey_title: Body survey of Aaron's 1965 Corvair Corsa convertible
+survey_detail: examples/corvair/body/survey.csv (inches; plumb-line method in survey.md)

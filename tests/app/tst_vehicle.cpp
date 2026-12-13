@@ -9,6 +9,7 @@
 #include "ui/ComponentDialog.h"
 #include "SelectionModel.h"
 #include "vehicle/SoftRenderer.h"
+#include "vehicle/VehicleLibrary.h"
 #include "vehicle/VehicleView.h"
 
 #include <QApplication>
@@ -140,6 +141,24 @@ private slots:
         r.begin(size, topDown(size), QVector3D(0, 0, 10), Qt::white);
         r.polygon({{-2, -2, 20}, {2, -2, 20}, {2, 2, 20}}, Qt::red);
         QCOMPARE(countNot(r.finish(), Qt::white), 0);
+    }
+
+    void builtInPackagesLoad()
+    {
+        // The shipped packages read cleanly; the Corvair body starts from the Fisher underbody points.
+        QStringList warnings;
+        const auto entries = vehicleLibrary::load(&warnings);
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(u'\n')));
+        auto corvair = std::find_if(entries.begin(), entries.end(), [](const vehicleLibrary::Entry &e) {
+            return e.package.id == u"chevrolet-corvair-1965-69-convertible"_s;
+        });
+        QVERIFY(corvair != entries.end());
+        QVERIFY(corvair->builtIn && !corvair->package.demo);
+        QCOMPARE(corvair->package.yearFrom, 1965);
+        QVERIFY(corvair->package.points.size() >= 16);
+        const vehicle::RefPoint *fs = corvair->package.point(u"fs-R"_s);
+        QVERIFY(fs);
+        QVERIFY(fs->mm.y > 0); // passenger side is +y
     }
 
     void vehicleTabShowsTheChosenPackage()

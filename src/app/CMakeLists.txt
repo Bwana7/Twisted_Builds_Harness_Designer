@@ -59,7 +59,8 @@ qt_add_resources(tbh_app_lib "default_library"
     FILES "${PROJECT_SOURCE_DIR}/resources/default-library/library.json"
           "${PROJECT_SOURCE_DIR}/resources/default-library/seed-history.json"
           "${PROJECT_SOURCE_DIR}/resources/icons/twisted-harness-designer.png"
-          "${PROJECT_SOURCE_DIR}/resources/vehicles/demo-body.json")
+          "${PROJECT_SOURCE_DIR}/resources/vehicles/demo-body.json"
+          "${PROJECT_SOURCE_DIR}/resources/vehicles/chevrolet-corvair-1965-69-convertible.json")
 target_link_libraries(tbh_app_lib PUBLIC tbh_core Qt6::Widgets)
 tbh_set_warnings(tbh_app_lib)
 

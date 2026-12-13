@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Body panels through survey (and underbody) point ids, for tools/body_survey/build_package.py.
+# Each panel is a polygon in order around its edge; a panel is drawn once all its points exist.
+# A first shell for routing; add points and panels (wheel housings, cowl, tunnel cover) as needed.
+panels:
+  - {id: fc-floor, name: Front compartment floor, group: Front compartment,
+     points: [fc-floor-front-L, fc-floor-front-R, fc-floor-rear-R, fc-floor-rear-L]}
+  - {id: fc-front-wall, name: Front compartment front wall, group: Front compartment,
+     points: [fc-floor-front-L, fc-top-front-L, fc-top-front-R, fc-floor-front-R]}
+  - {id: fc-side-L, name: Front compartment side L, group: Front compartment,
+     points: [fc-floor-front-L, fc-floor-rear-L, fc-top-rear-L, fc-top-front-L]}
+  - {id: fc-side-R, name: Front compartment side R, group: Front compartment,
+     points: [fc-floor-front-R, fc-top-front-R, fc-top-rear-R, fc-floor-rear-R]}
+  - {id: dash-panel, name: Dash panel, group: Dash and cowl,
+     points: [dash-bottom-L, dash-top-L, dash-top-R, dash-bottom-R]}
+  - {id: cab-floor-L, name: Cabin floor L, group: Cabin,
+     points: [cab-floor-front-L, cab-tunnel-front-L, cab-tunnel-rear-L, cab-floor-rear-L]}
+  - {id: cab-floor-R, name: Cabin floor R, group: Cabin,
+     points: [cab-tunnel-front-R, cab-floor-front-R, cab-floor-rear-R, cab-tunnel-rear-R]}
+  - {id: tunnel-L, name: Tunnel side L, group: Cabin,
+     points: [cab-tunnel-front-L, cab-tunnel-top-front, cab-tunnel-top-rear, cab-tunnel-rear-L]}
+  - {id: tunnel-R, name: Tunnel side R, group: Cabin,
+     points: [cab-tunnel-top-front, cab-tunnel-front-R, cab-tunnel-rear-R, cab-tunnel-top-rear]}
+  - {id: cab-sill-L, name: Rocker inner wall L, group: Cabin,
+     points: [cab-floor-front-L, cab-sill-front-L, cab-sill-rear-L, cab-floor-rear-L]}
+  - {id: cab-sill-R, name: Rocker inner wall R, group: Cabin,
+     points: [cab-sill-front-R, cab-floor-front-R, cab-floor-rear-R, cab-sill-rear-R]}
+  - {id: bulkhead, name: Rear seat bulkhead (engine compartment front wall), group: Engine compartment,
+     points: [bh-bottom-L, bh-top-L, bh-top-R, bh-bottom-R]}
+  - {id: ec-side-L, name: Engine compartment side L, group: Engine compartment,
+     points: [bh-bottom-L, ec-rear-bottom-L, ec-top-rear-L, bh-top-L]}
+  - {id: ec-side-R, name: Engine compartment side R, group: Engine compartment,
+     points: [bh-bottom-R, bh-top-R, ec-top-rear-R, ec-rear-bottom-R]}
+  - {id: ec-rear, name: Engine compartment rear panel, group: Engine compartment,
+     points: [ec-rear-bottom-L, ec-rear-bottom-R, ec-top-rear-R, ec-top-rear-L]}

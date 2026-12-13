@@ -93,8 +93,8 @@ connectors:
     notes: Main fuse 1 feeds 31S stud 6S, main fuse 2 feeds RTMR stud L1. Ratings TBD from the load
       list, no more than 100 A for the 31S stud and 80 A into the RTMR fuse bus (Eaton). The feeds
       are drawn sized to those maximums (33 CFR 183.425 Table 5, 125 C column, single conductor
-      outside the engine space - 6 AWG 125 A, 8 AWG 90 A); size them down to the fuses chosen. The
-      starter and ground cables are sized separately and are not drawn.
+      outside the engine space - 6 AWG 125 A, 8 AWG 90 A); size them down to the fuses chosen.
+      Starter cable and ground cables 1 AWG (Aaron), adjust in the app.
     pins: [POS, NEG, MAIN-1, MAIN-2]
     pinlabels: [+ post (starter cable), "- post (ground cable)", Main fuse 1 (31S), Main fuse 2 (RTMR)]
     hide_disconnected_pins: true
@@ -142,12 +142,17 @@ connectors:
       switch would run the fan after shutdown.
     pins: [1, 2]
 
+  ALT:
+    type: Alternator (TBD)
+    notes: Output to the starter's battery stud (Aaron); 4 AWG until the alternator is chosen.
+    pins: [BAT]
+
   STARTER:
     type: Starter solenoid (factory)
     notes: Factory start wire 12 PPL to S. The R terminal (factory coil bypass, 20 B/Y to coil +)
       has no job with EFI coils fed from the 31S; leave it unconnected.
-    pins: [S, R]
-    pinlabels: [S (start), R (not used)]
+    pins: [S, R, B]
+    pinlabels: [S (start), R (not used), B (battery stud; alternator output too)]
     hide_disconnected_pins: true
 
   # ---------------------------------------------------------------- sensors (placeholders)
@@ -288,6 +293,22 @@ connectors:
     style: simple
     type: Ring terminal (ground)
     subtype: Head ground 2-4-6
+  G_BODY_FRONT:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Body ground, front compartment (battery)
+  G_ENG_BATT:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Engine block, battery ground cable
+  G_STRAP_ENG:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Engine end of the ground strap
+  G_STRAP_BODY:
+    style: simple
+    type: Ring terminal (ground)
+    subtype: Body end of the ground strap (engine compartment)
   G_DASH:
     style: simple
     type: Ring terminal (ground)
@@ -527,6 +548,31 @@ cables:
     gauge: 8 AWG
     colors: [RD]
     wirelabels: [Main feed to RTMR stud L1]
+  W_STARTER:
+    category: bundle
+    gauge: 1 AWG
+    colors: [RD]
+    wirelabels: [Battery + to starter B]
+  W_BATTGND_ENG:
+    category: bundle
+    gauge: 1 AWG
+    colors: [BK]
+    wirelabels: [Battery - to engine block]
+  W_BATTGND_BODY:
+    category: bundle
+    gauge: 1 AWG
+    colors: [BK]
+    wirelabels: [Battery - to body (front)]
+  W_STRAP:
+    category: bundle
+    gauge: 1 AWG
+    colors: [BK]
+    wirelabels: [Engine to body ground strap]
+  W_ALT:
+    category: bundle
+    gauge: 4 AWG
+    colors: [RD]
+    wirelabels: [Alternator output to starter B]
   W_FANKEY:
     category: bundle
     gauge: 20 AWG
