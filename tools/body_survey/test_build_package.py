@@ -56,3 +56,42 @@ def test_survey_ties_floor_to_datum_and_builds_panels(tmp_path):
     assert abs(pts["fc-floor-rear-R"]["mm"][1] - 21 * 25.4) < 0.2    # its own measurement wins
     assert [q["id"] for q in pkg["panels"]] == ["fc-floor"]
     assert pkg["panels"][0]["status"] == "confirmed"
+
+
+def test_estimates_fill_in_and_the_survey_replaces_them(tmp_path):
+    table = yaml.safe_load((BODY / "fisher_underbody.yml").read_text())
+    coords, _ = bp.solve_underbody(table)
+    x0 = coords["fs"][0]
+    # shipped estimates alone: every panel builds, every panel is flat, nothing is confirmed
+    out = tmp_path / "est.json"
+    bp.main([str(BODY / "fisher_underbody.yml"), "--estimates", str(BODY / "estimates.csv"),
+             "--panels", str(BODY / "panels.yml"), "--meta", str(BODY / "meta.yml"), "-o", str(out)])
+    pkg = json.loads(out.read_text())
+    panel_ids = [q["id"] for q in yaml.safe_load((BODY / "panels.yml").read_text())["panels"]]
+    assert [q["id"] for q in pkg["panels"]] == panel_ids
+    assert all(q["status"] == "verify" and q["source"] == "rough-in" for q in pkg["panels"])
+    pts = {p["id"]: p for p in pkg["points"]}
+    for q in pkg["panels"]:
+        assert bp.flatness([[v / bp.MM for v in pts[i]["mm"]] for i in q["points"]]) < 0.05
+    assert pts["cab-floor-front-R"]["mm"][1] == -pts["cab-floor-front-L"]["mm"][1]       # mirrored
+    assert "within 4 in" in pts["cab-floor-front-L"]["note"]
+    assert {"wheelhouse-front-L", "wheelhouse-front-R", "engine"} <= {q["id"] for q in pkg["parts"]}
+    assert "rough-in" in {s["id"] for s in pkg["sources"]}
+
+    # one measured point replaces its estimate; the panels through it stay [VERIFY] (other corners estimated)
+    survey = tmp_path / "survey.csv"
+    x, w, z = coords["td"]
+    with survey.open("w", newline="") as f:
+        wr = csv.DictWriter(f, lineterminator="\n", fieldnames=["id", "kind", "ref", "x_in", "y_in", "z_in", "mirror"])
+        wr.writeheader()
+        wr.writerow({"id": "ref-td-L", "kind": "point", "ref": "td-L", "x_in": f"{x - x0:.4f}", "y_in": f"{-w:.4f}", "z_in": f"{z:.4f}"})
+        wr.writerow({"id": "cab-floor-front-L", "kind": "point", "x_in": "20", "y_in": "-25", "z_in": "8"})
+    bp.main([str(BODY / "fisher_underbody.yml"), "--survey", str(survey), "--estimates", str(BODY / "estimates.csv"),
+             "--panels", str(BODY / "panels.yml"), "--meta", str(BODY / "meta.yml"), "-o", str(out)])
+    pkg = json.loads(out.read_text())
+    pts = {p["id"]: p for p in pkg["points"]}
+    assert pts["cab-floor-front-L"]["status"] == "confirmed"
+    assert abs(pts["cab-floor-front-L"]["mm"][0] - (20 + x0) * 25.4) < 0.2
+    assert pts["cab-floor-front-R"]["status"] == "verify"                               # not measured: estimate stays
+    assert [p["id"] for p in pkg["points"]].count("cab-floor-front-L") == 1
+    assert {q["id"]: q["status"] for q in pkg["panels"]}["cab-floor-L"] == "verify"

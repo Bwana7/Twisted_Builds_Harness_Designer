@@ -11,13 +11,18 @@
    side), z up from the floor. Rows that name a reference point (`ref`) tie the floor to the
    factory datum (a plane fitted to their height differences) and check the survey against the
    factory geometry.
-3. Panels (YAML) through measured or reference points; a panel goes in once all its points exist.
+3. Rough-in estimates (CSV, inches, optional): body points and parts placed by inference before
+   they are measured, written straight in package coordinates (x from the factory origin point,
+   z above the factory datum), each with its error band and the basis of the estimate. A survey
+   row with the same id replaces the estimate.
+4. Panels (YAML) through measured, estimated or reference points; a panel goes in once all its
+   points exist. The build reports how far each panel's corners are from one flat plane.
 
 Package coordinates: millimeters, x rearward from the factory origin point, y right, z up from
-the factory datum. Factory points are [VERIFY] (from a document); measured points are [CONFIRMED].
+the factory datum. Factory and estimated points are [VERIFY]; measured points are [CONFIRMED].
 
-  build_package.py fisher_underbody.yml --survey survey.csv --panels panels.yml \\
-      --meta meta.yml -o package.json
+  build_package.py fisher_underbody.yml --survey survey.csv --estimates estimates.csv \\
+      --panels panels.yml --meta meta.yml -o package.json
 """
 from __future__ import annotations
 
@@ -131,11 +136,11 @@ def read_survey(path: Path):
     rows = []
     with path.open(newline="") as f:
         for line, row in enumerate(csv.DictReader(f), start=2):
-            row = {k: (v or "").strip() for k, v in row.items()}
+            row = {k: (v or "").strip() for k, v in row.items() if k}
             if not row.get("id") or row["id"].startswith("#"):
                 continue
             try:
-                vals = {k: inches(row.get(k, "")) for k in ("x_in", "y_in", "z_in", "dx_in", "dy_in", "dz_in")}
+                vals = {k: inches(row.get(k, "")) for k in ("x_in", "y_in", "z_in", "dx_in", "dy_in", "dz_in", "tol_in")}
             except ValueError as e:
                 raise SystemExit(f"{path.name} line {line}: {e}")
             row.update(vals)
@@ -170,6 +175,22 @@ def ref_point(coords, ref: str):
     return x, (-w if m.group(2) == "L" else w), z
 
 
+def flatness(pts):
+    """Largest distance (same units as pts) of the corners from their best plane (Newell normal)."""
+    n = [0.0, 0.0, 0.0]
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2])
+        n[1] += (a[2] - b[2]) * (a[0] + b[0])
+        n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    ln = math.sqrt(sum(c * c for c in n))
+    if ln < 1e-9:
+        return float("inf")  # corners on a line
+    n = [c / ln for c in n]
+    c = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+    return max(abs(sum((p[k] - c[k]) * n[k] for k in range(3))) for p in pts)
+
+
 def mirrored(pid: str):
     if pid.endswith("-L"):
         return pid[:-2] + "-R"
@@ -183,6 +204,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("underbody", type=Path, help="factory tram table (YAML)")
     ap.add_argument("--survey", type=Path, help="body survey (CSV, inches)")
+    ap.add_argument("--estimates", type=Path, help="rough-in estimates (CSV, inches, package coordinates)")
     ap.add_argument("--panels", type=Path, help="panels through point ids (YAML)")
     ap.add_argument("--meta", type=Path, required=True, help="package id, name, years, notes (YAML)")
     ap.add_argument("-o", "--output", type=Path, required=True)
@@ -215,6 +237,7 @@ def main(argv=None):
             have[pid] = "verify"
 
     parts = []
+    xyz = {p["id"]: [v / MM for v in p["mm"]] for p in points}  # inches, for the flatness check
     if args.survey:
         survey = read_survey(args.survey)
         origin_ref = meta.get("survey_origin")  # e.g. fs: x measured from the plumb line of fs
@@ -264,8 +287,50 @@ def main(argv=None):
                                    "status": "confirmed", "source": "survey",
                                    **({"note": row["note"]} if row.get("note") else {})})
                     have[pid] = "confirmed"
+                    xyz[pid] = [X, y, Z]
                 measured += 1
         print(f"survey: {measured} points and parts placed")
+
+    if args.estimates:
+        est = read_survey(args.estimates)
+        given = {row["id"] for row in est}
+        placed_parts = {q["id"] for q in parts}
+        used, replaced = 0, []
+        for row in est:
+            if None in (row["x_in"], row["y_in"], row["z_in"]):
+                raise SystemExit(f"{args.estimates.name}: estimate {row['id']} needs x_in, y_in and z_in")
+            if not row.get("basis") or row["tol_in"] is None:
+                raise SystemExit(f"{args.estimates.name}: estimate {row['id']} needs tol_in and basis")
+            kind = row.get("kind") or "point"
+            twins = [(row["id"], row["y_in"])]
+            twin = mirrored(row["id"])
+            if row.get("mirror", "").lower() in ("yes", "y", "1", "true") and twin and twin not in given:
+                twins.append((twin, -row["y_in"]))
+            note = f"Rough-in estimate, within {row['tol_in']:g} in: {row['basis']}"
+            for pid, y in twins:
+                if pid in have or pid in placed_parts:
+                    replaced.append(pid)
+                    continue
+                X, Z = row["x_in"], row["z_in"]
+                if kind == "part":
+                    size = [row["dx_in"], row["dy_in"], row["dz_in"]]
+                    if None in size:
+                        raise SystemExit(f"{args.estimates.name}: part {pid} needs dx_in, dy_in and dz_in")
+                    parts.append({"id": pid, "name": row.get("name") or pid, "group": row.get("group", ""),
+                                  "center": [round(X * MM, 1), round(y * MM, 1), round(Z * MM, 1)],
+                                  "size": [round(v * MM, 1) for v in size], "status": "verify",
+                                  "source": "rough-in"})
+                else:
+                    points.append({"id": pid, "name": row.get("name") or pid,
+                                   "mm": [round(X * MM, 1), round(y * MM, 1), round(Z * MM, 1)],
+                                   "status": "verify", "source": "rough-in", "note": note})
+                    have[pid] = "estimate"
+                    xyz[pid] = [X, y, Z]
+                used += 1
+        sources.append({"id": "rough-in", "title": meta.get("estimates_title", "Rough-in estimates"),
+                        "detail": meta.get("estimates_detail", args.estimates.name)})
+        print(f"estimates: {used} points and parts placed; {len(replaced)} replaced by the survey"
+              + (f" ({', '.join(replaced)})" if replaced else ""))
 
     panels, waiting = [], []
     if args.panels:
@@ -274,11 +339,16 @@ def main(argv=None):
             if missing:
                 waiting.append((pnl["id"], missing))
                 continue
-            status = "confirmed" if all(have[p] == "confirmed" for p in pnl["points"]) else "verify"
+            kinds = {have[p] for p in pnl["points"]}
+            status = "confirmed" if kinds == {"confirmed"} else "verify"
+            source = "survey" if status == "confirmed" else ("rough-in" if "estimate" in kinds else src["id"])
             panels.append({"id": pnl["id"], "name": pnl["name"], "group": pnl.get("group", ""),
-                           "points": pnl["points"], "status": status,
-                           "source": "survey" if status == "confirmed" else src["id"]})
-        print(f"panels: {len(panels)} built, {len(waiting)} waiting for survey points")
+                           "points": pnl["points"], "status": status, "source": source})
+            off = flatness([xyz[p] for p in pnl["points"]])
+            if off > 0.25:
+                print(f"  {pnl['id']}: corners up to {off:.2f} in ({off * MM:.0f} mm) off one plane"
+                      " (the view draws it as a fan of triangles)")
+        print(f"panels: {len(panels)} built, {len(waiting)} waiting for points")
         for pid, missing in waiting:
             print(f"  {pid}: needs {', '.join(missing)}")
 

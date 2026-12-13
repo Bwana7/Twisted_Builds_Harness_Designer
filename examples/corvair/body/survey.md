@@ -3,6 +3,34 @@
 Builds the 1965 convertible body for the Vehicle tab from tape measurements on the car, on top of
 the factory underbody points (Fisher Body 1967 underbody chart, all 1965-69 Corvair styles).
 
+## Rough-in until it is measured
+
+`estimates.csv` places every panel corner and part by inference (photos of the car, published
+dimensions, the Fisher points), so the body can be used for placement and rough lengths now. Each
+row has its error band (`tol_in`, 4-5 in) and its basis. They are [VERIFY], not measurements:
+do not cut wire to lengths taken from them.
+
+A survey row with the same id replaces the estimate as soon as it has x, y and z; the build
+prints which estimates were replaced. Estimates are written in package coordinates (x from the
+front bumper lower attaching holes, z above the Fisher datum), so their numbers do not compare
+directly with survey numbers (x from the `fs` plumb line, z above your floor): never copy one into
+the other.
+
+## Measure first
+
+In this order; each group settles the most of the estimates:
+
+1. The six reference rows (`ref-fs`, `ref-td`, `ref-mg`): without them no survey row can be placed.
+2. Dash panel (`dash-bottom`, `dash-top`): splits the front compartment from the cabin; the RTMR,
+   the 31S and the front pass-through hang on it.
+3. Cabin floor corners (`cab-floor-front`, `cab-floor-rear`) and the rocker sills.
+4. Engine compartment front wall (`bh-bottom`, `bh-top`): the engine harness bulkhead.
+5. Front compartment (`fc-floor-front`, `fc-top-front`, `fc-top-rear`): battery and headlamps.
+6. Engine compartment rear (`ec-rear-bottom`, `ec-top-rear`), then the parts (wheel housings,
+   fuel tank, engine envelope).
+
+Photos with a tape in frame help check the numbers; the numbers themselves go in `survey.csv`.
+
 ## Set up (once)
 
 1. Car on a flat floor, not moved until the survey is done (wheels on the ground or on stands:
@@ -43,4 +71,5 @@ examples/corvair/body/build.sh
 
 writes the package to the app's vehicles folder (`~/.local/share/Twisted Builds/Harness Designer/vehicles/`),
 where it replaces the built-in Corvair body: reopen the file in the app to see it. It lists
-the panels still waiting for points.
+the estimates the survey replaced, any panel whose corners are off one flat plane, and the
+panels still waiting for points.

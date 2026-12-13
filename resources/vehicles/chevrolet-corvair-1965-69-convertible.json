@@ -8,7 +8,7 @@
  "yearFrom": 1965,
  "yearTo": 1969,
  "demo": false,
- "notes": "Underbody reference points solved from the Fisher Body 1967 underbody chart for all 1965-69 Corvair styles (x rearward from the front bumper lower attaching holes, z up from Fisher's datum line). Body panels come from Aaron's survey of his 1965 convertible (body 65-10767 WRN): examples/corvair/body/survey.csv. Points without a survey value are not drawn yet.",
+ "notes": "Underbody reference points solved from the Fisher Body 1967 underbody chart for all 1965-69 Corvair styles (x rearward from the front bumper lower attaching holes, z up from Fisher's datum line). Body panels and parts are a ROUGH-IN from estimates (examples/corvair/body/estimates.csv: photos of Aaron's 1965 convertible, body 65-10767 WRN, plus published dimensions), good to a few inches; each measured point in survey.csv replaces its estimate. Do not cut wire to lengths taken from estimated panels.",
  "sources": [
   {
    "id": "fisher-67-s3",
@@ -19,6 +19,11 @@
    "id": "survey",
    "title": "Body survey of Aaron's 1965 Corvair Corsa convertible",
    "detail": "examples/corvair/body/survey.csv (inches; plumb-line method in survey.md)"
+  },
+  {
+   "id": "rough-in",
+   "title": "Rough-in estimates for the Corvair body (not measured)",
+   "detail": "examples/corvair/body/estimates.csv (inches, with error band and basis per row)"
   }
  ],
  "points": [
@@ -213,10 +218,814 @@
    "status": "verify",
    "source": "fisher-67-s3",
    "note": "Solved from the tram table: x 168.171 in, half-width 17.359 in; height m 15.09375 in. m is printed for the lower surface of the rail next to the rear cross rail front edge; taken as this point [VERIFY]"
+  },
+  {
+   "id": "fc-floor-front-L",
+   "name": "Front compartment floor: front outboard corner L",
+   "mm": [
+    -50.8,
+    -660.4,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "fc-floor-front-R",
+   "name": "Front compartment floor: front outboard corner L",
+   "mm": [
+    -50.8,
+    660.4,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "fc-floor-rear-L",
+   "name": "Front compartment floor: rear outboard corner L",
+   "mm": [
+    939.8,
+    -660.4,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D: floor at the dash panel"
+  },
+  {
+   "id": "fc-floor-rear-R",
+   "name": "Front compartment floor: rear outboard corner L",
+   "mm": [
+    939.8,
+    660.4,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D: floor at the dash panel"
+  },
+  {
+   "id": "fc-top-front-L",
+   "name": "Hood opening: front outboard corner L",
+   "mm": [
+    -101.6,
+    -660.4,
+    698.5
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "fc-top-front-R",
+   "name": "Hood opening: front outboard corner L",
+   "mm": [
+    -101.6,
+    660.4,
+    698.5
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "fc-top-rear-L",
+   "name": "Hood opening: rear outboard corner at the cowl L",
+   "mm": [
+    1041.4,
+    -660.4,
+    762.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D: hood hinge corner"
+  },
+  {
+   "id": "fc-top-rear-R",
+   "name": "Hood opening: rear outboard corner at the cowl L",
+   "mm": [
+    1041.4,
+    660.4,
+    762.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D: hood hinge corner"
+  },
+  {
+   "id": "dash-bottom-L",
+   "name": "Dash panel: bottom outboard corner (cabin side at the toe board) L",
+   "mm": [
+    952.5,
+    -635.0,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "dash-bottom-R",
+   "name": "Dash panel: bottom outboard corner (cabin side at the toe board) L",
+   "mm": [
+    952.5,
+    635.0,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "dash-top-L",
+   "name": "Dash panel: top outboard corner under the cowl L",
+   "mm": [
+    1041.4,
+    -635.0,
+    736.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "dash-top-R",
+   "name": "Dash panel: top outboard corner under the cowl L",
+   "mm": [
+    1041.4,
+    635.0,
+    736.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, D"
+  },
+  {
+   "id": "cab-floor-front-L",
+   "name": "Cabin floor: front outboard corner at the rocker L",
+   "mm": [
+    1193.8,
+    -673.1,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, C, D, E: toe board junction"
+  },
+  {
+   "id": "cab-floor-front-R",
+   "name": "Cabin floor: front outboard corner at the rocker L",
+   "mm": [
+    1193.8,
+    673.1,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: B, C, D, E: toe board junction"
+  },
+  {
+   "id": "cab-floor-rear-L",
+   "name": "Cabin floor: rear outboard corner at the rear seat riser L",
+   "mm": [
+    2565.4,
+    -673.1,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E, F"
+  },
+  {
+   "id": "cab-floor-rear-R",
+   "name": "Cabin floor: rear outboard corner at the rear seat riser L",
+   "mm": [
+    2565.4,
+    673.1,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E, F"
+  },
+  {
+   "id": "cab-sill-front-L",
+   "name": "Rocker sill top inner edge: front L",
+   "mm": [
+    1193.8,
+    -698.5,
+    342.9
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E: sill about 4.5 in above the floor"
+  },
+  {
+   "id": "cab-sill-front-R",
+   "name": "Rocker sill top inner edge: front L",
+   "mm": [
+    1193.8,
+    698.5,
+    342.9
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E: sill about 4.5 in above the floor"
+  },
+  {
+   "id": "cab-sill-rear-L",
+   "name": "Rocker sill top inner edge: rear L",
+   "mm": [
+    2565.4,
+    -698.5,
+    342.9
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E"
+  },
+  {
+   "id": "cab-sill-rear-R",
+   "name": "Rocker sill top inner edge: rear L",
+   "mm": [
+    2565.4,
+    698.5,
+    342.9
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, D, E"
+  },
+  {
+   "id": "cab-tunnel-front-L",
+   "name": "Tunnel base: front where it meets the floor L",
+   "mm": [
+    1193.8,
+    -152.4,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C: low center hump under the shifter; the Corvair floor has no driveshaft tunnel"
+  },
+  {
+   "id": "cab-tunnel-front-R",
+   "name": "Tunnel base: front where it meets the floor L",
+   "mm": [
+    1193.8,
+    152.4,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C: low center hump under the shifter; the Corvair floor has no driveshaft tunnel"
+  },
+  {
+   "id": "cab-tunnel-rear-L",
+   "name": "Tunnel base: rear L",
+   "mm": [
+    2565.4,
+    -152.4,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C"
+  },
+  {
+   "id": "cab-tunnel-rear-R",
+   "name": "Tunnel base: rear L",
+   "mm": [
+    2565.4,
+    152.4,
+    228.6
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C"
+  },
+  {
+   "id": "cab-tunnel-top-front",
+   "name": "Tunnel top centerline: front",
+   "mm": [
+    1193.8,
+    0.0,
+    266.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C: hump about 1.5 in high"
+  },
+  {
+   "id": "cab-tunnel-top-rear",
+   "name": "Tunnel top centerline: rear",
+   "mm": [
+    2565.4,
+    0.0,
+    266.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C"
+  },
+  {
+   "id": "rs-riser-top-L",
+   "name": "Rear seat riser: top outboard corner L",
+   "mm": [
+    2565.4,
+    -673.1,
+    393.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, F"
+  },
+  {
+   "id": "rs-riser-top-R",
+   "name": "Rear seat riser: top outboard corner L",
+   "mm": [
+    2565.4,
+    673.1,
+    393.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 4 in: C, F"
+  },
+  {
+   "id": "bh-bottom-L",
+   "name": "Rear seat bulkhead (engine compartment front wall): bottom outboard corner L",
+   "mm": [
+    3048.0,
+    -571.5,
+    393.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: F"
+  },
+  {
+   "id": "bh-bottom-R",
+   "name": "Rear seat bulkhead (engine compartment front wall): bottom outboard corner L",
+   "mm": [
+    3048.0,
+    571.5,
+    393.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: F"
+  },
+  {
+   "id": "bh-top-L",
+   "name": "Rear seat bulkhead: top outboard corner at the deck lid opening L",
+   "mm": [
+    3175.0,
+    -571.5,
+    787.4
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: D, F"
+  },
+  {
+   "id": "bh-top-R",
+   "name": "Rear seat bulkhead: top outboard corner at the deck lid opening L",
+   "mm": [
+    3175.0,
+    571.5,
+    787.4
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: D, F"
+  },
+  {
+   "id": "ec-top-rear-L",
+   "name": "Deck lid opening: rear outboard corner L",
+   "mm": [
+    4343.4,
+    -571.5,
+    774.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: D, F"
+  },
+  {
+   "id": "ec-top-rear-R",
+   "name": "Deck lid opening: rear outboard corner L",
+   "mm": [
+    4343.4,
+    571.5,
+    774.7
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: D, F"
+  },
+  {
+   "id": "ec-rear-bottom-L",
+   "name": "Engine compartment rear panel: bottom outboard corner L",
+   "mm": [
+    4419.6,
+    -571.5,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: F"
+  },
+  {
+   "id": "ec-rear-bottom-R",
+   "name": "Engine compartment rear panel: bottom outboard corner L",
+   "mm": [
+    4419.6,
+    571.5,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 5 in: F"
   }
  ],
- "panels": [],
- "parts": [],
+ "panels": [
+  {
+   "id": "fc-floor",
+   "name": "Front compartment floor",
+   "group": "Front compartment",
+   "points": [
+    "fc-floor-front-L",
+    "fc-floor-front-R",
+    "fc-floor-rear-R",
+    "fc-floor-rear-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "fc-front-wall",
+   "name": "Front compartment front wall",
+   "group": "Front compartment",
+   "points": [
+    "fc-floor-front-L",
+    "fc-top-front-L",
+    "fc-top-front-R",
+    "fc-floor-front-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "fc-side-L",
+   "name": "Front compartment side L",
+   "group": "Front compartment",
+   "points": [
+    "fc-floor-front-L",
+    "fc-floor-rear-L",
+    "fc-top-rear-L",
+    "fc-top-front-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "fc-side-R",
+   "name": "Front compartment side R",
+   "group": "Front compartment",
+   "points": [
+    "fc-floor-front-R",
+    "fc-top-front-R",
+    "fc-top-rear-R",
+    "fc-floor-rear-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "dash-panel",
+   "name": "Dash panel",
+   "group": "Dash and cowl",
+   "points": [
+    "dash-bottom-L",
+    "dash-top-L",
+    "dash-top-R",
+    "dash-bottom-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "toe-board",
+   "name": "Toe board",
+   "group": "Cabin",
+   "points": [
+    "dash-bottom-L",
+    "dash-bottom-R",
+    "cab-floor-front-R",
+    "cab-floor-front-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "cab-floor-L",
+   "name": "Cabin floor L",
+   "group": "Cabin",
+   "points": [
+    "cab-floor-front-L",
+    "cab-tunnel-front-L",
+    "cab-tunnel-rear-L",
+    "cab-floor-rear-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "cab-floor-R",
+   "name": "Cabin floor R",
+   "group": "Cabin",
+   "points": [
+    "cab-tunnel-front-R",
+    "cab-floor-front-R",
+    "cab-floor-rear-R",
+    "cab-tunnel-rear-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "tunnel-L",
+   "name": "Tunnel side L",
+   "group": "Cabin",
+   "points": [
+    "cab-tunnel-front-L",
+    "cab-tunnel-top-front",
+    "cab-tunnel-top-rear",
+    "cab-tunnel-rear-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "tunnel-R",
+   "name": "Tunnel side R",
+   "group": "Cabin",
+   "points": [
+    "cab-tunnel-top-front",
+    "cab-tunnel-front-R",
+    "cab-tunnel-rear-R",
+    "cab-tunnel-top-rear"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "cab-sill-L",
+   "name": "Rocker inner wall L",
+   "group": "Cabin",
+   "points": [
+    "cab-floor-front-L",
+    "cab-sill-front-L",
+    "cab-sill-rear-L",
+    "cab-floor-rear-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "cab-sill-R",
+   "name": "Rocker inner wall R",
+   "group": "Cabin",
+   "points": [
+    "cab-sill-front-R",
+    "cab-floor-front-R",
+    "cab-floor-rear-R",
+    "cab-sill-rear-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "rear-seat-riser",
+   "name": "Rear seat riser",
+   "group": "Cabin",
+   "points": [
+    "cab-floor-rear-L",
+    "cab-floor-rear-R",
+    "rs-riser-top-R",
+    "rs-riser-top-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "rear-seat-pan",
+   "name": "Rear seat pan",
+   "group": "Cabin",
+   "points": [
+    "rs-riser-top-L",
+    "rs-riser-top-R",
+    "bh-bottom-R",
+    "bh-bottom-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "bulkhead",
+   "name": "Rear seat bulkhead (engine compartment front wall)",
+   "group": "Engine compartment",
+   "points": [
+    "bh-bottom-L",
+    "bh-top-L",
+    "bh-top-R",
+    "bh-bottom-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "ec-side-L",
+   "name": "Engine compartment side L",
+   "group": "Engine compartment",
+   "points": [
+    "bh-bottom-L",
+    "ec-rear-bottom-L",
+    "ec-top-rear-L",
+    "bh-top-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "ec-side-R",
+   "name": "Engine compartment side R",
+   "group": "Engine compartment",
+   "points": [
+    "bh-bottom-R",
+    "bh-top-R",
+    "ec-top-rear-R",
+    "ec-rear-bottom-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "ec-rear",
+   "name": "Engine compartment rear panel",
+   "group": "Engine compartment",
+   "points": [
+    "ec-rear-bottom-L",
+    "ec-rear-bottom-R",
+    "ec-top-rear-R",
+    "ec-top-rear-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  }
+ ],
+ "parts": [
+  {
+   "id": "headlamp-housing-L",
+   "name": "Headlamp and horn housing L",
+   "group": "Front compartment",
+   "center": [
+    63.5,
+    -635.0,
+    558.8
+   ],
+   "size": [
+    279.4,
+    254.0,
+    254.0
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "headlamp-housing-R",
+   "name": "Headlamp and horn housing L",
+   "group": "Front compartment",
+   "center": [
+    63.5,
+    635.0,
+    558.8
+   ],
+   "size": [
+    279.4,
+    254.0,
+    254.0
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "wheelhouse-front-L",
+   "name": "Front wheel housing L",
+   "group": "Front compartment",
+   "center": [
+    609.6,
+    -685.8,
+    495.3
+   ],
+   "size": [
+    711.2,
+    304.8,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "wheelhouse-front-R",
+   "name": "Front wheel housing L",
+   "group": "Front compartment",
+   "center": [
+    609.6,
+    685.8,
+    495.3
+   ],
+   "size": [
+    711.2,
+    304.8,
+    381.0
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "fuel-tank",
+   "name": "Fuel tank",
+   "group": "Front compartment",
+   "center": [
+    762.0,
+    0.0,
+    323.8
+   ],
+   "size": [
+    355.6,
+    914.4,
+    165.1
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "wheelhouse-rear-L",
+   "name": "Rear wheel housing L",
+   "group": "Engine compartment",
+   "center": [
+    3352.8,
+    -723.9,
+    469.9
+   ],
+   "size": [
+    711.2,
+    304.8,
+    431.8
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "wheelhouse-rear-R",
+   "name": "Rear wheel housing L",
+   "group": "Engine compartment",
+   "center": [
+    3352.8,
+    723.9,
+    469.9
+   ],
+   "size": [
+    711.2,
+    304.8,
+    431.8
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "engine",
+   "name": "Engine with shrouds (outer envelope)",
+   "group": "Engine compartment",
+   "center": [
+    3860.8,
+    0.0,
+    431.8
+   ],
+   "size": [
+    812.8,
+    914.4,
+    508.0
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  }
+ ],
  "looms": [],
  "connectors": []
 }

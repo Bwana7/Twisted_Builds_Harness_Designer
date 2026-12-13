@@ -159,6 +159,11 @@ private slots:
         const vehicle::RefPoint *fs = corvair->package.point(u"fs-R"_s);
         QVERIFY(fs);
         QVERIFY(fs->mm.y > 0); // passenger side is +y
+        // The rough-in body: panels and parts to place on, all still [VERIFY] until surveyed.
+        QVERIFY(corvair->package.panels.size() >= 15);
+        QVERIFY(!corvair->package.parts.empty());
+        QCOMPARE(corvair->package.statusCounts().second, 0);
+        QVERIFY(corvair->package.source(u"rough-in"_s));
     }
 
     void vehicleTabShowsTheChosenPackage()

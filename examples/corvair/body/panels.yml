@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Body panels through survey (and underbody) point ids, for tools/body_survey/build_package.py.
+# Body panels through survey, estimate (and underbody) point ids, for tools/body_survey/build_package.py.
 # Each panel is a polygon in order around its edge; a panel is drawn once all its points exist.
 # A first shell for routing; add points and panels (wheel housings, cowl, tunnel cover) as needed.
 panels:
@@ -13,6 +13,8 @@ panels:
      points: [fc-floor-front-R, fc-top-front-R, fc-top-rear-R, fc-floor-rear-R]}
   - {id: dash-panel, name: Dash panel, group: Dash and cowl,
      points: [dash-bottom-L, dash-top-L, dash-top-R, dash-bottom-R]}
+  - {id: toe-board, name: Toe board, group: Cabin,
+     points: [dash-bottom-L, dash-bottom-R, cab-floor-front-R, cab-floor-front-L]}
   - {id: cab-floor-L, name: Cabin floor L, group: Cabin,
      points: [cab-floor-front-L, cab-tunnel-front-L, cab-tunnel-rear-L, cab-floor-rear-L]}
   - {id: cab-floor-R, name: Cabin floor R, group: Cabin,
@@ -25,6 +27,10 @@ panels:
      points: [cab-floor-front-L, cab-sill-front-L, cab-sill-rear-L, cab-floor-rear-L]}
   - {id: cab-sill-R, name: Rocker inner wall R, group: Cabin,
      points: [cab-sill-front-R, cab-floor-front-R, cab-floor-rear-R, cab-sill-rear-R]}
+  - {id: rear-seat-riser, name: Rear seat riser, group: Cabin,
+     points: [cab-floor-rear-L, cab-floor-rear-R, rs-riser-top-R, rs-riser-top-L]}
+  - {id: rear-seat-pan, name: Rear seat pan, group: Cabin,
+     points: [rs-riser-top-L, rs-riser-top-R, bh-bottom-R, bh-bottom-L]}
   - {id: bulkhead, name: Rear seat bulkhead (engine compartment front wall), group: Engine compartment,
      points: [bh-bottom-L, bh-top-L, bh-top-R, bh-bottom-R]}
   - {id: ec-side-L, name: Engine compartment side L, group: Engine compartment,
