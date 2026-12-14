@@ -10,6 +10,7 @@
 #include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "commands/HarnessCommands.h"
+#include "commands/UndoBatch.h"
 #include "model/Queries.h"
 #include "ui/ComponentDialog.h"
 #include "ui/Format.h"
@@ -83,6 +84,7 @@ const QColor kHarness(46, 158, 72);    // the new harness
 const QColor kHarnessNode(20, 100, 40);
 const QColor kCrossing(208, 48, 42);   // through a panel with no bulkhead or grommet
 const QColor kMount(230, 140, 20);     // a mount holding the loom to the body
+const QColor kPin(40, 150, 200);       // a route pin: the route passes here
 const QColor kComponent(0, 140, 150);  // a part being added
 const QColor kClash(214, 110, 40);     // a part being added that runs into another
 constexpr double kPickPx = 8;          // how near a click must be to a point or loom
@@ -650,8 +652,33 @@ void VehicleView::drawHarness(const vehicle::Package &package)
             m_renderer.point(toQt(v), selected ? highlight : kHarnessNode, 5);
     }
     for (const LayoutAccessory &a : h.accessories) {
-        if (a.kind == AccessoryKind::Mount && a.vehiclePos)
-            m_renderer.point(toQt(*a.vehiclePos), selection.accessories.contains(a.id) ? highlight : kMount, 10);
+        if (!a.vehiclePos || (a.kind != AccessoryKind::Mount && a.kind != AccessoryKind::Pin))
+            continue;
+        const bool selected = selection.accessories.contains(a.id) || a.id == m_handle.accessoryId;
+        m_renderer.point(toQt(*a.vehiclePos), selected ? highlight : a.kind == AccessoryKind::Mount ? kMount : kPin,
+                         a.kind == AccessoryKind::Mount ? 10 : 7);
+    }
+    if (m_handle.valid() && m_dragTo) {
+        // Where the dragged handle would go, and the taut run through the segment's stops.
+        if (const LayoutSegment *s = m_document->model()->find<LayoutSegment>(m_handle.segmentId)) {
+            if (const auto route = calc::segmentRoute3d(h, *s)) {
+                std::vector<std::pair<double, vehicle::Vec3>> stops{{0, route->front()},
+                                                                    {calc::polylineLengthMm(*route), route->back()}};
+                for (const LayoutAccessory &a : h.accessories) {
+                    if (a.segmentId != s->id || !a.vehiclePos || (a.kind != AccessoryKind::Mount && a.kind != AccessoryKind::Pin))
+                        continue;
+                    const double along = calc::distanceAlongRoute(*route, *a.vehiclePos);
+                    stops.push_back({along, a.id == m_handle.accessoryId ? *m_dragTo : *a.vehiclePos});
+                }
+                if (m_handle.accessoryId.isEmpty() && m_handle.pathIndex >= 0
+                    && m_handle.pathIndex < int(s->vehiclePath.size()))
+                    stops.push_back({calc::distanceAlongRoute(*route, s->vehiclePath[size_t(m_handle.pathIndex)]), *m_dragTo});
+                std::sort(stops.begin(), stops.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+                for (size_t i = 0; i + 1 < stops.size(); ++i)
+                    m_renderer.line(toQt(stops[i].second), toQt(stops[i + 1].second), highlight, 2);
+            }
+        }
+        m_renderer.point(toQt(*m_dragTo), highlight, 12);
     }
     for (const LayoutNode &n : h.layoutNodes) {
         if (!n.vehiclePos)
@@ -859,6 +886,142 @@ QString VehicleView::layoutNodeAt(const QPointF &pos) const
         }
     }
     return best;
+}
+
+VehicleView::RouteHandle VehicleView::routeHandleAt(const QPointF &pos) const
+{
+    const Harness &h = m_document->model()->harness();
+    const QSize size = canvasRect().size();
+    RouteHandle best;
+    double bestDistance = kPickPx;
+    auto consider = [&](const vehicle::Vec3 &at, const RouteHandle &handle) {
+        if (!keptByCut(toQt(at)))
+            return false;
+        const auto s = toScreen(toQt(at), size);
+        if (!s)
+            return false;
+        const double d = std::hypot(s->x() - pos.x(), s->y() - pos.y());
+        if (d > bestDistance)
+            return false;
+        bestDistance = d;
+        best = handle;
+        return true;
+    };
+    for (const LayoutAccessory &a : h.accessories) {
+        if (a.vehiclePos && (a.kind == AccessoryKind::Mount || a.kind == AccessoryKind::Pin))
+            consider(*a.vehiclePos, RouteHandle{a.id, a.segmentId, -1});
+    }
+    if (best.valid())
+        return best; // mounts and pins before the route points under them
+    for (const LayoutSegment &s : h.layoutSegments) {
+        if (!calc::segmentRoute3d(h, s))
+            continue;
+        for (size_t i = 0; i < s.vehiclePath.size(); ++i)
+            consider(s.vehiclePath[i], RouteHandle{{}, s.id, int(i)});
+    }
+    return best;
+}
+
+std::optional<vehicle::Vec3> VehicleView::dragTarget(const QPointF &pos) const
+{
+    const auto hit = hitAt(pos);
+    if (!hit || hit->site)
+        return std::nullopt;
+    const double standoff =
+        routeStandoffMm(m_document->model()->harness(), m_document->model()->library(), m_handle.segmentId);
+    return tidy(vehicle::Vec3{hit->at.x + hit->normal.x * standoff, hit->at.y + hit->normal.y * standoff,
+                              hit->at.z + hit->normal.z * standoff});
+}
+
+void VehicleView::dropRouteHandle()
+{
+    HarnessModel *model = m_document->model();
+    const Harness &h = model->harness();
+    const LayoutSegment *segment = model->find<LayoutSegment>(m_handle.segmentId);
+    if (!segment || !m_dragTo)
+        return;
+    const QString segmentId = segment->id;
+    const QString name = segmentName(*segment);
+    const vehicle::Package *p = package();
+    const double standoff = routeStandoffMm(h, model->library(), segmentId);
+    const QString panel = p ? calc::supportingPanel(*p, *m_dragTo, standoff, std::max(2.0, standoff / 2)) : QString();
+    double offset = 0;
+    if (const auto route = calc::segmentRoute3d(h, *segment)) {
+        const double routeLength = calc::polylineLengthMm(*route);
+        const double scale = routeLength > 0 ? calc::segmentLengthMm(h, *segment) / routeLength : 1;
+        offset = std::round(calc::distanceAlongRoute(*route, *m_dragTo) * scale * 10) / 10;
+    }
+    {
+        UndoBatch batch(m_document->undoStack(), tr("Arrange %1").arg(name));
+        if (!m_handle.accessoryId.isEmpty()) {
+            const LayoutAccessory *a = model->find<LayoutAccessory>(m_handle.accessoryId);
+            if (!a)
+                return;
+            LayoutAccessory moved = *a;
+            moved.vehiclePos = m_dragTo;
+            moved.panelId = panel;
+            moved.offsetMm = offset;
+            batch.push(std::make_unique<UpdateEntityCommand<LayoutAccessory>>(model, moved, QString()));
+        } else if (!segment->routeAuto) {
+            // A route placed by hand: the point just moves.
+            if (m_handle.pathIndex < 0 || m_handle.pathIndex >= int(segment->vehiclePath.size()))
+                return;
+            LayoutSegment moved = *segment;
+            moved.vehiclePath[size_t(m_handle.pathIndex)] = *m_dragTo;
+            batch.push(std::make_unique<UpdateEntityCommand<LayoutSegment>>(model, moved, QString()));
+        } else {
+            // A point of the router's route: the route is pinned where it was dropped.
+            LayoutAccessory pin;
+            pin.id = newId();
+            pin.kind = AccessoryKind::Pin;
+            pin.segmentId = segmentId;
+            pin.offsetMm = offset;
+            pin.vehiclePos = m_dragTo;
+            pin.panelId = panel;
+            batch.push(std::make_unique<AddEntityCommand<LayoutAccessory>>(model, pin, Placements{}, QString()));
+        }
+        const LayoutSegment *now = model->find<LayoutSegment>(segmentId);
+        if (p && now && (now->routeAuto || !m_handle.accessoryId.isEmpty()))
+            batch.push(autoRouteSegments(model, *p, {segmentId}));
+    }
+    if (const LayoutSegment *now = model->find<LayoutSegment>(segmentId)) {
+        if (const auto length = calc::segmentLength3dMm(model->harness(), *now))
+            emit statusMessage(tr("%1 settled through its mounts and pins: %2 in the vehicle.")
+                                   .arg(name, formatLength(*length, model->harness().info.units)));
+    }
+}
+
+void VehicleView::pushArranged(QUndoCommand *command)
+{
+    HarnessModel *model = m_document->model();
+    std::map<QString, std::optional<vehicle::Vec3>> before;
+    for (const LayoutNode &n : model->harness().layoutNodes)
+        before[n.id] = n.vehiclePos;
+    UndoBatch batch(m_document->undoStack(), command->text());
+    batch.push(std::unique_ptr<QUndoCommand>(command));
+    QSet<QString> moved;
+    for (const LayoutNode &n : model->harness().layoutNodes) {
+        const auto it = before.find(n.id);
+        if (it == before.end() || it->second != n.vehiclePos)
+            moved.insert(n.id);
+    }
+    if (package() && !moved.isEmpty())
+        batch.push(resettleAround(model, *package(), moved));
+}
+
+bool VehicleView::dragRouteHandle(const QPointF &from, const QPointF &to)
+{
+    m_handle = routeHandleAt(from);
+    if (!m_handle.valid())
+        return false;
+    m_dragTo = dragTarget(to);
+    const bool dropped = m_dragTo.has_value();
+    if (dropped)
+        dropRouteHandle();
+    m_handle = {};
+    m_dragTo.reset();
+    update();
+    return dropped;
 }
 
 QString VehicleView::layoutSegmentAt(const QPointF &pos) const
@@ -1075,7 +1238,7 @@ bool VehicleView::placeComponent(Component component, const QPointF &pos)
     Component placed = component;
     placed.up = hit->normal;
     placed.vehiclePos = tidy(calc::componentCenterOn(component.sizeMm, hit->at, hit->normal));
-    m_document->undoStack()->push(componentCommand(placed, tr("Place %1 in the vehicle").arg(component.name)));
+    pushArranged(componentCommand(placed, tr("Place %1 in the vehicle").arg(component.name)));
     QStringList connectors;
     for (const ComponentPort &port : component.ports) {
         if (const Connector *c = m_document->model()->find<Connector>(port.connectorId))
@@ -1107,7 +1270,9 @@ bool VehicleView::clickAt(const QPointF &pos)
         if (!m_selection)
             return false;
         Selection selection;
-        if (const QString node = layoutNodeAt(pos); !node.isEmpty())
+        if (const RouteHandle handle = routeHandleAt(pos); !handle.accessoryId.isEmpty())
+            selection.accessories.insert(handle.accessoryId);
+        else if (const QString node = layoutNodeAt(pos); !node.isEmpty())
             selection.layoutNodes.insert(node);
         else if (const QString segment = layoutSegmentAt(pos); !segment.isEmpty())
             selection.layoutSegments.insert(segment);
@@ -1146,8 +1311,12 @@ bool VehicleView::clickAt(const QPointF &pos)
             const double scale = routeLength > 0 ? calc::segmentLengthMm(h, *segment) / routeLength : 1;
             mount.offsetMm = std::round(calc::distanceAlongRoute(*route, at) * scale * 10) / 10;
         }
-        m_document->undoStack()->push(new AddEntityCommand<LayoutAccessory>(
-            model, mount, {}, tr("Add mount on %1").arg(segmentName(*segment))));
+        const QString segmentId = segment->id;
+        {
+            UndoBatch batch(m_document->undoStack(), tr("Add mount on %1").arg(segmentName(*segment)));
+            batch.push(std::make_unique<AddEntityCommand<LayoutAccessory>>(model, mount, Placements{}, QString()));
+            batch.push(resettleAround(model, *package(), {}, {segmentId}));
+        }
         emit statusMessage(tr("Mount fixed for %1; Along panels routes it through.").arg(segmentName(*segment)));
         return true;
     }
@@ -1174,8 +1343,7 @@ bool VehicleView::clickAt(const QPointF &pos)
         LayoutNode placed = *node;
         placed.vehiclePos = tidy(*at);
         const QString name = nodeName(*node);
-        m_document->undoStack()->push(
-            new UpdateEntityCommand<LayoutNode>(model, placed, tr("Place %1 in the vehicle").arg(name)));
+        pushArranged(new UpdateEntityCommand<LayoutNode>(model, placed, tr("Place %1 in the vehicle").arg(name)));
         emit statusMessage(tr("Placed %1 at x %2, y %3, z %4 mm.")
                                .arg(name)
                                .arg(placed.vehiclePos->x, 0, 'f', 0)
@@ -1200,6 +1368,7 @@ bool VehicleView::clickAt(const QPointF &pos)
     const auto route = calc::segmentRoute3d(h, *segment);
     const size_t index = route ? calc::routeInsertIndex(*route, *at) : routed.vehiclePath.size();
     routed.vehiclePath.insert(routed.vehiclePath.begin() + qsizetype(index), tidy(*at));
+    routed.routeAuto = false; // placed by hand: the router leaves it be
     const QString name = segmentName(*segment);
     m_document->undoStack()->push(new UpdateEntityCommand<LayoutSegment>(model, routed, tr("Route %1").arg(name)));
     if (const auto length = calc::segmentLength3dMm(model->harness(), routed))
@@ -1216,6 +1385,23 @@ bool VehicleView::clickAt(const QPointF &pos)
 void VehicleView::clearSelected()
 {
     HarnessModel *model = m_document->model();
+    // A selected mount or route pin: it goes, and the router's route settles without it.
+    if (m_selection && m_selection->selection().accessories.size() == 1) {
+        const LayoutAccessory *a = model->find<LayoutAccessory>(*m_selection->selection().accessories.begin());
+        if (a && (a->kind == AccessoryKind::Mount || a->kind == AccessoryKind::Pin)) {
+            const QString segmentId = a->segmentId;
+            const bool mount = a->kind == AccessoryKind::Mount;
+            {
+                UndoBatch batch(m_document->undoStack(), mount ? tr("Remove mount") : tr("Remove route pin"));
+                batch.push(std::make_unique<RemoveEntityCommand<LayoutAccessory>>(model, a->id, QString()));
+                if (package())
+                    batch.push(resettleAround(model, *package(), {}, {segmentId}));
+            }
+            m_selection->setSelection({});
+            emit statusMessage(mount ? tr("Removed the mount.") : tr("Removed the route pin."));
+            return;
+        }
+    }
     if (const Component *component = selectedComponent()) {
         if (!component->vehiclePos) {
             emit statusMessage(tr("%1 is not placed in the vehicle.").arg(component->name));
@@ -1251,9 +1437,17 @@ void VehicleView::clearSelected()
         LayoutSegment cleared = *segment;
         cleared.vehiclePath.clear();
         cleared.grommetPanels.clear();
+        cleared.routeAuto = false;
         const QString name = segmentName(*segment); // before the model changes
-        m_document->undoStack()->push(
-            new UpdateEntityCommand<LayoutSegment>(model, cleared, tr("Clear the vehicle route of %1").arg(name)));
+        UndoBatch batch(m_document->undoStack(), tr("Clear the vehicle route of %1").arg(name));
+        batch.push(std::make_unique<UpdateEntityCommand<LayoutSegment>>(model, cleared, QString()));
+        QStringList pins;
+        for (const LayoutAccessory &a : model->harness().accessories) {
+            if (a.kind == AccessoryKind::Pin && a.segmentId == cleared.id)
+                pins << a.id;
+        }
+        for (const QString &id : pins)
+            batch.push(std::make_unique<RemoveEntityCommand<LayoutAccessory>>(model, id, QString()));
         emit statusMessage(tr("Cleared the route and grommets of %1.").arg(name));
         return;
     }
@@ -1387,7 +1581,7 @@ void VehicleView::editComponent()
         edited.vehiclePos = tidy({edited.vehiclePos->x + axes[2].x * rise, edited.vehiclePos->y + axes[2].y * rise,
                                   edited.vehiclePos->z + axes[2].z * rise});
     }
-    m_document->undoStack()->push(componentCommand(edited, tr("Edit component %1").arg(edited.name)));
+    pushArranged(componentCommand(edited, tr("Edit component %1").arg(edited.name)));
 }
 
 void VehicleView::saveComponentPart(const ComponentPart &part)
@@ -1420,7 +1614,7 @@ void VehicleView::turnComponent()
     }
     Component turned = *component;
     turned.turnDeg = std::fmod(turned.turnDeg + 90, 360);
-    m_document->undoStack()->push(componentCommand(turned, tr("Turn %1").arg(turned.name)));
+    pushArranged(componentCommand(turned, tr("Turn %1").arg(turned.name)));
 }
 
 void VehicleView::removeComponent()
@@ -1714,6 +1908,10 @@ void VehicleView::mousePressEvent(QMouseEvent *event)
     m_pressPos = m_lastMouse;
     m_dragged = false;
     m_panning = event->button() != Qt::LeftButton || (event->modifiers() & Qt::ShiftModifier);
+    m_handle = {};
+    m_dragTo.reset();
+    if (m_tool == Tool::Select && !m_panning && canvasRect().contains(m_pressPos))
+        m_handle = routeHandleAt(QPointF(m_pressPos - canvasRect().topLeft()));
     event->accept();
 }
 
@@ -1724,6 +1922,12 @@ void VehicleView::mouseMoveEvent(QMouseEvent *event)
     if (!m_dragged && (event->position().toPoint() - m_pressPos).manhattanLength() <= 3)
         return; // a click, so far
     m_dragged = true;
+    if (m_handle.valid()) {
+        // Dragging a route handle over the body, not turning the view.
+        m_dragTo = dragTarget(QPointF(event->position().toPoint() - canvasRect().topLeft()));
+        update();
+        return;
+    }
     const QPoint d = event->position().toPoint() - m_lastMouse;
     m_lastMouse = event->position().toPoint();
     if (m_panning) {
@@ -1743,6 +1947,18 @@ void VehicleView::mouseMoveEvent(QMouseEvent *event)
 
 void VehicleView::mouseReleaseEvent(QMouseEvent *event)
 {
+    if (m_handle.valid() && m_dragged) {
+        if (m_dragTo)
+            dropRouteHandle();
+        m_handle = {};
+        m_dragTo.reset();
+        m_dragged = false;
+        m_panning = false;
+        update();
+        event->accept();
+        return;
+    }
+    m_handle = {};
     const bool click = !m_dragged && !m_panning && event->button() == Qt::LeftButton;
     const bool menu = !m_dragged && event->button() == Qt::RightButton;
     m_panning = false;

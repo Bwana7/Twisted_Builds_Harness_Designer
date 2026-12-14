@@ -566,11 +566,13 @@ double routeStandoffMm(const Harness &harness, const Library &library, const QSt
 
 namespace {
 
-std::vector<const LayoutAccessory *> mountsOn(const Harness &harness, const QString &segmentId)
+// Mounts (and, with `pins`, route pins) placed in the vehicle on a segment.
+std::vector<const LayoutAccessory *> mountsOn(const Harness &harness, const QString &segmentId, bool pins = false)
 {
     std::vector<const LayoutAccessory *> out;
     for (const LayoutAccessory &a : harness.accessories) {
-        if (a.kind == AccessoryKind::Mount && a.segmentId == segmentId && a.vehiclePos)
+        const bool kind = a.kind == AccessoryKind::Mount || (pins && a.kind == AccessoryKind::Pin);
+        if (kind && a.segmentId == segmentId && a.vehiclePos)
             out.push_back(&a);
     }
     return out;
@@ -601,7 +603,7 @@ std::unique_ptr<QUndoCommand> autoRouteSegments(HarnessModel *model, const vehic
             continue;
         }
         std::vector<std::pair<double, vehicle::Vec3>> vias;
-        for (const LayoutAccessory *m : mountsOn(h, s.id))
+        for (const LayoutAccessory *m : mountsOn(h, s.id, true))
             vias.push_back({calc::distanceAlongRoute(*current, *m->vehiclePos), *m->vehiclePos});
         std::sort(vias.begin(), vias.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
         std::vector<vehicle::Vec3> through;
@@ -618,14 +620,43 @@ std::unique_ptr<QUndoCommand> autoRouteSegments(HarnessModel *model, const vehic
             continue;
         }
         ++r.routed;
-        if (route.points == s.vehiclePath)
+        if (route.points == s.vehiclePath && s.routeAuto)
             continue;
         LayoutSegment updated = s;
         updated.vehiclePath = route.points;
+        updated.routeAuto = true;
         new UpdateEntityCommand<LayoutSegment>(model, updated, {}, macro.get());
         any = true;
+        // Mounts and pins keep their distance along the new route (for the form board).
+        std::vector<vehicle::Vec3> whole{current->front()};
+        whole.insert(whole.end(), route.points.begin(), route.points.end());
+        whole.push_back(current->back());
+        const double routeLength = calc::polylineLengthMm(whole);
+        const double counted = s.lengthLocked ? s.lengthMm : routeLength;
+        const double scale = routeLength > 0 ? counted / routeLength : 1;
+        for (const LayoutAccessory *m : mountsOn(h, s.id, true)) {
+            const double along = std::round(calc::distanceAlongRoute(whole, *m->vehiclePos) * scale * 10) / 10;
+            if (std::abs(along - m->offsetMm) < 0.5)
+                continue;
+            LayoutAccessory moved = *m;
+            moved.offsetMm = along;
+            new UpdateEntityCommand<LayoutAccessory>(model, moved, {}, macro.get());
+        }
     }
     return any ? std::move(macro) : nullptr;
+}
+
+std::unique_ptr<QUndoCommand> resettleAround(HarnessModel *model, const vehicle::Package &package,
+                                             const QSet<QString> &nodeIds, const QSet<QString> &segmentIds)
+{
+    QSet<QString> chosen;
+    for (const LayoutSegment &s : model->harness().layoutSegments) {
+        if (s.routeAuto && (segmentIds.contains(s.id) || nodeIds.contains(s.nodeA) || nodeIds.contains(s.nodeB)))
+            chosen.insert(s.id);
+    }
+    if (chosen.isEmpty())
+        return nullptr;
+    return autoRouteSegments(model, package, chosen);
 }
 
 std::unique_ptr<QUndoCommand> suggestMounts(HarnessModel *model, const vehicle::Package &package,

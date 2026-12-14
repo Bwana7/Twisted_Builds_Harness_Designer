@@ -293,6 +293,10 @@ more wires end on it.
   (`vehiclePath`), unless `lengthLocked` is `true` (optional, written only when `true`):
   `lengthMm` was measured on the car and stands. Older versions ignore `lengthLocked` and
   always use `lengthMm`.
+- `routeAuto` (optional, written only when `true`): `vehiclePath` was made by the panel router
+  (Along panels). It is routed again when an end, a mount or a route pin of the segment
+  moves in the vehicle. Without it the route points were placed by hand and stay where they
+  are. Older versions keep the key unread.
 - `sleevingCoverage`: only `full` in schema 1.
 - `addOnSleeving` (optional, default `false`, written only when `true`): on a segment that
   carries only factory wires, the sleeving is added by this build (e.g. over a cut and splice
@@ -311,13 +315,15 @@ more wires end on it.
 - `accessories` (schema 3): things fitted along the loom and counted in the BOM. `kind`:
   `label` (an identification label; `text` is what is printed on it, `coverSleevingId` +
   `coverLengthMm` an optional protective cover such as clear heat shrink, counted in the
-  sleeving totals), `tie` (zip tie / strain relief; no cover) or `mount` (a clip, clamp or tie
-  mount holding the loom to the body). Each sits on `segmentId`, `offsetMm` from the
+  sleeving totals), `tie` (zip tie / strain relief; no cover), `mount` (a clip, clamp or tie
+  mount holding the loom to the body) or `pin` (no part: a point in the vehicle the
+  segment's route must pass through, made by dragging the route; not drawn on the layout
+  and not counted in the BOM). Each sits on `segmentId`, `offsetMm` from the
   segment's `nodeA` along its length. `partNumber`, `notes` free text. The segment must
-  exist. Mounts may add `vehicle` (`[x, y, z]` in millimeters: where the mount is fixed in
+  exist. Mounts and pins may add `vehicle` (`[x, y, z]` in millimeters: where it is fixed in
   the vehicle; the segment's route passes through it) and `panel` (the vehicle package panel
   id it fixes to), both optional and written only when set. Older versions refuse a file
-  with a `mount` (unknown `kind` value); files without mounts open there as before.
+  with a `mount` or `pin` (unknown `kind` value); files without them open there as before.
 
 ## `schematic.json`
 

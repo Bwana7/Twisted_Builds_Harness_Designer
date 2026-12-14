@@ -302,6 +302,8 @@ Bom buildBom(const Harness &harness, const Library &library)
         parts.add(PartCategory::Splice, s.partNumber, {}, s.label);
     }
     for (const LayoutAccessory &a : harness.accessories) {
+        if (a.kind == AccessoryKind::Pin)
+            continue; // a route pin is no part
         const PartCategory category = a.kind == AccessoryKind::Label ? PartCategory::Label
                                       : a.kind == AccessoryKind::Mount ? PartCategory::Mount
                                                                       : PartCategory::Tie;

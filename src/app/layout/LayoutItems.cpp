@@ -950,6 +950,8 @@ QRectF LayoutAccessoryItem::boundingRect() const
 
 QPainterPath LayoutAccessoryItem::shape() const
 {
+    if (m_accessory.kind == AccessoryKind::Pin)
+        return {};
     QPainterPath path;
     path.setFillRule(Qt::WindingFill);
     path.addPolygon(bandPolygon(kBandHalfLength + 2, 5));
@@ -961,6 +963,8 @@ QPainterPath LayoutAccessoryItem::shape() const
 
 void LayoutAccessoryItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, QWidget *)
 {
+    if (m_accessory.kind == AccessoryKind::Pin)
+        return; // a route pin lives in the vehicle view only
     const QPalette pal = paletteOf(this);
     const QColor text = pal.color(QPalette::Text);
     const QColor base = pal.color(QPalette::Base);

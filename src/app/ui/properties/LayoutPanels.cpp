@@ -424,6 +424,7 @@ AccessoryPanel::AccessoryPanel(Document *document, QWidget *parent)
     m_kind->addItem(tr("Label"), int(AccessoryKind::Label));
     m_kind->addItem(tr("Zip tie / strain relief"), int(AccessoryKind::Tie));
     m_kind->addItem(tr("Mount (clip, clamp, tie mount)"), int(AccessoryKind::Mount));
+    m_kind->addItem(tr("Route pin (vehicle view)"), int(AccessoryKind::Pin));
     m_kind->setAccessibleName(tr("Accessory kind"));
     m_text->setAccessibleName(tr("Label text"));
     m_text->setPlaceholderText(tr("what is printed, e.g. ECU or a logo"));

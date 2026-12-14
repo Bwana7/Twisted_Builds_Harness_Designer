@@ -372,6 +372,87 @@ private slots:
         QCOMPARE(calc::segmentLengthSource(doc.model()->harness(), locked), calc::LengthSource::Measured);
     }
 
+    void dragsRouteHandlesAndTheRouteSettles()
+    {
+        // The demo cabin: a loom from the firewall's cabin face down to the floor, routed along
+        // the panels. Dragging one of its route points pins the route there; dragging the pin
+        // moves it; moving an end resettles the route; removing the pin lets it go.
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.resize(1000, 700);
+        editor.show();
+        editor.showVehicle(true);
+        VehicleView *view = editor.vehicleView();
+        Harness h;
+        for (const QString &id : {u"a"_s, u"b"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            h.connectors.push_back(c);
+        }
+        h.layoutNodes = {LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"a"_s, QPointF(0, 0), {}, {}, vehicle::Vec3{1030, -500, 800}},
+                         LayoutNode{u"n2"_s, LayoutNodeType::Connector, u"b"_s, QPointF(500, 0), {}, {}, vehicle::Vec3{2500, 300, 270}}};
+        LayoutSegment seg;
+        seg.id = u"s1"_s;
+        seg.nodeA = u"n1"_s;
+        seg.nodeB = u"n2"_s;
+        h.layoutSegments = {seg};
+        h.info.vehiclePackage = u"demo-body"_s;
+        doc.model()->reset(h);
+        view->setPreset(VehicleView::Preset::Top);
+        view->fit();
+        view->routeAlongPanels();
+        const LayoutSegment *s1 = doc.model()->find<LayoutSegment>(u"s1"_s);
+        QVERIFY(s1->routeAuto && s1->vehiclePath.size() >= 2);
+        const int steps = doc.undoStack()->count();
+        auto pins = [&] {
+            std::vector<LayoutAccessory> out;
+            for (const LayoutAccessory &a : doc.model()->harness().accessories)
+                if (a.kind == AccessoryKind::Pin)
+                    out.push_back(a);
+            return out;
+        };
+        auto throughPin = [&] {
+            const LayoutSegment *s = doc.model()->find<LayoutSegment>(u"s1"_s);
+            const vehicle::Vec3 at = *pins().front().vehiclePos;
+            return std::any_of(s->vehiclePath.begin(), s->vehiclePath.end(), [&](const vehicle::Vec3 &q) { return near(q, at, 0.01); });
+        };
+        // A router point dragged onto the floor near the LH rocker becomes a pin there.
+        const vehicle::Vec3 point = s1->vehiclePath[1];
+        QVERIFY(view->dragRouteHandle(*view->toCanvas(point), *view->toCanvas({2000, -700, 250})));
+        QCOMPARE(pins().size(), size_t(1));
+        QVERIFY2(near(*pins().front().vehiclePos, {2000, -700, 250 + 6}, 30),
+                 qPrintable(u"%1 %2 %3"_s.arg(pins().front().vehiclePos->x).arg(pins().front().vehiclePos->y).arg(pins().front().vehiclePos->z)));
+        QVERIFY(throughPin());
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 0);
+        QCOMPARE(doc.undoStack()->count(), steps + 1);
+        // The pin itself drags (no second pin), and the route follows it.
+        QVERIFY(view->dragRouteHandle(*view->toCanvas(*pins().front().vehiclePos), *view->toCanvas({2400, -700, 250})));
+        QCOMPARE(pins().size(), size_t(1));
+        QVERIFY(pins().front().vehiclePos->x > 2300);
+        QVERIFY(throughPin());
+        // Moving an end in the vehicle settles the route again, still through the pin: one step.
+        const int before = doc.undoStack()->count();
+        Selection select;
+        select.connectors = {u"b"_s};
+        selection.setSelection(select);
+        view->setTool(VehicleView::Tool::Place);
+        QVERIFY(view->clickAt(*view->toCanvas({3000, 500, 250})));
+        QCOMPARE(doc.undoStack()->count(), before + 1);
+        QVERIFY(throughPin());
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 0);
+        // Clearing the selected pin removes it, and the route lets go.
+        select = {};
+        select.accessories = {pins().front().id};
+        selection.setSelection(select);
+        view->clearSelected();
+        QVERIFY(pins().empty());
+        QVERIFY(doc.model()->find<LayoutSegment>(u"s1"_s)->routeAuto);
+        doc.undoStack()->undo();
+        QCOMPARE(pins().size(), size_t(1));
+    }
+
     void placeRouteAndMeasureInTheVehicle()
     {
         // The demo body (made-up geometry): front compartment floor z = 450 (x 150-1000),

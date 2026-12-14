@@ -347,6 +347,9 @@ struct LayoutSegment {
     // routed in the vehicle. Otherwise a routed segment's length is its route's
     // (calc::segmentLengthMm).
     bool lengthLocked = false;
+    // vehiclePath is the router's (EditOps::autoRouteSegments): it settles again when an end,
+    // a mount or a pin moves. False: the points were placed by hand and stay.
+    bool routeAuto = false;
 
     bool operator==(const LayoutSegment &) const = default;
 };
@@ -359,7 +362,9 @@ enum class NoteCanvas { Schematic, Layout };
 // optional protective cover such as clear heat shrink), a tie / strain relief, or a mount
 // that holds the loom to the body (clip, clamp, tie mount). It sits on a layout segment,
 // `offsetMm` from the segment's nodeA along its length (calc::segmentLengthMm).
-enum class AccessoryKind { Label, Tie, Mount };
+// A pin is no part: a point in the vehicle the segment's route must pass through, set by
+// dragging the route (drawn and counted nowhere else).
+enum class AccessoryKind { Label, Tie, Mount, Pin };
 
 struct LayoutAccessory {
     QString id;
@@ -372,8 +377,8 @@ struct LayoutAccessory {
     double coverLengthMm = 0.0;
     QString notes;
     QJsonObject extra;
-    // Mounts: where it is fixed in the vehicle (the segment's route passes through it) and the
-    // body panel it is fixed to. Unset = not placed in the vehicle.
+    // Mounts and pins: where it is fixed in the vehicle (the segment's route passes through it)
+    // and the body panel it is fixed to. Unset = not placed in the vehicle.
     std::optional<vehicle::Vec3> vehiclePos;
     QString panelId;
 

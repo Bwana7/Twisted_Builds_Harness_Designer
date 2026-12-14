@@ -47,7 +47,8 @@ struct EnumName
 
 constexpr EnumName<AccessoryKind> kAccessoryKinds[] = {{AccessoryKind::Label, "label"},
                                                        {AccessoryKind::Tie, "tie"},
-                                                       {AccessoryKind::Mount, "mount"}};
+                                                       {AccessoryKind::Mount, "mount"},
+                                                       {AccessoryKind::Pin, "pin"}};
 constexpr EnumName<PinPartKind> kPinPartKinds[] = {{PinPartKind::Terminal, "terminal"},
                                                    {PinPartKind::Seal, "seal"},
                                                    {PinPartKind::Plug, "plug"}};
@@ -461,6 +462,7 @@ LayoutSegment readLayoutSegment(ObjectReader r)
     s.nodeB = r.id("nodeB");
     s.lengthMm = r.number("lengthMm", 0.0);
     s.lengthLocked = r.boolean("lengthLocked", false);
+    s.routeAuto = r.boolean("routeAuto", false);
     s.label = r.string("label");
     s.sleevingId = r.string("sleevingId");
     s.sleevingCoverage = r.enumValue("sleevingCoverage", kSleevingCoverages, SleevingCoverage::Full);
@@ -1064,6 +1066,10 @@ QJsonObject writeLayoutSegment(const LayoutSegment &s)
         o[u"lengthLocked"] = true;
     else
         o.remove(u"lengthLocked");
+    if (s.routeAuto)
+        o[u"routeAuto"] = true;
+    else
+        o.remove(u"routeAuto");
     o[u"label"] = s.label;
     o[u"sleevingId"] = s.sleevingId;
     o[u"sleevingCoverage"] = enumToString(kSleevingCoverages, s.sleevingCoverage);

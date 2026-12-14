@@ -149,10 +149,16 @@ struct AutoRouteReport
     QStringList problems; // segments the router could not route, and why
 };
 // Routes segments (`segmentIds`, empty = all) along the body panels between their placed ends,
-// through the mounts on them in route order, and through the panels they are marked to go
-// through by a grommet. Their route points are replaced. One undo step; null if nothing changes.
+// through the mounts and route pins on them in route order, and through the panels they are
+// marked to go through by a grommet. Their route points are replaced and become the router's
+// (LayoutSegment::routeAuto). One undo step; null if nothing changes.
 std::unique_ptr<QUndoCommand> autoRouteSegments(HarnessModel *model, const vehicle::Package &package,
                                                 const QSet<QString> &segmentIds, AutoRouteReport *report = nullptr);
+
+// Settles again the router's routes (routeAuto) of segments that end at `nodeIds` or are in
+// `segmentIds`, after an end, a mount or a pin moved. Null if none changes.
+std::unique_ptr<QUndoCommand> resettleAround(HarnessModel *model, const vehicle::Package &package,
+                                             const QSet<QString> &nodeIds, const QSet<QString> &segmentIds = {});
 
 struct MountReport
 {

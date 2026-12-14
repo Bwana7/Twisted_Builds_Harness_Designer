@@ -119,6 +119,11 @@ public:
     void saveComponentPart(const tbh::ComponentPart &part);
     // The right-click menu for what is at `pos` (it is selected first). The caller owns it.
     QMenu *contextMenuFor(const QPointF &pos);
+    // Drags the route handle at `from` (a mount, a route pin or a route point, in canvas
+    // coordinates) over the body to `to`, as the Select tool does with the mouse: the handle
+    // moves there and the segment's route settles through it. False if nothing to drag is at
+    // `from` or no body is at `to`.
+    bool dragRouteHandle(const QPointF &from, const QPointF &to);
 
 signals:
     // After the harness names another package, or the packages are reloaded; null = none.
@@ -184,6 +189,26 @@ private:
     QString segmentName(const LayoutSegment &segment) const;
     void drawHarness(const vehicle::Package &package);
     void labelHarness(QPainter &painter);
+    // A handle on a route that can be dragged over the body: a mount or route pin, or a route
+    // point of the segment (LayoutSegment::vehiclePath).
+    struct RouteHandle
+    {
+        QString accessoryId; // a mount or pin
+        QString segmentId;
+        int pathIndex = -1;  // a route point, when no accessory
+        bool valid() const { return !segmentId.isEmpty(); }
+    };
+    RouteHandle routeHandleAt(const QPointF &pos) const;
+    // Where the dragged handle lands for a mouse at `pos`: on the body, held off by the
+    // segment's standoff.
+    std::optional<vehicle::Vec3> dragTarget(const QPointF &pos) const;
+    // Drops m_handle at m_dragTo: a mount or pin moves there, a router route point becomes a
+    // pin there, a hand-placed route point just moves; the router's route settles again. One
+    // undo step.
+    void dropRouteHandle();
+    // Pushes `command` and, in the same undo step, settles again the router's routes of the
+    // segments whose ends it moved (EditOps::resettleAround).
+    void pushArranged(QUndoCommand *command);
 
     Document *m_document;
     SelectionModel *m_selection;
@@ -218,6 +243,8 @@ private:
     QPoint m_pressPos;
     bool m_panning = false;
     bool m_dragged = false;
+    RouteHandle m_handle;                  // pressed on with the Select tool
+    std::optional<vehicle::Vec3> m_dragTo; // where it is being dragged to
 };
 
 } // namespace tbh::app
