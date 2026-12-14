@@ -475,25 +475,25 @@
    "id": "fc-floor-rear-L",
    "name": "Front compartment side wall: bottom rear corner L",
    "mm": [
-    875.9,
-    -602.2,
+    853.1,
+    -600.5,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC (at the vertical firewall; on the side wall plane)"
+   "note": "Rough-in estimate, within 2.5 in: FC (at the firewall; on the side wall plane)"
   },
   {
    "id": "fc-floor-rear-R",
    "name": "Front compartment side wall: bottom rear corner L",
    "mm": [
-    875.9,
-    602.2,
+    853.1,
+    600.5,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC (at the vertical firewall; on the side wall plane)"
+   "note": "Rough-in estimate, within 2.5 in: FC (at the firewall; on the side wall plane)"
   },
   {
    "id": "fc-step-bottom-L",
@@ -545,75 +545,75 @@
   },
   {
    "id": "fc-raised-rear-L",
-   "name": "Raised floor: rear corner at the dash panel L",
+   "name": "Raised floor: rear corner at the vertical firewall L",
    "mm": [
-    875.9,
+    853.1,
     -381.0,
     571.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (top of the vertical firewall)"
+   "note": "Rough-in estimate, within 2 in: FC (against the vertical firewall)"
   },
   {
    "id": "fc-raised-rear-R",
-   "name": "Raised floor: rear corner at the dash panel L",
+   "name": "Raised floor: rear corner at the vertical firewall L",
    "mm": [
-    875.9,
+    853.1,
     381.0,
     571.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (top of the vertical firewall)"
+   "note": "Rough-in estimate, within 2 in: FC (against the vertical firewall)"
   },
   {
    "id": "dash-bottom-L",
-   "name": "Dash panel: top of the toe board where the firewall turns vertical L",
+   "name": "Dash panel: toe board to vertical firewall joint L",
    "mm": [
-    875.9,
+    853.1,
     -609.6,
-    342.9
+    530.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: TAPE: vertical firewall 15 in ahead of the instrument panel lower edge; toe board angles up for a bit (Aaron), height estimated"
+   "note": "Rough-in estimate, within 1.5 in: TAPE (Aaron): joint about 10 in ahead of the door opening front edge and 13 in above the floor; toe board well above 45 deg"
   },
   {
    "id": "dash-bottom-R",
-   "name": "Dash panel: top of the toe board where the firewall turns vertical L",
+   "name": "Dash panel: toe board to vertical firewall joint L",
    "mm": [
-    875.9,
+    853.1,
     609.6,
-    342.9
+    530.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: TAPE: vertical firewall 15 in ahead of the instrument panel lower edge; toe board angles up for a bit (Aaron), height estimated"
+   "note": "Rough-in estimate, within 1.5 in: TAPE (Aaron): joint about 10 in ahead of the door opening front edge and 13 in above the floor; toe board well above 45 deg"
   },
   {
    "id": "dash-mid-L",
-   "name": "Dash panel: top of the vertical section at the raised floor (rear edge of the tank) L",
+   "name": "Dash panel: top of the vertical firewall L",
    "mm": [
-    875.9,
+    853.1,
     -609.6,
-    571.5
+    711.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: Aaron: firewall rises vertically along the rear edge of the fuel tank; FC raised floor height"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the fuel tank; top height estimated from FC (master cylinder on the wall)"
   },
   {
    "id": "dash-mid-R",
-   "name": "Dash panel: top of the vertical section at the raised floor (rear edge of the tank) L",
+   "name": "Dash panel: top of the vertical firewall L",
    "mm": [
-    875.9,
+    853.1,
     609.6,
-    571.5
+    711.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: Aaron: firewall rises vertically along the rear edge of the fuel tank; FC raised floor height"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the fuel tank; top height estimated from FC (master cylinder on the wall)"
   },
   {
    "id": "dash-top-L",
@@ -643,31 +643,31 @@
    "id": "ip-lower-L",
    "name": "Instrument panel lower edge L",
    "mm": [
-    1256.9,
+    1234.1,
     -660.4,
     606.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
+   "note": "Rough-in estimate, within 1.5 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
   },
   {
    "id": "ip-lower-R",
    "name": "Instrument panel lower edge L",
    "mm": [
-    1256.9,
+    1234.1,
     660.4,
     606.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
+   "note": "Rough-in estimate, within 1.5 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
   },
   {
    "id": "ip-top-L",
    "name": "Instrument panel top L",
    "mm": [
-    1196.0,
+    1170.6,
     -660.4,
     911.2
    ],
@@ -679,7 +679,7 @@
    "id": "ip-top-R",
    "name": "Instrument panel top L",
    "mm": [
-    1196.0,
+    1170.6,
     660.4,
     911.2
    ],
@@ -793,7 +793,7 @@
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB: carpeted center hump carrying the heater outlet"
+   "note": "Rough-in estimate, within 1 in: Aaron: hump 12 in wide"
   },
   {
    "id": "cab-tunnel-front-R",
@@ -805,7 +805,7 @@
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB: carpeted center hump carrying the heater outlet"
+   "note": "Rough-in estimate, within 1 in: Aaron: hump 12 in wide"
   },
   {
    "id": "cab-tunnel-rear-L",
@@ -817,7 +817,7 @@
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB"
+   "note": "Rough-in estimate, within 1 in: Aaron"
   },
   {
    "id": "cab-tunnel-rear-R",
@@ -829,7 +829,7 @@
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB"
+   "note": "Rough-in estimate, within 1 in: Aaron"
   },
   {
    "id": "cab-tunnel-top-front",
@@ -837,11 +837,11 @@
    "mm": [
     1030.9,
     0.0,
-    264.2
+    225.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB: about 2 1/2 in high"
+   "note": "Rough-in estimate, within 1 in: Aaron: about 1 in tall and 12 in wide, the height of the seat mount risers"
   },
   {
    "id": "cab-tunnel-top-rear",
@@ -849,11 +849,11 @@
    "mm": [
     2383.4,
     0.0,
-    264.2
+    225.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: CAB"
+   "note": "Rough-in estimate, within 1 in: Aaron"
   },
   {
    "id": "rs-riser-top-L",
@@ -1418,7 +1418,7 @@
     495.3
    ],
    "size": [
-    660.4,
+    558.8,
     304.8,
     381.0
    ],
@@ -1435,7 +1435,7 @@
     495.3
    ],
    "size": [
-    660.4,
+    558.8,
     304.8,
     381.0
    ],
@@ -1447,7 +1447,7 @@
    "name": "Fuel tank",
    "group": "Front compartment",
    "center": [
-    688.0,
+    675.3,
     0.0,
     457.2
    ],
@@ -1464,7 +1464,7 @@
    "name": "Windshield wiper motor",
    "group": "Front compartment",
    "center": [
-    827.7,
+    789.6,
     393.7,
     711.2
    ],
