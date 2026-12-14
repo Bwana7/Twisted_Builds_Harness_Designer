@@ -16,8 +16,11 @@ panels:
   - {id: fc-side-R, name: Front compartment side R, group: Front compartment,
      points: [fc-floor-front-R, fc-top-front-R, fc-top-rear-R, fc-floor-rear-R]}
   # Dash
-  - {id: dash-panel, name: Dash panel (firewall), group: Dash and cowl,
-     points: [dash-bottom-L, dash-top-L, dash-top-R, dash-bottom-R]}
+  # Firewall: vertical along the rear edge of the tank, then the upper dash up to the cowl.
+  - {id: dash-lower, name: Firewall (vertical, behind the tank), group: Dash and cowl,
+     points: [dash-bottom-L, dash-mid-L, dash-mid-R, dash-bottom-R]}
+  - {id: dash-upper, name: Dash panel above the tank, group: Dash and cowl,
+     points: [dash-mid-L, dash-top-L, dash-top-R, dash-mid-R]}
   - {id: instrument-panel, name: Instrument panel face, group: Dash and cowl,
      points: [ip-lower-L, ip-lower-R, ip-top-R, ip-top-L]}
   # Cabin

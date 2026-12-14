@@ -475,25 +475,25 @@
    "id": "fc-floor-rear-L",
    "name": "Front compartment side wall: bottom rear corner L",
    "mm": [
-    840.4,
-    -599.4,
+    875.9,
+    -602.2,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC"
+   "note": "Rough-in estimate, within 2.5 in: FC (at the vertical firewall; on the side wall plane)"
   },
   {
    "id": "fc-floor-rear-R",
    "name": "Front compartment side wall: bottom rear corner L",
    "mm": [
-    840.4,
-    599.4,
+    875.9,
+    602.2,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC"
+   "note": "Rough-in estimate, within 2.5 in: FC (at the vertical firewall; on the side wall plane)"
   },
   {
    "id": "fc-step-bottom-L",
@@ -547,49 +547,73 @@
    "id": "fc-raised-rear-L",
    "name": "Raised floor: rear corner at the dash panel L",
    "mm": [
-    876.4,
+    875.9,
     -381.0,
     571.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (on the dash panel plane)"
+   "note": "Rough-in estimate, within 2 in: FC (top of the vertical firewall)"
   },
   {
    "id": "fc-raised-rear-R",
    "name": "Raised floor: rear corner at the dash panel L",
    "mm": [
-    876.4,
+    875.9,
     381.0,
     571.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (on the dash panel plane)"
+   "note": "Rough-in estimate, within 2 in: FC (top of the vertical firewall)"
   },
   {
    "id": "dash-bottom-L",
-   "name": "Dash panel: bottom outboard corner (top of the toe board) L",
+   "name": "Dash panel: top of the toe board where the firewall turns vertical L",
    "mm": [
-    840.4,
+    875.9,
     -609.6,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: TAPE: firewall 15 in ahead of the instrument panel lower edge; CAB toe board"
+   "note": "Rough-in estimate, within 2.5 in: TAPE: vertical firewall 15 in ahead of the instrument panel lower edge; toe board angles up for a bit (Aaron), height estimated"
   },
   {
    "id": "dash-bottom-R",
-   "name": "Dash panel: bottom outboard corner (top of the toe board) L",
+   "name": "Dash panel: top of the toe board where the firewall turns vertical L",
    "mm": [
-    840.4,
+    875.9,
     609.6,
     342.9
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: TAPE: firewall 15 in ahead of the instrument panel lower edge; CAB toe board"
+   "note": "Rough-in estimate, within 2.5 in: TAPE: vertical firewall 15 in ahead of the instrument panel lower edge; toe board angles up for a bit (Aaron), height estimated"
+  },
+  {
+   "id": "dash-mid-L",
+   "name": "Dash panel: top of the vertical section at the raised floor (rear edge of the tank) L",
+   "mm": [
+    875.9,
+    -609.6,
+    571.5
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 2.5 in: Aaron: firewall rises vertically along the rear edge of the fuel tank; FC raised floor height"
+  },
+  {
+   "id": "dash-mid-R",
+   "name": "Dash panel: top of the vertical section at the raised floor (rear edge of the tank) L",
+   "mm": [
+    875.9,
+    609.6,
+    571.5
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 2.5 in: Aaron: firewall rises vertically along the rear edge of the fuel tank; FC raised floor height"
   },
   {
    "id": "dash-top-L",
@@ -619,25 +643,25 @@
    "id": "ip-lower-L",
    "name": "Instrument panel lower edge L",
    "mm": [
-    1254.4,
+    1256.9,
     -660.4,
     606.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the firewall"
+   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
   },
   {
    "id": "ip-lower-R",
    "name": "Instrument panel lower edge L",
    "mm": [
-    1254.4,
+    1256.9,
     660.4,
     606.4
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the firewall"
+   "note": "Rough-in estimate, within 2 in: TAPE: 16 in above the floor, 15 in behind the vertical firewall"
   },
   {
    "id": "ip-top-L",
@@ -1128,14 +1152,27 @@
    "source": "rough-in"
   },
   {
-   "id": "dash-panel",
-   "name": "Dash panel (firewall)",
+   "id": "dash-lower",
+   "name": "Firewall (vertical",
    "group": "Dash and cowl",
    "points": [
     "dash-bottom-L",
+    "dash-mid-L",
+    "dash-mid-R",
+    "dash-bottom-R"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "dash-upper",
+   "name": "Dash panel above the tank",
+   "group": "Dash and cowl",
+   "points": [
+    "dash-mid-L",
     "dash-top-L",
     "dash-top-R",
-    "dash-bottom-R"
+    "dash-mid-R"
    ],
    "status": "verify",
    "source": "rough-in"
