@@ -53,9 +53,10 @@ Library withSeedConnectorParts(const Library &library)
 // 3: component parts. 4: Eaton 31S-002-0 and its 32006 output connectors. 5: MS3 ports
 // placed from the MS3X hardware manual's photos. 6: Eaton RTMR 15305-5-2-4 and Metri-Pack 280
 // tangless terminals, seals and plug. 7: the 1965 Corvair factory electrical parts kept on
-// Aaron's car and a BCI Group 24 battery (examples/corvair/factory_parts.yml).
+// Aaron's car and a BCI Group 24 battery (examples/corvair/factory_parts.yml). 8: the Corvair
+// EFI build's aftermarket and fabricated parts (examples/corvair/aftermarket_parts.yml).
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 7;
+constexpr int kSeedRevision = 8;
 
 } // namespace
 

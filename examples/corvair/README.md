@@ -18,6 +18,7 @@ Pinouts marked [VERIFY] are triangulated from published sources, not checked aga
 | `design.yml` | System voltage, insulation rating, fuel pressure, fuse in each relay output |
 | `reference_notes.yml` | Status line, open items and sources for the reference page |
 | `factory_parts.yml` | Factory electrical parts kept on the car (shop manual wiring, sizes estimated); `tools/library/merge_parts.py` writes them into the seed parts library |
+| `aftermarket_parts.yml` | Aftermarket and fabricated parts for the EFI build, NA and turbo phase (build sheet, MS3X guide, harness design; sizes estimated); merged the same way |
 | `build.sh` | Renders diagrams, builds and validates the `.tbh`, runs the design checks, writes the reference page |
 | `build/` | Generated, not in git: SVG/HTML/TSV per sheet, `corvair_efi_P1.tbh`, `checks.json`, `reference/` |
 

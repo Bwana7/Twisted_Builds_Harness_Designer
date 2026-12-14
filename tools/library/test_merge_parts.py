@@ -12,6 +12,7 @@ import merge_parts as mp
 ROOT = Path(__file__).resolve().parents[2]
 SEED = ROOT / "resources" / "default-library"
 FACTORY = ROOT / "examples" / "corvair" / "factory_parts.yml"
+AFTERMARKET = ROOT / "examples" / "corvair" / "aftermarket_parts.yml"
 
 
 def copy_seed(tmp_path):
@@ -21,12 +22,38 @@ def copy_seed(tmp_path):
     return lib, hist
 
 
-def test_shipped_seed_matches_the_factory_list(tmp_path):
-    """factory_parts.yml and library.json agree: someone edited one without the other otherwise."""
+@pytest.mark.parametrize("parts", [FACTORY, AFTERMARKET], ids=lambda p: p.stem)
+def test_shipped_seed_matches_the_part_list(tmp_path, parts):
+    """The part lists and library.json agree: someone edited one without the other otherwise."""
     lib, hist = copy_seed(tmp_path)
-    mp.main([str(FACTORY), "--library", str(lib), "--history", str(hist)])
+    mp.main([str(parts), "--library", str(lib), "--history", str(hist)])
     assert lib.read_text() == (SEED / "library.json").read_text()
     assert hist.read_text() == (SEED / "seed-history.json").read_text()
+
+
+def test_aftermarket_parts_cite_the_build_and_flag_unchosen_parts():
+    seed = json.loads((SEED / "library.json").read_text())
+    parts = {p["partNumber"]: p for p in seed["componentParts"]}
+    spec = yaml.safe_load(AFTERMARKET.read_text())
+    note = spec["defaults"]["estimate_note"]
+    numbers = [e["partNumber"] for e in spec["parts"]]
+    # Nothing already in the seed from another list, and no maker numbers made up: only the
+    # confirmed injector and the build sheet's chosen pump carry one.
+    factory = {e["partNumber"] for e in yaml.safe_load(FACTORY.read_text())["parts"]}
+    assert not factory & set(numbers)
+    assert not {"MS3 V3.57 + MS3X", "31S-002-0", "15305-5-2-4"} & set(numbers)
+    assert [n for n in numbers if not n.startswith("Corvair EFI")] == ["0 280 155 890", "GSS342G3"]
+    for entry in spec["parts"]:
+        part = parts[entry["partNumber"]]
+        assert note in part["source"], part["partNumber"]  # every size is an estimate
+        assert part["ports"] and part.get("mountingNotes"), part["partNumber"]
+        assert any(s in part["source"] for s in ("Build sheet", "Harness design", "Aaron")), part["partNumber"]
+        if "(not chosen)" in part["partNumber"]:
+            assert part["manufacturer"] == "Not chosen yet", part["partNumber"]
+    assert sum(n.startswith("Corvair EFI turbo: ") for n in numbers) == 6
+    coil = parts["Corvair EFI: smart coil, GM LS family (donor)"]
+    assert "D +12 V" in coil["ports"][0]["notes"] and "Sources differ on B" in coil["ports"][0]["notes"]
+    assert parts["GSS342G3"]["size"][:2] == [39, 39]
 
 
 def test_factory_parts_are_estimates_with_sources_except_documented_sizes():

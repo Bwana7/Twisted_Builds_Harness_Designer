@@ -614,6 +614,28 @@ private slots:
         QCOMPARE(battery->ports.size(), size_t(2));
         QVERIFY(seed.componentPart(u"Corvair 65 factory: horn"_s));
         QVERIFY(seed.componentPart(u"Corvair 65 factory: windshield wiper motor, single speed"_s));
+        // The EFI build's aftermarket parts: estimates with the build as their source; unchosen
+        // parts say so, and only the confirmed injector and the chosen pump carry a maker number.
+        int efi = 0;
+        for (const ComponentPart &p : seed.componentParts) {
+            if (!p.partNumber.startsWith(u"Corvair EFI"_s))
+                continue;
+            ++efi;
+            QVERIFY2(p.source.contains(u"estimated"_s), qPrintable(p.partNumber));
+            QVERIFY2(!p.ports.empty() && !p.mountingNotes.isEmpty(), qPrintable(p.partNumber));
+            if (p.partNumber.contains(u"(not chosen)"_s))
+                QCOMPARE(p.manufacturer, u"Not chosen yet"_s);
+        }
+        QCOMPARE(efi, 26);
+        const ComponentPart *injector = seed.componentPart(u"0 280 155 890"_s);
+        QVERIFY(injector && injector->manufacturer == u"Bosch"_s);
+        const ComponentPart *pump = seed.componentPart(u"GSS342G3"_s);
+        QVERIFY(pump);
+        QCOMPARE(pump->sizeMm.x, 39.0);
+        const ComponentPart *tbs = seed.componentPart(u"Corvair EFI: Triumph 955i throttle body set (3)"_s);
+        QVERIFY(tbs);
+        QCOMPARE(tbs->ports.size(), size_t(3));
+        QCOMPARE(tbs->ports.back().kind, PortKind::Vacuum);
         const ComponentPart *eaton = seed.componentPart(u"31S-002-0"_s);
         QVERIFY(eaton);
         QCOMPARE(eaton->ports.size(), size_t(5));
