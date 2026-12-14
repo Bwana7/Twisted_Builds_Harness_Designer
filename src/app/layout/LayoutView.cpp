@@ -590,7 +590,7 @@ void LayoutView::mouseReleaseEvent(QMouseEvent *event)
             m_document->undoStack()->push(new UpdateEntityCommand<LayoutAccessory>(
                 model, updated, updated.kind == AccessoryKind::Label ? tr("Move label") : tr("Move tie")));
         else
-            m_scene->previewAccessory(id, LayoutScene::accessoryParameter(*current, *segment));
+            m_scene->previewAccessory(id, LayoutScene::accessoryParameter(m_document->model()->harness(), *current, *segment));
         return;
     }
     if (!m_bendSegment.isEmpty() && event->button() == Qt::LeftButton) {

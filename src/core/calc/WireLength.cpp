@@ -2,6 +2,7 @@
 #include "calc/WireLength.h"
 
 #include "calc/Bundle.h"
+#include "calc/VehicleRoute.h"
 #include "calc/PartFit.h"
 #include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
@@ -76,7 +77,7 @@ LayoutGraph::LayoutGraph(const Harness &harness)
         m_adjacency[s.nodeA].push_back({s.id, s.nodeB});
         m_adjacency[s.nodeB].push_back({s.id, s.nodeA});
         m_segmentNodes.insert(s.id, {s.nodeA, s.nodeB});
-        m_lengths.insert(s.id, s.lengthMm);
+        m_lengths.insert(s.id, calc::segmentLengthMm(harness, s));
     }
     for (const Cable &c : harness.cables) {
         if (!c.twisted && !c.shielded())
@@ -826,6 +827,23 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
                                 Problem::Severity::Error});
         }
     }
+    if (const auto spacing = harness.settings.maxSupportSpacingMm) {
+        const Units units = harness.info.units;
+        const auto text = [&](double mm) {
+            return QStringLiteral("%1 %2").arg(QString::number(mmToUnits(mm, units), 'f', 1), unitsSymbol(units));
+        };
+        for (const LayoutSegment &s : harness.layoutSegments) {
+            const auto longest = longestUnsupportedRunMm(harness, s);
+            if (!longest || *longest <= *spacing + 0.5)
+                continue;
+            const QString name = s.label.isEmpty() ? Tr::tr("(unlabeled)") : s.label;
+            problems.push_back({Problem::Kind::SupportSpacing, s.id,
+                                Tr::tr("Layout segment %1 runs %2 between supports in the vehicle, over the %3 "
+                                       "limit: add a mount (the Vehicle view can suggest them).")
+                                    .arg(name, text(*longest), text(*spacing)),
+                                Problem::Severity::Warning});
+        }
+    }
     QHash<QString, int> circuitUses;
     for (const Wire &w : harness.wires) {
         const QString id = w.circuitId.trimmed();
@@ -836,7 +854,7 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
         }
     }
     for (const LayoutSegment &s : harness.layoutSegments) {
-        if (s.lengthMm <= 0) {
+        if (calc::segmentLengthMm(harness, s) <= 0) {
             const QString name = s.label.isEmpty() ? Tr::tr("(unlabeled)") : s.label;
             problems.push_back({Problem::Kind::SegmentWithoutLength, s.id,
                                 Tr::tr("Layout segment %1 has no length.").arg(name)});

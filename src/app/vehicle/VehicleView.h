@@ -56,8 +56,9 @@ public:
     };
     enum class Section { None, Across, Lengthwise, Height }; // planes normal to x, y, z
     // What a click does: select a layout point or segment; place the selected point; add a
-    // route point to the selected segment. Dragging turns the view with every tool.
-    enum class Tool { Select, Place, Route };
+    // route point to the selected segment; fix a mount for the selected segment to the body
+    // where clicked. Dragging turns the view with every tool.
+    enum class Tool { Select, Place, Route, Mount };
     // How far a placed point stands off the surface clicked, toward the camera: about a
     // loom's radius plus its clip. A drawing default, not a vehicle dimension.
     static constexpr double kStandoffMm = 10;
@@ -102,6 +103,12 @@ public:
     void markGrommet(const QString &segmentId, const QString &panelId);
     // Sets each routed segment's length (the selected ones, else all) to its route's length.
     void lengthsFromRoutes();
+    // Routes the selected segments (else all placed ones) along the body panels, through
+    // their mounts (EditOps::autoRouteSegments).
+    void routeAlongPanels();
+    // Adds mounts on the selected routed segments (else all) at no more than the harness's
+    // maximum support spacing (EditOps::suggestMounts).
+    void suggestMounts();
     // Components: add (dialog), edit the selected one (dialog), turn it 90 degrees where it
     // mounts, remove it (its connectors stay where they are).
     void addComponent();

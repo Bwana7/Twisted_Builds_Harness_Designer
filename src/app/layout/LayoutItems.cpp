@@ -684,6 +684,14 @@ void LayoutSegmentItem::setEnds(const QPointF &a, const QPointF &b)
     m_b = b;
 }
 
+void LayoutSegmentItem::setHasLength(bool hasLength)
+{
+    if (hasLength == m_hasLength)
+        return;
+    m_hasLength = hasLength;
+    update();
+}
+
 void LayoutSegmentItem::setCaption(const QString &lengthText, const QString &detailText)
 {
     if (lengthText == m_lengthText && detailText == m_detailText)
@@ -755,7 +763,7 @@ void LayoutSegmentItem::paint(QPainter *painter, const QStyleOptionGraphicsItem 
     const QColor text = pal.color(QPalette::Text);
     const QColor base = pal.color(QPalette::Base);
     const QColor warning(0xd6, 0x27, 0x28);
-    const bool noLength = m_segment.lengthMm <= 0;
+    const bool noLength = !m_hasLength;
     const qreal width = lineWidth();
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setBrush(Qt::NoBrush);
@@ -955,6 +963,16 @@ void LayoutAccessoryItem::paint(QPainter *painter, const QStyleOptionGraphicsIte
         painter->drawPolygon(bandPolygon(kBandHalfLength + 2, 5));
         if (!m_tag.isNull())
             painter->drawRect(m_tag.adjusted(-2, -2, 2, 2));
+    }
+    if (m_accessory.kind == AccessoryKind::Mount) {
+        // A mount: a band around the bundle with a foot out to one side, where it fixes to the body.
+        const QColor mount(230, 140, 20);
+        painter->setPen(QPen(text, 1));
+        painter->setBrush(mount);
+        painter->drawPolygon(bandPolygon(2, 3));
+        const QPointF across = QPointF(-m_tangent.y(), m_tangent.x()) * (m_lineWidth / 2 + 6);
+        painter->drawRect(QRectF(across - QPointF(3, 3), QSizeF(6, 6)));
+        return;
     }
     if (m_accessory.kind == AccessoryKind::Tie) {
         // A zip tie: a thin dark band with its head on one side.

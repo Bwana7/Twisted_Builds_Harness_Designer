@@ -74,6 +74,8 @@ QString categoryName(bom::PartCategory c)
         return QCoreApplication::translate("tbh::app::BomView", "Label");
     case bom::PartCategory::Tie:
         return QCoreApplication::translate("tbh::app::BomView", "Tie / strain relief");
+    case bom::PartCategory::Mount:
+        return QCoreApplication::translate("tbh::app::BomView", "Mount (clip, clamp)");
     }
     return {};
 }

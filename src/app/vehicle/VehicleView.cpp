@@ -4,8 +4,10 @@
 #include "Document.h"
 #include "LibraryStore.h"
 #include "SelectionModel.h"
+#include "calc/PanelRouter.h"
 #include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
+#include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "commands/HarnessCommands.h"
 #include "model/Queries.h"
@@ -13,6 +15,7 @@
 #include "ui/Format.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -79,6 +82,7 @@ const QColor kPoint(30, 30, 30);
 const QColor kHarness(46, 158, 72);    // the new harness
 const QColor kHarnessNode(20, 100, 40);
 const QColor kCrossing(208, 48, 42);   // through a panel with no bulkhead or grommet
+const QColor kMount(230, 140, 20);     // a mount holding the loom to the body
 const QColor kComponent(0, 140, 150);  // a part being added
 const QColor kClash(214, 110, 40);     // a part being added that runs into another
 constexpr double kPickPx = 8;          // how near a click must be to a point or loom
@@ -196,6 +200,9 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     harnessBar->addWidget(toolButton(tr("Route"), Tool::Route,
                                      tr("Click to add a point the selected segment runs through; it goes where it "
                                         "adds the least length.")));
+    harnessBar->addWidget(toolButton(tr("Mount"), Tool::Mount,
+                                     tr("Click on a body panel to fix a mount (clip, clamp, tie mount) for the selected "
+                                        "segment there. Along panels routes the segment through its mounts.")));
     m_tools->button(int(Tool::Select))->setChecked(true);
     connect(m_tools, &QButtonGroup::idClicked, this, [this](int id) { setTool(Tool(id)); });
     auto commandButton = [this](const QString &text, const QString &tip, void (VehicleView::*slot)()) {
@@ -227,10 +234,15 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
                                         tr("Mark a grommet wherever the selected segment goes through a body panel "
                                            "(for a bulkhead instead, use Arrange > Insert Bulkhead)."),
                                         &VehicleView::markGrommets));
-    harnessBar->addWidget(commandButton(tr("Lengths from routes"),
-                                        tr("Set the length of each routed segment (the selected ones, else all) to "
-                                           "the length of its route in the vehicle."),
-                                        &VehicleView::lengthsFromRoutes));
+    harnessBar->addWidget(commandButton(tr("Along panels"),
+                                        tr("Route the selected segments (else every placed one) along the body panels "
+                                           "between their ends, through their mounts and grommets. A routed segment's "
+                                           "length is its route's unless a measured length is locked on it."),
+                                        &VehicleView::routeAlongPanels));
+    harnessBar->addWidget(commandButton(tr("Suggest mounts"),
+                                        tr("Add mounts on the selected routed segments (else all) so no run between "
+                                           "supports is longer than the harness's maximum support spacing."),
+                                        &VehicleView::suggestMounts));
     harnessBar->addStretch();
     auto *listToggle = new QToolButton(m_harnessBar);
     listToggle->setText(tr("List"));
@@ -636,6 +648,10 @@ void VehicleView::drawHarness(const vehicle::Package &package)
             m_renderer.line(toQt((*route)[i]), toQt((*route)[i + 1]), selected ? highlight : kHarness, selected ? 6 : 4);
         for (const vehicle::Vec3 &v : s.vehiclePath)
             m_renderer.point(toQt(v), selected ? highlight : kHarnessNode, 5);
+    }
+    for (const LayoutAccessory &a : h.accessories) {
+        if (a.kind == AccessoryKind::Mount && a.vehiclePos)
+            m_renderer.point(toQt(*a.vehiclePos), selection.accessories.contains(a.id) ? highlight : kMount, 10);
     }
     for (const LayoutNode &n : h.layoutNodes) {
         if (!n.vehiclePos)
@@ -1105,6 +1121,36 @@ bool VehicleView::clickAt(const QPointF &pos)
         return false;
     }
     QString why;
+    if (m_tool == Tool::Mount) {
+        const LayoutSegment *segment = selectedSegment(&why);
+        if (!segment) {
+            emit statusMessage(why);
+            return false;
+        }
+        const auto hit = hitAt(pos);
+        if (!hit || hit->site) {
+            emit statusMessage(tr("Click on a body panel to fix a mount for %1 there.").arg(segmentName(*segment)));
+            return false;
+        }
+        const double standoff = routeStandoffMm(h, model->library(), segment->id);
+        const vehicle::Vec3 at{hit->at.x + hit->normal.x * standoff, hit->at.y + hit->normal.y * standoff,
+                               hit->at.z + hit->normal.z * standoff};
+        LayoutAccessory mount;
+        mount.id = newId();
+        mount.kind = AccessoryKind::Mount;
+        mount.segmentId = segment->id;
+        mount.vehiclePos = tidy(at);
+        mount.panelId = calc::supportingPanel(*package(), at, standoff, std::max(2.0, standoff / 2));
+        if (const auto route = calc::segmentRoute3d(h, *segment)) {
+            const double routeLength = calc::polylineLengthMm(*route);
+            const double scale = routeLength > 0 ? calc::segmentLengthMm(h, *segment) / routeLength : 1;
+            mount.offsetMm = std::round(calc::distanceAlongRoute(*route, at) * scale * 10) / 10;
+        }
+        m_document->undoStack()->push(new AddEntityCommand<LayoutAccessory>(
+            model, mount, {}, tr("Add mount on %1").arg(segmentName(*segment))));
+        emit statusMessage(tr("Mount fixed for %1; Along panels routes it through.").arg(segmentName(*segment)));
+        return true;
+    }
     if (m_tool == Tool::Place) {
         if (const Component *component = selectedComponent())
             return placeComponent(*component, pos);
@@ -1567,6 +1613,54 @@ void VehicleView::selectKey(const QString &key)
             s.freeEnds = {n->refId};
     }
     m_selection->setSelection(s);
+}
+
+void VehicleView::routeAlongPanels()
+{
+    const vehicle::Package *p = package();
+    if (!p) {
+        emit statusMessage(tr("Choose the vehicle first."));
+        return;
+    }
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    AutoRouteReport report;
+    auto command = autoRouteSegments(m_document->model(), *p,
+                                     m_selection ? m_selection->selection().layoutSegments : QSet<QString>{}, &report);
+    QApplication::restoreOverrideCursor();
+    if (command)
+        m_document->undoStack()->push(command.release());
+    QString text = report.routed ? tr("Routed %n segment(s) along the panels.", nullptr, report.routed)
+                                 : tr("No segment was routed.");
+    if (report.unplaced)
+        text += QLatin1Char(' ') + tr("%n segment(s) need both ends placed first.", nullptr, report.unplaced);
+    if (!report.problems.isEmpty())
+        text += QLatin1Char(' ') + report.problems.join(QLatin1Char(' '));
+    emit statusMessage(text);
+}
+
+void VehicleView::suggestMounts()
+{
+    const vehicle::Package *p = package();
+    if (!p) {
+        emit statusMessage(tr("Choose the vehicle first."));
+        return;
+    }
+    const auto spacing = m_document->model()->harness().settings.maxSupportSpacingMm;
+    if (!spacing) {
+        emit statusMessage(tr("Set the maximum spacing between supports in the harness settings first."));
+        return;
+    }
+    MountReport report;
+    auto command = tbh::app::suggestMounts(m_document->model(), *p,
+                                           m_selection ? m_selection->selection().layoutSegments : QSet<QString>{},
+                                           *spacing, &report);
+    if (command)
+        m_document->undoStack()->push(command.release());
+    QString text = report.added ? tr("Added %n mount(s).", nullptr, report.added)
+                                : tr("Every routed segment is supported within the spacing.");
+    if (!report.unsupported.isEmpty())
+        text += QLatin1Char(' ') + tr("Nothing to fix a mount to on part of: %1.").arg(report.unsupported.join(u", "_s));
+    emit statusMessage(text);
 }
 
 void VehicleView::lengthsFromRoutes()

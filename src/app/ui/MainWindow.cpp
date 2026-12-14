@@ -402,6 +402,7 @@ void MainWindow::createDocks()
                     }
                 }
                 const bool inVehicle = kind == calc::Problem::Kind::PanelCrossing
+                                       || kind == calc::Problem::Kind::SupportSpacing
                                        || kind == calc::Problem::Kind::ComponentClash
                                        || kind == calc::Problem::Kind::ComponentConnector;
                 const bool inLayout = inVehicle || kind == calc::Problem::Kind::SegmentWithoutLength

@@ -15,6 +15,9 @@
 
 units: in
 
+# Longest run between supports (clips, clamps, tie mounts) in the vehicle: Aaron, 2026-12-13.
+max_support_spacing: 18
+
 # zone: engine applies 33 CFR 183.425 note 1 (engine-space derating) to wires routed through it.
 branches:
   B_BATT:      {x: -800, y: 0,    zone: front}

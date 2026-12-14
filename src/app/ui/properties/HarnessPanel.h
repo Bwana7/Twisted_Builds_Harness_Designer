@@ -47,6 +47,7 @@ private:
     QDoubleSpinBox *m_twistTakeUp;
     QLineEdit *m_rounding;
     QLineEdit *m_maxUntwisted;
+    QLineEdit *m_maxSupportSpacing;
     QDoubleSpinBox *m_wasteWire;
     QDoubleSpinBox *m_wasteSleeving;
     QDoubleSpinBox *m_packing;

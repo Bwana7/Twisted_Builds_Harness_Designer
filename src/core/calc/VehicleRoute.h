@@ -20,6 +20,15 @@ std::optional<std::vector<vehicle::Vec3>> segmentRoute3d(const Harness &harness,
 std::optional<double> segmentLength3dMm(const Harness &harness, const LayoutSegment &segment);
 double polylineLengthMm(const std::vector<vehicle::Vec3> &points);
 
+// Where a segment's length comes from: a length measured on the car and locked
+// (LayoutSegment::lengthLocked), its route in the vehicle (both ends placed), or the entered
+// value (a drawing estimate or 0).
+enum class LengthSource { Entered, Route, Measured };
+LengthSource segmentLengthSource(const Harness &harness, const LayoutSegment &segment);
+// The length the segment counts as everywhere lengths are used: locked, else routed, else
+// entered.
+double segmentLengthMm(const Harness &harness, const LayoutSegment &segment);
+
 // The point `alongMm` along a route (clamped to its ends), and how many of the route's
 // points come before it: route[0..before-1] are on the start side.
 struct RouteCut
@@ -28,6 +37,11 @@ struct RouteCut
     size_t before = 1;
 };
 RouteCut cutRoute(const std::vector<vehicle::Vec3> &route, double alongMm);
+// How far along the route (from its start) the point of the route nearest `p` is.
+double distanceAlongRoute(const std::vector<vehicle::Vec3> &route, const vehicle::Vec3 &p);
+// The longest run between supports on a segment's route: its two ends and the mounts on it
+// placed in the vehicle (LayoutAccessory, kind Mount). Nullopt unless the segment is routed.
+std::optional<double> longestUnsupportedRunMm(const Harness &harness, const LayoutSegment &segment);
 // Where in a segment's route points (LayoutSegment::vehiclePath, 0..size) a new point `p`
 // adds the least length, given the whole route (node A, the points, node B).
 size_t routeInsertIndex(const std::vector<vehicle::Vec3> &route, const vehicle::Vec3 &p);

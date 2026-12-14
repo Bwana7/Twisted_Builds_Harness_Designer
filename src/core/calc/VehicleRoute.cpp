@@ -106,6 +106,22 @@ std::optional<double> segmentLength3dMm(const Harness &harness, const LayoutSegm
     return polylineLengthMm(*route);
 }
 
+LengthSource segmentLengthSource(const Harness &harness, const LayoutSegment &segment)
+{
+    if (segment.lengthLocked)
+        return LengthSource::Measured;
+    return segmentRoute3d(harness, segment) ? LengthSource::Route : LengthSource::Entered;
+}
+
+double segmentLengthMm(const Harness &harness, const LayoutSegment &segment)
+{
+    if (!segment.lengthLocked) {
+        if (const auto routed = segmentLength3dMm(harness, segment))
+            return *routed;
+    }
+    return segment.lengthMm;
+}
+
 Vec3 panelNormal(const vehicle::Package &package, const vehicle::Panel &panel)
 {
     const std::vector<Vec3> poly = corners(package, panel);
@@ -152,6 +168,42 @@ std::optional<double> rayToPanel(const vehicle::Package &package, const vehicle:
     if (!inside(poly, n, origin + direction * t))
         return std::nullopt;
     return t;
+}
+
+double distanceAlongRoute(const std::vector<Vec3> &route, const Vec3 &p)
+{
+    double best = std::numeric_limits<double>::infinity(), bestAlong = 0, along = 0;
+    for (size_t i = 0; i + 1 < route.size(); ++i) {
+        const Vec3 d = route[i + 1] - route[i];
+        const double l2 = dot(d, d);
+        const double t = l2 > 0 ? std::clamp(dot(p - route[i], d) / l2, 0.0, 1.0) : 0.0;
+        const Vec3 q = route[i] + d * t;
+        const double gap = length(p - q);
+        const double l = std::sqrt(l2);
+        if (gap < best) {
+            best = gap;
+            bestAlong = along + l * t;
+        }
+        along += l;
+    }
+    return bestAlong;
+}
+
+std::optional<double> longestUnsupportedRunMm(const Harness &harness, const LayoutSegment &segment)
+{
+    const auto route = segmentRoute3d(harness, segment);
+    if (!route)
+        return std::nullopt;
+    std::vector<double> supports{0, polylineLengthMm(*route)};
+    for (const LayoutAccessory &a : harness.accessories) {
+        if (a.kind == AccessoryKind::Mount && a.segmentId == segment.id && a.vehiclePos)
+            supports.push_back(distanceAlongRoute(*route, *a.vehiclePos));
+    }
+    std::sort(supports.begin(), supports.end());
+    double longest = 0;
+    for (size_t i = 0; i + 1 < supports.size(); ++i)
+        longest = std::max(longest, supports[i + 1] - supports[i]);
+    return longest;
 }
 
 RouteCut cutRoute(const std::vector<Vec3> &route, double alongMm)

@@ -117,6 +117,36 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
                                              const BulkheadPlacement &placement,
                                              QSet<QString> *newConnectorIds = nullptr);
 
+// ---- Routing in the vehicle (calc/PanelRouter.h) --------------------------------------
+
+// How far the router holds a segment's bundle center off the panels: half its bundle
+// diameter plus 3 mm of clearance, and no less than 6 mm.
+double routeStandoffMm(const Harness &harness, const Library &library, const QString &segmentId);
+
+struct AutoRouteReport
+{
+    int routed = 0;    // segments given a route along the panels
+    int unplaced = 0;  // segments skipped: an end not placed in the vehicle
+    QStringList problems; // segments the router could not route, and why
+};
+// Routes segments (`segmentIds`, empty = all) along the body panels between their placed ends,
+// through the mounts on them in route order, and through the panels they are marked to go
+// through by a grommet. Their route points are replaced. One undo step; null if nothing changes.
+std::unique_ptr<QUndoCommand> autoRouteSegments(HarnessModel *model, const vehicle::Package &package,
+                                                const QSet<QString> &segmentIds, AutoRouteReport *report = nullptr);
+
+struct MountReport
+{
+    int added = 0;
+    QStringList unsupported; // segments with a stretch over the limit and nothing to fix a mount to
+};
+// Adds mounts on routed segments (`segmentIds`, empty = all) so that no run between supports is
+// longer than `maxSpacingMm` (mounts already there count). Each new mount sits on the route,
+// against a panel, with its distance along the segment. One undo step; null if none is added.
+std::unique_ptr<QUndoCommand> suggestMounts(HarnessModel *model, const vehicle::Package &package,
+                                            const QSet<QString> &segmentIds, double maxSpacingMm,
+                                            MountReport *report = nullptr);
+
 // Applies several wire updates as one undo step.
 std::unique_ptr<QUndoCommand> updateWires(HarnessModel *model, const std::vector<Wire> &wires,
                                           const QString &text);

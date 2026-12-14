@@ -27,6 +27,7 @@ Harness sampleHarness()
     h.settings.stripAllowanceMm = {{EndType::Pin, 6.0}, {EndType::RingTerminal, 8.5}};
     h.settings.lengthRoundingIncrementMm = 5.0;
     h.settings.maxUntwistedMm = 50.0;
+    h.settings.maxSupportSpacingMm = 457.2;
     h.createdAt = QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5, 678), QTimeZone::UTC);
 
     Connector ecu;
@@ -121,6 +122,7 @@ Harness sampleHarness()
         LayoutSegment{u"seg3"_s, u"n2"_s, u"n4"_s, 75.0, {}, {}, SleevingCoverage::Full, QPointF(0.5, -0.25), {}},
     };
     h.layoutSegments[1].addOnSleeving = true;
+    h.layoutSegments[0].lengthLocked = true;
     LayoutAccessory label;
     label.id = u"acc1"_s;
     label.segmentId = u"seg1"_s;
@@ -134,7 +136,15 @@ Harness sampleHarness()
     tie.kind = AccessoryKind::Tie;
     tie.segmentId = u"seg3"_s;
     tie.notes = u"at the branch"_s;
-    h.accessories = {label, tie};
+    LayoutAccessory mount;
+    mount.id = u"acc3"_s;
+    mount.kind = AccessoryKind::Mount;
+    mount.segmentId = u"seg3"_s;
+    mount.offsetMm = 120;
+    mount.partNumber = u"P-clamp 3/8"_s;
+    mount.vehiclePos = vehicle::Vec3{1200, -450, 260};
+    mount.panelId = u"floor"_s;
+    h.accessories = {label, tie, mount};
     // Layout notes first: files list layout.json notes before schematic.json notes.
     h.notes = {Note{u"note1"_s, NoteCanvas::Layout, u"Signal is blue, not yellow"_s, QPointF(-40, 120.5), {}},
                Note{u"note2"_s, NoteCanvas::Schematic, u"Check ECU pinout rev B"_s, QPointF(500, -80), {}}};

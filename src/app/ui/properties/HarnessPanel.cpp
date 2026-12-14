@@ -36,6 +36,7 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     , m_twistTakeUp(new QDoubleSpinBox(this))
     , m_rounding(new QLineEdit(this))
     , m_maxUntwisted(new QLineEdit(this))
+    , m_maxSupportSpacing(new QLineEdit(this))
     , m_wasteWire(new QDoubleSpinBox(this))
     , m_wasteSleeving(new QDoubleSpinBox(this))
     , m_packing(new QDoubleSpinBox(this))
@@ -86,6 +87,12 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     m_maxUntwisted->setToolTip(tr("How far the wires of a twisted or shielded cable may run untwisted past the "
                                   "breakout at each end. Take it from your build standard or the device "
                                   "maker. Empty = not checked; the Problems panel says so."));
+    lengthsForm->addRow(tr("Max spacing between supports:"), lengthRow(m_maxSupportSpacing));
+    m_maxSupportSpacing->setAccessibleName(tr("Max spacing between supports"));
+    m_maxSupportSpacing->setPlaceholderText(tr("not set"));
+    m_maxSupportSpacing->setToolTip(tr("Longest run a loom may take in the vehicle between supports (mounts, and "
+                                       "the connectors at its ends). The Vehicle view suggests mounts no further "
+                                       "apart. Take it from your build standard. Empty = not checked."));
 
     auto *allowances = new QGroupBox(tr("End allowances (strip, terminal, slack)"), this);
     auto *allowanceForm = new QFormLayout(allowances);
@@ -167,6 +174,7 @@ HarnessPanel::HarnessPanel(Document *document, QWidget *parent)
     m_description->onCommit = [this] { commitInfo(); };
     connect(m_rounding, &QLineEdit::editingFinished, this, &HarnessPanel::commitSettings);
     connect(m_maxUntwisted, &QLineEdit::editingFinished, this, &HarnessPanel::commitSettings);
+    connect(m_maxSupportSpacing, &QLineEdit::editingFinished, this, &HarnessPanel::commitSettings);
     for (QDoubleSpinBox *spin : {m_serviceLoop, m_twistTakeUp, m_wasteWire, m_wasteSleeving, m_packing, m_sleevingMargin})
         connect(spin, &QDoubleSpinBox::valueChanged, this, &HarnessPanel::commitSettings);
 
@@ -198,6 +206,8 @@ void HarnessPanel::refresh()
     m_twistTakeUp->setValue(s.twistTakeUpPercent);
     m_rounding->setText(formatLength(s.lengthRoundingIncrementMm, info.units, false));
     m_maxUntwisted->setText(s.maxUntwistedMm ? formatLength(*s.maxUntwistedMm, info.units, false) : QString());
+    m_maxSupportSpacing->setText(s.maxSupportSpacingMm ? formatLength(*s.maxSupportSpacingMm, info.units, false)
+                                                       : QString());
     m_wasteWire->setValue(s.wasteFactorWirePercent);
     m_wasteSleeving->setValue(s.wasteFactorSleevingPercent);
     m_packing->setValue(s.packingFactor);
@@ -258,6 +268,16 @@ void HarnessPanel::commitSettings()
             return;
         }
         s.maxUntwistedMm = *limit > 0 ? limit : std::nullopt;
+    }
+    if (m_maxSupportSpacing->text().trimmed().isEmpty()) {
+        s.maxSupportSpacingMm.reset();
+    } else {
+        const auto limit = readLength(m_maxSupportSpacing, current.maxSupportSpacingMm.value_or(0.0));
+        if (!limit) {
+            refresh();
+            return;
+        }
+        s.maxSupportSpacingMm = *limit > 0 ? limit : std::nullopt;
     }
     for (const auto &[type, edit] : m_allowances) {
         const auto it = current.stripAllowanceMm.find(type);

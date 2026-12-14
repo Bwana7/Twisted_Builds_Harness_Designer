@@ -19,6 +19,7 @@ add_library(tbh_core STATIC
     calc/WireRuns.h calc/WireRuns.cpp
     calc/VehicleRoute.h calc/VehicleRoute.cpp
     calc/VehicleFit.h calc/VehicleFit.cpp
+    calc/PanelRouter.h calc/PanelRouter.cpp
     io/FileFormat.h
     io/HarnessJson.h io/HarnessJson.cpp
     io/Migrations.h io/Migrations.cpp

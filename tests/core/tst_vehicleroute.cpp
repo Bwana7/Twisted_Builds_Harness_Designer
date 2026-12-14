@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "SampleHarness.h"
+#include "calc/PanelRouter.h"
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "model/Library.h"
@@ -55,6 +56,27 @@ Harness twoPoints()
     return h;
 }
 
+// The route with its ends, and how many of its runs go through a panel not in `pass`.
+int crossingsOf(const vehicle::Package &p, const std::vector<Vec3> &route, const QStringList &pass = {})
+{
+    int n = 0;
+    for (size_t i = 0; i + 1 < route.size(); ++i) {
+        for (const vehicle::Panel &panel : p.panels) {
+            if (!pass.contains(panel.id) && runThroughPanel(p, panel, route[i], route[i + 1]))
+                ++n;
+        }
+    }
+    return n;
+}
+
+std::vector<Vec3> whole(const Vec3 &a, const PanelRoute &r, const Vec3 &b)
+{
+    std::vector<Vec3> out{a};
+    out.insert(out.end(), r.points.begin(), r.points.end());
+    out.push_back(b);
+    return out;
+}
+
 } // namespace
 
 class TestVehicleRoute : public QObject
@@ -62,6 +84,73 @@ class TestVehicleRoute : public QObject
     Q_OBJECT
 
 private slots:
+    void routesAlongPanelsInTheCabin()
+    {
+        // From the cabin side of the firewall, high up, to the floor further back: the route
+        // runs down the firewall and along the floor, around the demo's fuse panel, not
+        // through the air.
+        const vehicle::Package p = demoBody();
+        PanelRouteOptions o;
+        o.standoffMm = 10;
+        o.gridMm = 40;
+        Harness h;
+        o.obstacles = routingObstacles(h, p);
+        const Vec3 a{1030, -500, 800}, b{2500, 300, 270};
+        const PanelRoute r = routeAlongPanels(p, a, b, {}, o);
+        QVERIFY2(r.ok, qPrintable(r.problem));
+        const std::vector<Vec3> route = whole(a, r, b);
+        QCOMPARE(crossingsOf(p, route), 0);
+        const double straight = polylineLengthMm({a, b});
+        QVERIFY(r.lengthMm >= straight);
+        QVERIFY2(r.lengthMm < 2400, qPrintable(QString::number(r.lengthMm)));
+        // Only the short reach from each end to its panel is in the air.
+        QVERIFY2(r.freeAirMm < 60, qPrintable(QString::number(r.freeAirMm)));
+        for (const Vec3 &q : r.points)
+            QVERIFY(!supportingPanel(p, q, 10, 6).isEmpty());
+        QCOMPARE(freeAirLengthMm(p, route, 10, 5) < 60, true);
+    }
+
+    void firewallNeedsAGrommetOrAWayAround()
+    {
+        const vehicle::Package p = demoBody();
+        PanelRouteOptions o;
+        const Vec3 a{500, 0, 470}, b{1500, 0, 270}; // front compartment floor, cabin floor
+        const PanelRoute around = routeAlongPanels(p, a, b, {}, o);
+        QVERIFY2(around.ok, qPrintable(around.problem));
+        QCOMPARE(crossingsOf(p, whole(a, around, b)), 0);
+        o.passPanels = {u"firewall"_s};
+        const PanelRoute through = routeAlongPanels(p, a, b, {}, o);
+        QVERIFY(through.ok);
+        QCOMPARE(crossingsOf(p, whole(a, through, b), o.passPanels), 0);
+        QVERIFY(crossingsOf(p, whole(a, through, b)) >= 1);
+        QVERIFY(through.lengthMm < around.lengthMm);
+    }
+
+    void routesThroughMountsAndSpacesNewOnes()
+    {
+        const vehicle::Package p = demoBody();
+        PanelRouteOptions o;
+        const Vec3 a{1100, -700, 270}, b{3200, 700, 270};
+        const Vec3 mount{2000, -790, 400}; // on the LH rocker
+        const PanelRoute r = routeAlongPanels(p, a, b, {mount}, o);
+        QVERIFY2(r.ok, qPrintable(r.problem));
+        QVERIFY(std::any_of(r.points.begin(), r.points.end(), [&](const Vec3 &q) { return near(q, mount); }));
+        const std::vector<Vec3> route = whole(a, r, b);
+        const double spacing = 457.2; // 18 in
+        const std::vector<MountSpot> spots = suggestMountSpots(p, route, spacing, {}, 10);
+        QVERIFY(!spots.empty());
+        std::vector<double> supports{0, r.lengthMm};
+        for (const MountSpot &m : spots) {
+            QVERIFY(!m.panelId.isEmpty());
+            supports.push_back(m.alongMm);
+        }
+        std::sort(supports.begin(), supports.end());
+        for (size_t i = 0; i + 1 < supports.size(); ++i)
+            QVERIFY2(supports[i + 1] - supports[i] <= spacing + 1e-6, qPrintable(QString::number(supports[i + 1] - supports[i])));
+        // Mounts already there count as supports.
+        QVERIFY(suggestMountSpots(p, route, spacing, {spots[0].alongMm}, 10).size() <= spots.size());
+    }
+
     void routeNeedsBothEndsAndAddsUp()
     {
         Harness h = twoPoints();

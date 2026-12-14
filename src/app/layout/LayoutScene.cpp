@@ -3,6 +3,7 @@
 
 #include "SelectionModel.h"
 #include "calc/Bundle.h"
+#include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "model/Queries.h"
 #include "ui/CanvasView.h"
@@ -95,9 +96,11 @@ void LayoutScene::addAccessory(const LayoutAccessory &accessory)
     placeAccessory(item);
 }
 
-qreal LayoutScene::accessoryParameter(const LayoutAccessory &accessory, const LayoutSegment &segment)
+qreal LayoutScene::accessoryParameter(const Harness &harness, const LayoutAccessory &accessory,
+                                      const LayoutSegment &segment)
 {
-    return segment.lengthMm > 0 ? std::clamp(accessory.offsetMm / segment.lengthMm, 0.0, 1.0) : 0.5;
+    const double length = calc::segmentLengthMm(harness, segment);
+    return length > 0 ? std::clamp(accessory.offsetMm / length, 0.0, 1.0) : 0.5;
 }
 
 void LayoutScene::placeAccessory(LayoutAccessoryItem *item, std::optional<qreal> u)
@@ -106,7 +109,7 @@ void LayoutScene::placeAccessory(LayoutAccessoryItem *item, std::optional<qreal>
     if (!segment)
         return;
     QPointF tangent;
-    const QPointF point = segment->pointAt(u.value_or(accessoryParameter(item->accessory(), segment->segment())),
+    const QPointF point = segment->pointAt(u.value_or(accessoryParameter(m_model->harness(), item->accessory(), segment->segment())),
                                            &tangent);
     item->setPlacement(point, tangent, segment->lineWidth());
 }
@@ -305,7 +308,18 @@ void LayoutScene::refreshCaptions()
     for (LayoutSegmentItem *item : std::as_const(m_segments)) {
         const LayoutSegment &s = item->segment();
         const auto wires = usage.value(s.id); // in model order: stripes line up across segments
-        QString lengthText = s.lengthMm > 0 ? formatLength(s.lengthMm, h.info.units) : tr("no length");
+        const double length = calc::segmentLengthMm(h, s);
+        QString lengthText = length > 0 ? formatLength(length, h.info.units) : tr("no length");
+        switch (calc::segmentLengthSource(h, s)) {
+        case calc::LengthSource::Route:
+            lengthText += tr(" (vehicle route)");
+            break;
+        case calc::LengthSource::Measured:
+            lengthText += tr(" (measured)");
+            break;
+        case calc::LengthSource::Entered:
+            break;
+        }
         if (const Sleeving *sleeving = library.sleeving(s.sleevingId))
             lengthText += QStringLiteral(" \u00b7 ") + sleeving->sizeLabel;
         QStringList details;
@@ -335,6 +349,7 @@ void LayoutScene::refreshCaptions()
         if (!s.label.isEmpty())
             tip.prepend(s.label);
         item->setCaption(lengthText, details.join(QStringLiteral(" \u00b7 ")));
+        item->setHasLength(length > 0);
         item->setToolTip(tip.join(QStringLiteral(" \u00b7 ")));
         std::vector<LayoutSegmentItem::WireStripe> stripes;
         stripes.reserve(wires.size());

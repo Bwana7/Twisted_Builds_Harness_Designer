@@ -37,7 +37,8 @@ public:
     void previewAccessory(const QString &id, qreal u);
     // Curve parameter where `accessory` is drawn on its segment: offset over the entered
     // length, halfway when the segment has no length.
-    static qreal accessoryParameter(const LayoutAccessory &accessory, const LayoutSegment &segment);
+    static qreal accessoryParameter(const Harness &harness, const LayoutAccessory &accessory,
+                                    const LayoutSegment &segment);
     // Draws `segment` (e.g. while its bend is dragged) without changing the model.
     void previewSegment(const LayoutSegment &segment);
 

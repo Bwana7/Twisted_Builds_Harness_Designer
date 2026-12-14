@@ -34,6 +34,8 @@ private:
     QString m_id;
     QLineEdit *m_length;
     QLabel *m_units;
+    QCheckBox *m_locked;   // measured on the car: beats the vehicle route
+    QLabel *m_lengthNote;  // where the length comes from
     QLineEdit *m_label;
     QLabel *m_wireCount;
     QListWidget *m_wires;

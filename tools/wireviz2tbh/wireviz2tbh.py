@@ -361,6 +361,12 @@ class Bridge:
     def build_layout(self, topo: dict) -> dict:
         units = topo.get("units", "in")
         scale = IN_TO_MM if units == "in" else 1.0
+        # Longest run between supports in the vehicle (harness setting), in the topology's units.
+        if topo.get("max_support_spacing") is not None:
+            spacing = float(topo["max_support_spacing"]) * scale
+            if spacing <= 0:
+                raise SystemExit("topology: max_support_spacing must be greater than 0")
+            self.harness["settings"]["maxSupportSpacingMm"] = round(spacing, 1)
         nodes, segments, notes = [], [], []
         node_of: dict[str, str] = {}
         pos: dict[str, tuple[float, float]] = {}

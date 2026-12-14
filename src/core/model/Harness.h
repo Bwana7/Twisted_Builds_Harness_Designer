@@ -71,6 +71,9 @@ struct Settings {
     // the breakout at each end, to their pins or splices. Unset: not checked (the Problems
     // panel says so). The value comes from the build standard or the device maker.
     std::optional<double> maxUntwistedMm;
+    // Longest run a loom may take in the vehicle between supports (mounts, and the connectors
+    // and components at its ends). Unset: not checked. From the build standard.
+    std::optional<double> maxSupportSpacingMm;
     QJsonObject extra;
 
     bool operator==(const Settings &) const = default;
@@ -337,6 +340,10 @@ struct LayoutSegment {
     std::vector<vehicle::Vec3> vehiclePath;
     // Body panels (vehicle::Panel ids) the loom goes through by a grommet, not a bulkhead.
     QStringList grommetPanels;
+    // lengthMm was measured on the car ([CONFIRMED]): it stands even when the segment is
+    // routed in the vehicle. Otherwise a routed segment's length is its route's
+    // (calc::segmentLengthMm).
+    bool lengthLocked = false;
 
     bool operator==(const LayoutSegment &) const = default;
 };
@@ -346,9 +353,10 @@ enum class NoteCanvas { Schematic, Layout };
 
 // Free text on a canvas. Drawing only.
 // Something fitted along the loom, counted in the BOM: an identification label (with an
-// optional protective cover such as clear heat shrink) or a tie / strain relief. It sits on
-// a layout segment, `offsetMm` from the segment's nodeA along its entered length.
-enum class AccessoryKind { Label, Tie };
+// optional protective cover such as clear heat shrink), a tie / strain relief, or a mount
+// that holds the loom to the body (clip, clamp, tie mount). It sits on a layout segment,
+// `offsetMm` from the segment's nodeA along its length (calc::segmentLengthMm).
+enum class AccessoryKind { Label, Tie, Mount };
 
 struct LayoutAccessory {
     QString id;
@@ -361,6 +369,10 @@ struct LayoutAccessory {
     double coverLengthMm = 0.0;
     QString notes;
     QJsonObject extra;
+    // Mounts: where it is fixed in the vehicle (the segment's route passes through it) and the
+    // body panel it is fixed to. Unset = not placed in the vehicle.
+    std::optional<vehicle::Vec3> vehiclePos;
+    QString panelId;
 
     bool operator==(const LayoutAccessory &) const = default;
 };

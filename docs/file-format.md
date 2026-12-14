@@ -98,6 +98,10 @@ Loading fails with a message if:
   shielded cable's wires may take untwisted past the breakout at each end, checked in the
   Problems panel. Added without a version bump: older builds keep it on save because unknown
   `settings` keys are preserved.
+- `maxSupportSpacingMm` (optional, greater than 0; absent = not set): the longest run a loom
+  may take in the vehicle between supports (mounts, and the ends of its segment). The
+  Problems panel checks routed segments against it and the Vehicle view suggests mounts no
+  further apart. Added without a version bump, like `maxUntwistedMm`.
 - `stripAllowanceMm` keys: `pin`, `splice`, `flyingLead`, `eyelet`, `ringTerminal`, `bare`.
   A missing key means 0 mm.
 
@@ -280,8 +284,11 @@ more wires end on it.
   when non-empty. The node must have a non-empty `refId`. Files written before v0.1.1 name
   this list `sharedSpliceIds` (splice ids only); it is still read.
 - At most one node may reference the same item (through `refId` or `sharedSpliceIds`).
-- `position` is for drawing only. `lengthMm` is the entered branch length and is
-  authoritative.
+- `position` is for drawing only. `lengthMm` is the entered branch length. A segment whose
+  two nodes are placed in the vehicle counts the length of its route there instead
+  (`vehiclePath`), unless `lengthLocked` is `true` (optional, written only when `true`):
+  `lengthMm` was measured on the car and stands. Older versions ignore `lengthLocked` and
+  always use `lengthMm`.
 - `sleevingCoverage`: only `full` in schema 1.
 - `addOnSleeving` (optional, default `false`, written only when `true`): on a segment that
   carries only factory wires, the sleeving is added by this build (e.g. over a cut and splice
@@ -300,9 +307,13 @@ more wires end on it.
 - `accessories` (schema 3): things fitted along the loom and counted in the BOM. `kind`:
   `label` (an identification label; `text` is what is printed on it, `coverSleevingId` +
   `coverLengthMm` an optional protective cover such as clear heat shrink, counted in the
-  sleeving totals) or `tie` (zip tie / strain relief; no cover). Each sits on `segmentId`,
-  `offsetMm` from the segment's `nodeA` along its entered length. `partNumber`, `notes` free
-  text. The segment must exist.
+  sleeving totals), `tie` (zip tie / strain relief; no cover) or `mount` (a clip, clamp or tie
+  mount holding the loom to the body). Each sits on `segmentId`, `offsetMm` from the
+  segment's `nodeA` along its length. `partNumber`, `notes` free text. The segment must
+  exist. Mounts may add `vehicle` (`[x, y, z]` in millimeters: where the mount is fixed in
+  the vehicle; the segment's route passes through it) and `panel` (the vehicle package panel
+  id it fixes to), both optional and written only when set. Older versions refuse a file
+  with a `mount` (unknown `kind` value); files without mounts open there as before.
 
 ## `schematic.json`
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "commands/EditOps.h"
 
+#include "calc/Bundle.h"
+#include "calc/PanelRouter.h"
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "commands/EntityCommands.h"
@@ -452,6 +454,131 @@ std::unique_ptr<QUndoCommand> updateConnector(HarnessModel *model, const Connect
     new UpdateEntityCommand<Connector>(model, byId(after.connectors, updated.id), {}, macro.get());
     addFillUpdates(model, after, fill, macro.get(), updated.id);
     return macro;
+}
+
+double routeStandoffMm(const Harness &harness, const Library &library, const QString &segmentId)
+{
+    const auto usage = calc::wiresBySegment(harness, calc::LayoutGraph(harness)).value(segmentId);
+    if (usage.empty())
+        return 6;
+    const double diameter = calc::bundleDiameter(harness, library, usage).diameterMm;
+    return std::max(6.0, diameter / 2 + 3);
+}
+
+namespace {
+
+std::vector<const LayoutAccessory *> mountsOn(const Harness &harness, const QString &segmentId)
+{
+    std::vector<const LayoutAccessory *> out;
+    for (const LayoutAccessory &a : harness.accessories) {
+        if (a.kind == AccessoryKind::Mount && a.segmentId == segmentId && a.vehiclePos)
+            out.push_back(&a);
+    }
+    return out;
+}
+
+QString segmentTitle(const LayoutSegment &s)
+{
+    return s.label.isEmpty() ? QCoreApplication::translate("tbh::app::EditOps", "(unlabeled)") : s.label;
+}
+
+} // namespace
+
+std::unique_ptr<QUndoCommand> autoRouteSegments(HarnessModel *model, const vehicle::Package &package,
+                                                const QSet<QString> &segmentIds, AutoRouteReport *report)
+{
+    const Harness &h = model->harness();
+    AutoRouteReport local;
+    AutoRouteReport &r = report ? *report : local;
+    auto macro = std::make_unique<QUndoCommand>(QCoreApplication::translate("tbh::app::EditOps", "Route along panels"));
+    const std::vector<calc::Box> obstacles = calc::routingObstacles(h, package);
+    bool any = false;
+    for (const LayoutSegment &s : h.layoutSegments) {
+        if (!segmentIds.isEmpty() && !segmentIds.contains(s.id))
+            continue;
+        const auto current = calc::segmentRoute3d(h, s);
+        if (!current) {
+            ++r.unplaced;
+            continue;
+        }
+        std::vector<std::pair<double, vehicle::Vec3>> vias;
+        for (const LayoutAccessory *m : mountsOn(h, s.id))
+            vias.push_back({calc::distanceAlongRoute(*current, *m->vehiclePos), *m->vehiclePos});
+        std::sort(vias.begin(), vias.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+        std::vector<vehicle::Vec3> through;
+        for (const auto &v : vias)
+            through.push_back(v.second);
+        calc::PanelRouteOptions options;
+        options.standoffMm = routeStandoffMm(h, model->library(), s.id);
+        options.passPanels = s.grommetPanels;
+        options.obstacles = obstacles;
+        const calc::PanelRoute route =
+            calc::routeAlongPanels(package, current->front(), current->back(), through, options);
+        if (!route.ok) {
+            r.problems << QCoreApplication::translate("tbh::app::EditOps", "%1: %2").arg(segmentTitle(s), route.problem);
+            continue;
+        }
+        ++r.routed;
+        if (route.points == s.vehiclePath)
+            continue;
+        LayoutSegment updated = s;
+        updated.vehiclePath = route.points;
+        new UpdateEntityCommand<LayoutSegment>(model, updated, {}, macro.get());
+        any = true;
+    }
+    return any ? std::move(macro) : nullptr;
+}
+
+std::unique_ptr<QUndoCommand> suggestMounts(HarnessModel *model, const vehicle::Package &package,
+                                            const QSet<QString> &segmentIds, double maxSpacingMm,
+                                            MountReport *report)
+{
+    const Harness &h = model->harness();
+    MountReport local;
+    MountReport &r = report ? *report : local;
+    auto macro = std::make_unique<QUndoCommand>(QCoreApplication::translate("tbh::app::EditOps", "Suggest mounts"));
+    for (const LayoutSegment &s : h.layoutSegments) {
+        if (!segmentIds.isEmpty() && !segmentIds.contains(s.id))
+            continue;
+        const auto route = calc::segmentRoute3d(h, s);
+        if (!route)
+            continue;
+        std::vector<double> existing;
+        for (const LayoutAccessory *m : mountsOn(h, s.id))
+            existing.push_back(calc::distanceAlongRoute(*route, *m->vehiclePos));
+        const double standoff = routeStandoffMm(h, model->library(), s.id);
+        const std::vector<calc::MountSpot> spots =
+            calc::suggestMountSpots(package, *route, maxSpacingMm, existing, standoff);
+        const double routeLength = calc::polylineLengthMm(*route);
+        const double counted = calc::segmentLengthMm(h, s);
+        const double scale = routeLength > 0 ? counted / routeLength : 1;
+        for (const calc::MountSpot &spot : spots) {
+            LayoutAccessory mount;
+            mount.id = newId();
+            mount.kind = AccessoryKind::Mount;
+            mount.segmentId = s.id;
+            mount.offsetMm = std::round(spot.alongMm * scale * 10) / 10;
+            mount.vehiclePos = spot.at;
+            mount.panelId = spot.panelId;
+            mount.notes = QCoreApplication::translate("tbh::app::EditOps", "Suggested by the router; choose the clip or clamp.");
+            new AddEntityCommand<LayoutAccessory>(model, mount, {}, {}, macro.get());
+            ++r.added;
+        }
+        // A stretch still over the limit had nothing to fix a mount to.
+        std::vector<double> all = existing;
+        for (const calc::MountSpot &spot : spots)
+            all.push_back(spot.alongMm);
+        all.push_back(0);
+        all.push_back(routeLength);
+        std::sort(all.begin(), all.end());
+        for (size_t i = 0; i + 1 < all.size(); ++i) {
+            if (all[i + 1] - all[i] > maxSpacingMm + 0.5) {
+                r.unsupported << segmentTitle(s);
+                break;
+            }
+        }
+    }
+    return r.added > 0 ? std::move(macro) : nullptr;
 }
 
 std::unique_ptr<QUndoCommand> updateWires(HarnessModel *model, const std::vector<Wire> &wires,

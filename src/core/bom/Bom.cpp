@@ -2,6 +2,7 @@
 #include "bom/Bom.h"
 
 #include "calc/WireLength.h"
+#include "calc/VehicleRoute.h"
 #include "model/Queries.h"
 
 #include <QHash>
@@ -226,7 +227,7 @@ Bom buildBom(const Harness &harness, const Library &library)
     const calc::FactoryParts factory = calc::factoryOnlyParts(harness, calc::wiresBySegment(harness, graph));
     for (const LayoutSegment &s : harness.layoutSegments) {
         if (!factory.segmentIds.contains(s.id) || s.addOnSleeving)
-            addSleeving(s.sleevingId, s.lengthMm);
+            addSleeving(s.sleevingId, calc::segmentLengthMm(harness, s));
     }
     for (const LayoutAccessory &a : harness.accessories) {
         if (a.kind == AccessoryKind::Label)
@@ -301,8 +302,10 @@ Bom buildBom(const Harness &harness, const Library &library)
         parts.add(PartCategory::Splice, s.partNumber, {}, s.label);
     }
     for (const LayoutAccessory &a : harness.accessories) {
-        parts.add(a.kind == AccessoryKind::Label ? PartCategory::Label : PartCategory::Tie, a.partNumber, {},
-                  a.text);
+        const PartCategory category = a.kind == AccessoryKind::Label ? PartCategory::Label
+                                      : a.kind == AccessoryKind::Mount ? PartCategory::Mount
+                                                                      : PartCategory::Tie;
+        parts.add(category, a.partNumber, {}, a.text);
     }
     bom.parts = parts.take();
 

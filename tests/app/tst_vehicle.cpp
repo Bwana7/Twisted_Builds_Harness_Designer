@@ -285,6 +285,93 @@ private slots:
         QVERIFY(banner->text().contains(u"not installed"_s));
     }
 
+    void routesAlongPanelsThroughMountsAndTakesTheLength()
+    {
+        // Two connectors placed in the demo cabin: on the firewall's cabin face, high up, and on
+        // the floor further back. Along panels lays the loom down the firewall and over the
+        // floor; its length then counts for the segment, unless a measured one is locked.
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.resize(1000, 700);
+        editor.show();
+        editor.showVehicle(true);
+        VehicleView *view = editor.vehicleView();
+        QSignalSpy status(view, &VehicleView::statusMessage);
+        Harness h;
+        for (const QString &id : {u"a"_s, u"b"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            h.connectors.push_back(c);
+        }
+        h.layoutNodes = {LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"a"_s, QPointF(0, 0), {}, {}, vehicle::Vec3{1030, -500, 800}},
+                         LayoutNode{u"n2"_s, LayoutNodeType::Connector, u"b"_s, QPointF(500, 0), {}, {}, vehicle::Vec3{2500, 300, 270}}};
+        LayoutSegment seg;
+        seg.id = u"s1"_s;
+        seg.nodeA = u"n1"_s;
+        seg.nodeB = u"n2"_s;
+        seg.label = u"Main"_s;
+        seg.lengthMm = 999; // a drawing estimate
+        h.layoutSegments = {seg};
+        h.info.vehiclePackage = u"demo-body"_s;
+        doc.model()->reset(h);
+        QVERIFY(view->package());
+        const auto counted = [&] {
+            const LayoutSegment *s = doc.model()->find<LayoutSegment>(u"s1"_s);
+            return calc::segmentLengthMm(doc.model()->harness(), *s);
+        };
+        // Placed ends: the straight route already counts, over the estimate.
+        QCOMPARE(calc::segmentLengthSource(doc.model()->harness(), *doc.model()->find<LayoutSegment>(u"s1"_s)),
+                 calc::LengthSource::Route);
+        const double straight = counted();
+        view->routeAlongPanels();
+        QVERIFY2(status.last().at(0).toString().startsWith(u"Routed 1 segment"_s), qPrintable(status.last().at(0).toString()));
+        const LayoutSegment *s1 = doc.model()->find<LayoutSegment>(u"s1"_s);
+        QVERIFY(!s1->vehiclePath.empty());
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 0);
+        const double along = counted();
+        QVERIFY(along > straight && along < 2400);
+        QCOMPARE(doc.undoStack()->count(), 1);
+
+        // Supports: no limit set, no check; at 18 in the long floor run needs mounts.
+        auto spacingProblems = [&] {
+            int n = 0;
+            for (const calc::Problem &p : calc::findProblems(doc.model()->harness(), doc.model()->library(), view->package()))
+                n += p.kind == calc::Problem::Kind::SupportSpacing;
+            return n;
+        };
+        QCOMPARE(spacingProblems(), 0);
+        view->suggestMounts();
+        QVERIFY(status.last().at(0).toString().contains(u"maximum spacing"_s));
+        Settings settings = doc.model()->harness().settings;
+        settings.maxSupportSpacingMm = 457.2;
+        doc.model()->setSettings(settings);
+        QCOMPARE(spacingProblems(), 1);
+        view->suggestMounts();
+        int mounts = 0;
+        for (const LayoutAccessory &a : doc.model()->harness().accessories) {
+            if (a.kind == AccessoryKind::Mount) {
+                ++mounts;
+                QVERIFY(a.vehiclePos && !a.panelId.isEmpty() && a.segmentId == u"s1"_s);
+                QVERIFY(a.offsetMm > 0 && a.offsetMm < along);
+            }
+        }
+        QVERIFY2(mounts >= 4, qPrintable(QString::number(mounts)));
+        QCOMPARE(spacingProblems(), 0);
+        // Re-routing goes through the mounts and keeps them supporting the run.
+        view->routeAlongPanels();
+        QCOMPARE(spacingProblems(), 0);
+
+        // A measured length locks: it beats the route.
+        LayoutSegment locked = *doc.model()->find<LayoutSegment>(u"s1"_s);
+        locked.lengthMm = 2000;
+        locked.lengthLocked = true;
+        doc.model()->update(locked);
+        QCOMPARE(counted(), 2000.0);
+        QCOMPARE(calc::segmentLengthSource(doc.model()->harness(), locked), calc::LengthSource::Measured);
+    }
+
     void placeRouteAndMeasureInTheVehicle()
     {
         // The demo body (made-up geometry): front compartment floor z = 450 (x 150-1000),

@@ -46,7 +46,8 @@ struct EnumName
 };
 
 constexpr EnumName<AccessoryKind> kAccessoryKinds[] = {{AccessoryKind::Label, "label"},
-                                                       {AccessoryKind::Tie, "tie"}};
+                                                       {AccessoryKind::Tie, "tie"},
+                                                       {AccessoryKind::Mount, "mount"}};
 constexpr EnumName<PinPartKind> kPinPartKinds[] = {{PinPartKind::Terminal, "terminal"},
                                                    {PinPartKind::Seal, "seal"},
                                                    {PinPartKind::Plug, "plug"}};
@@ -458,6 +459,7 @@ LayoutSegment readLayoutSegment(ObjectReader r)
     s.nodeA = r.id("nodeA");
     s.nodeB = r.id("nodeB");
     s.lengthMm = r.number("lengthMm", 0.0);
+    s.lengthLocked = r.boolean("lengthLocked", false);
     s.label = r.string("label");
     s.sleevingId = r.string("sleevingId");
     s.sleevingCoverage = r.enumValue("sleevingCoverage", kSleevingCoverages, SleevingCoverage::Full);
@@ -560,6 +562,9 @@ LayoutAccessory readAccessory(ObjectReader r)
     a.coverSleevingId = r.string("coverSleevingId");
     a.coverLengthMm = r.number("coverLengthMm", 0.0);
     a.notes = r.string("notes");
+    if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
+        a.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
+    a.panelId = r.string("panel");
     a.extra = r.extra();
     return a;
 }
@@ -609,6 +614,9 @@ Settings readSettings(ObjectReader r)
     s.maxUntwistedMm = r.optionalNumber("maxUntwistedMm");
     if (s.maxUntwistedMm && *s.maxUntwistedMm <= 0)
         fail(Tr::tr("settings.maxUntwistedMm must be greater than 0."));
+    s.maxSupportSpacingMm = r.optionalNumber("maxSupportSpacingMm");
+    if (s.maxSupportSpacingMm && *s.maxSupportSpacingMm <= 0)
+        fail(Tr::tr("settings.maxSupportSpacingMm must be greater than 0."));
     s.extra = r.extra();
     return s;
 }
@@ -1029,6 +1037,14 @@ QJsonObject writeAccessory(const LayoutAccessory &a)
     o[u"coverSleevingId"] = a.coverSleevingId;
     o[u"coverLengthMm"] = a.coverLengthMm;
     o[u"notes"] = a.notes;
+    if (a.vehiclePos)
+        o[u"vehicle"] = writeVec3(*a.vehiclePos);
+    else
+        o.remove(u"vehicle");
+    if (a.panelId.isEmpty())
+        o.remove(u"panel");
+    else
+        o[u"panel"] = a.panelId;
     return o;
 }
 
@@ -1039,6 +1055,10 @@ QJsonObject writeLayoutSegment(const LayoutSegment &s)
     o[u"nodeA"] = s.nodeA;
     o[u"nodeB"] = s.nodeB;
     o[u"lengthMm"] = s.lengthMm;
+    if (s.lengthLocked)
+        o[u"lengthLocked"] = true;
+    else
+        o.remove(u"lengthLocked");
     o[u"label"] = s.label;
     o[u"sleevingId"] = s.sleevingId;
     o[u"sleevingCoverage"] = enumToString(kSleevingCoverages, s.sleevingCoverage);
@@ -1094,6 +1114,10 @@ QJsonObject writeSettings(const Settings &s)
         o[u"maxUntwistedMm"] = *s.maxUntwistedMm;
     else
         o.remove(u"maxUntwistedMm");
+    if (s.maxSupportSpacingMm)
+        o[u"maxSupportSpacingMm"] = *s.maxSupportSpacingMm;
+    else
+        o.remove(u"maxSupportSpacingMm");
     return o;
 }
 

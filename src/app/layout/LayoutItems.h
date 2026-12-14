@@ -134,6 +134,8 @@ public:
     void setEnds(const QPointF &a, const QPointF &b);
     // Caption along the line: the length, then optional detail drawn dimmer.
     void setCaption(const QString &lengthText, const QString &detailText);
+    // Whether the segment counts a length (entered, routed or measured); drawn as a warning when not.
+    void setHasLength(bool hasLength);
     // A routed wire, drawn as one colored stripe of the bundle.
     struct WireStripe
     {
@@ -180,6 +182,7 @@ private:
     QPointF m_b;
     QString m_lengthText;
     QString m_detailText;
+    bool m_hasLength = true;
     qreal m_lengthWidth = 0; // text widths at the caption font
     qreal m_detailWidth = 0;
     std::vector<WireStripe> m_wires;

@@ -81,6 +81,8 @@ QString categoryName(PartCategory c)
         return Tr::tr("Label");
     case PartCategory::Tie:
         return Tr::tr("Tie / strain relief");
+    case PartCategory::Mount:
+        return Tr::tr("Mount (clip, clamp)");
     }
     return {};
 }

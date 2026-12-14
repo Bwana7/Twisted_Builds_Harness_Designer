@@ -3,6 +3,7 @@
 
 #include "Document.h"
 #include "calc/Bundle.h"
+#include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
 #include "commands/EntityCommands.h"
 #include "model/Queries.h"
@@ -33,6 +34,8 @@ SegmentPanel::SegmentPanel(Document *document, QWidget *parent)
     , m_document(document)
     , m_length(new QLineEdit(this))
     , m_units(new QLabel(this))
+    , m_locked(new QCheckBox(tr("&Measured on the car (locks it)"), this))
+    , m_lengthNote(new QLabel(this))
     , m_label(new QLineEdit(this))
     , m_wireCount(new QLabel(this))
     , m_wires(new QListWidget(this))
@@ -56,8 +59,13 @@ SegmentPanel::SegmentPanel(Document *document, QWidget *parent)
     auto *lengthRow = new QHBoxLayout;
     lengthRow->addWidget(m_length, 1);
     lengthRow->addWidget(m_units);
+    m_locked->setToolTip(tr("A length measured on the car stands even when the segment is routed in the "
+                            "Vehicle view; otherwise a routed segment takes its route's length."));
+    m_lengthNote->setWordWrap(true);
     auto *form = new QFormLayout;
     form->addRow(tr("Length:"), lengthRow);
+    form->addRow(m_locked);
+    form->addRow(m_lengthNote);
     form->addRow(tr("&Label:"), m_label);
     QFont bold = m_bundle->font();
     bold.setBold(true);
@@ -113,6 +121,18 @@ SegmentPanel::SegmentPanel(Document *document, QWidget *parent)
             model, updated, checked ? tr("Count sleeving in BOM") : tr("Leave sleeving out of BOM")));
     });
     connect(m_length, &QLineEdit::editingFinished, this, &SegmentPanel::commit);
+    connect(m_locked, &QCheckBox::toggled, this, [this](bool checked) {
+        HarnessModel *model = m_document->model();
+        const LayoutSegment *current = model->find<LayoutSegment>(m_id);
+        if (!current || current->lengthLocked == checked)
+            return;
+        LayoutSegment updated = *current;
+        if (checked) // keep what the segment counts now as the measured value
+            updated.lengthMm = calc::segmentLengthMm(model->harness(), *current);
+        updated.lengthLocked = checked;
+        m_document->undoStack()->push(new UpdateEntityCommand<LayoutSegment>(
+            model, updated, checked ? tr("Lock segment length") : tr("Unlock segment length")));
+    });
     connect(m_label, &QLineEdit::editingFinished, this, &SegmentPanel::commit);
     HarnessModel *model = document->model();
     // Wire usage depends on the whole graph; refresh on any change while visible.
@@ -152,8 +172,25 @@ void SegmentPanel::refresh()
     const LayoutSegment *s = m_document->model()->find<LayoutSegment>(m_id);
     if (!s)
         return;
-    const QSignalBlocker b1(m_length), b2(m_label);
-    m_length->setText(s->lengthMm > 0 ? formatLength(s->lengthMm, h.info.units, false) : QString());
+    const QSignalBlocker b1(m_length), b2(m_label), bLock(m_locked);
+    const double counted = calc::segmentLengthMm(h, *s);
+    m_length->setText(counted > 0 ? formatLength(counted, h.info.units, false) : QString());
+    m_locked->setChecked(s->lengthLocked);
+    const auto routed = calc::segmentLength3dMm(h, *s);
+    switch (calc::segmentLengthSource(h, *s)) {
+    case calc::LengthSource::Route:
+        m_lengthNote->setText(tr("From the vehicle route. A length typed here counts as measured on the car "
+                                 "and is locked."));
+        break;
+    case calc::LengthSource::Measured:
+        m_lengthNote->setText(routed ? tr("Measured on the car; the vehicle route is %1.")
+                                           .arg(formatLength(*routed, h.info.units))
+                                     : tr("Measured on the car."));
+        break;
+    case calc::LengthSource::Entered:
+        m_lengthNote->setText(tr("Entered. Place both ends in the Vehicle view to take the route's length."));
+        break;
+    }
     m_units->setText(unitsSymbol(h.info.units));
     m_label->setText(s->label);
     const auto allUsage = calc::wiresBySegment(h, calc::LayoutGraph(h));
@@ -266,7 +303,8 @@ void SegmentPanel::commit()
     LayoutSegment updated = *current;
     updated.label = m_label->text();
     const QString text = m_length->text();
-    const QString shown = current->lengthMm > 0 ? formatLength(current->lengthMm, units, false) : QString();
+    const double counted = calc::segmentLengthMm(model->harness(), *current);
+    const QString shown = counted > 0 ? formatLength(counted, units, false) : QString();
     if (text != shown) {
         const auto mm = text.trimmed().isEmpty() ? std::optional(0.0) : parseLength(text, units);
         if (!mm) {
@@ -274,6 +312,9 @@ void SegmentPanel::commit()
             return;
         }
         updated.lengthMm = *mm;
+        // A length typed over a route's is a measurement: it stands.
+        if (calc::segmentLengthSource(model->harness(), *current) == calc::LengthSource::Route)
+            updated.lengthLocked = *mm > 0;
     }
     if (updated != *current)
         m_document->undoStack()->push(new UpdateEntityCommand<LayoutSegment>(model, updated, tr("Edit segment")));
@@ -372,6 +413,7 @@ AccessoryPanel::AccessoryPanel(Document *document, QWidget *parent)
 {
     m_kind->addItem(tr("Label"), int(AccessoryKind::Label));
     m_kind->addItem(tr("Zip tie / strain relief"), int(AccessoryKind::Tie));
+    m_kind->addItem(tr("Mount (clip, clamp, tie mount)"), int(AccessoryKind::Mount));
     m_kind->setAccessibleName(tr("Accessory kind"));
     m_text->setAccessibleName(tr("Label text"));
     m_text->setPlaceholderText(tr("what is printed, e.g. ECU or a logo"));
