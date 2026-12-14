@@ -88,7 +88,9 @@ open_items:
       Fisher frame through the master gage hole (body/estimates.csv: each row with its basis and
       error band, 1-2 in where taped, 3-4 in where inferred). A survey row replaces its estimate
       (body/survey.csv and survey.md); body/build.sh writes the package to the app's vehicles
-      folder. Lengths taken from estimated panels are for planning, not for cutting wire.
+      folder. Lengths taken from estimated panels are for planning, not for cutting wire. The
+      exterior skin (body/skin.yml: body and raised top, lofted from the side photo and the tape)
+      is for judging the layout by eye only.
   - title: Open decisions this layout assumes
     detail: >-
       ECU (D-09) and 31S (D-14) under the dash (likely, for heat); RTMR in the front

@@ -19,6 +19,16 @@ taken). A survey row with the same id replaces the estimate as soon as it has x,
 prints which estimates were replaced. Survey numbers use another frame (x from the `fs` plumb
 line, z above your floor): never copy one into the other.
 
+## Exterior skin
+
+`skin.yml` lofts the outside of the body and the raised top (Vehicle tab: Show > Exterior skin)
+from side-view curves in the same tape frame: shoulder, crease, lower edge, wheel openings,
+hood and deck centerline, windshield and roof, with the plan widths. Most curves were read off the
+side photo through the perspective map fitted to the tape (within about 1 in on the side; 2-3 in
+for the windshield and top, which lie inboard of the side). It is shape only, for judging a layout
+by eye: clicks and grommet marks ignore it, and no length comes from it. The build prints any
+point or part that stands more than 1/2 in outside it (the rear bumper face does, by design).
+
 ## Measure first
 
 In this order; each group settles the most of the estimates:
@@ -74,5 +84,5 @@ examples/corvair/body/build.sh
 
 writes the package to the app's vehicles folder (`~/.local/share/Twisted Builds/Harness Designer/vehicles/`),
 where it replaces the built-in Corvair body: reopen the file in the app to see it. It lists
-the estimates the survey replaced, any panel whose corners are off one flat plane, and the
-panels still waiting for points.
+the estimates the survey replaced, any panel whose corners are off one flat plane, the
+panels still waiting for points, and anything standing outside the skin.

@@ -97,6 +97,19 @@ struct ConnectorSite
     bool operator==(const ConnectorSite &) const = default;
 };
 
+// The outside of the body as triangles, for its shape only: a layout can be judged against
+// the car as it looks. Not a place to put things: clicks and grommet marks ignore it.
+struct Skin
+{
+    QString id;
+    QString name; // e.g. "Body exterior"
+    std::vector<Vec3> vertices;
+    std::vector<std::array<int, 3>> triangles; // indexes into vertices
+    Status status = Status::Verify;
+    QString source;
+    bool operator==(const Skin &) const = default;
+};
+
 struct Package
 {
     QString id; // stable, e.g. "chevrolet-corvair-1965-convertible"
@@ -115,14 +128,16 @@ struct Package
     std::vector<Part> parts;
     std::vector<Loom> looms;
     std::vector<ConnectorSite> connectors;
+    std::vector<Skin> skins;
 
     const RefPoint *point(const QString &id) const;
     const Source *source(const QString &id) const;
     // "1965", "1967-69" style years and the name, e.g. "1965 Chevrolet Corvair convertible".
     QString title() const;
-    // Values marked Verify and Confirmed: points, panels, parts, looms and connector sites.
+    // Values marked Verify and Confirmed: points, panels, parts, looms, connector sites and skins.
     std::pair<int, int> statusCounts() const;
-    // The box around every point, part, loom and connector site (min, max); both zero if empty.
+    // The box around every point, part, loom, connector site and skin vertex (min, max); both
+    // zero if empty.
     std::pair<Vec3, Vec3> bounds() const;
     bool operator==(const Package &) const = default;
 };
@@ -131,7 +146,8 @@ inline constexpr int kPackageFormatVersion = 1;
 
 // Reads a package; nullopt with the reason (field path included) when the JSON is not one:
 // ids must be unique per list and not empty, panels need 3 or more existing points, looms 2
-// or more path points, sources named must exist, and status is "verify" or "confirmed".
+// or more path points, skins 1 or more triangles over existing vertices, sources named must
+// exist, and status is "verify" or "confirmed".
 std::optional<Package> readPackage(const QByteArray &json, QString *error);
 QByteArray writePackage(const Package &package);
 

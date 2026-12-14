@@ -5,34 +5,34 @@ id,name,group,kind,x_in,y_in,z_in,mirror,dx_in,dy_in,dz_in,tol_in,basis
 # Bases: TAPE = Aaron's readings; SIDE = side profile photo fitted to the tape (perspective; residuals under 0.6 in); FC/EC/CAB = front compartment / engine compartment / cabin photos with tape;,,,,,,,,,,,,
 # PUB = published tracks 55.0 in front and 56.6-57.2 in rear (sources differ) and 56.1 in front hip room; TIRE = 205/50R15 (23.1 in diameter).,,,,,,,,,,,,
 # Exterior references (not surfaces),,,,,,,,,,,,
-body-front,Body front at the bumper line (bumper off),Exterior,point,0,0,17.5,,,,,1,TAPE
+body-front,Body front (tape zero; bumper off),Exterior,point,0,0,25,,,,,1,"TAPE x; z: middle of the front face, 21-30 (SIDE)"
 bumper-rear,Rear bumper face,Exterior,point,179.5,0,18,,,,,1,TAPE
 hub-front-L,Front hub center L,Exterior,point,28.75,-27.5,11.2,yes,,,,1,"TAPE x; PUB track; TIRE loaded radius"
 hub-rear-L,Rear hub center L,Exterior,point,136.5,-28.4,11.2,yes,,,,1,"TAPE x; PUB track; TIRE loaded radius"
 door-front-L,Door opening front edge at the sill L,Exterior,point,49.5,-31,12,yes,,,,1.5,"TAPE x and z; y from the body width"
 door-rear-L,Door opening rear edge at the sill L,Exterior,point,101.25,-31,12,yes,,,,1.5,"TAPE x and z; y from the body width"
-door-top-L,Door top at mid door L,Exterior,point,75,-34.5,34.5,yes,,,,1.5,"TAPE z; y from the 69.7 in body width"
-rocker-bottom-L,Rocker bottom below the door L,Exterior,point,75,-33,6.75,yes,,,,1.5,TAPE z
-windshield-top,Windshield frame top,Exterior,point,70,0,48,,,,,3,"TAPE z (approx.); SIDE x"
+door-top-L,Door top at mid door L,Exterior,point,75,-31.5,34.5,yes,,,,1.5,"TAPE z; y: the side leans in about 3 in above the crease (skin.yml shoulder)"
+rocker-bottom-L,Rocker bottom below the door L,Exterior,point,75,-32,6.75,yes,,,,1.5,"TAPE z; y: the rocker curls under about 3 in from the 34.85 crease (EST)"
+windshield-top,Windshield frame top at the centerline,Exterior,point,66,0,48,,,,,3,"TAPE z (approx.); SIDE x (skin.yml header)"
 # Front compartment,,,,,,,,,,,,
-fc-floor-front-L,Front compartment floor: front outboard corner at the valance L,Front compartment,point,4,-20.91,17,yes,,,,2.5,"Aaron: floor bends up in front to meet the valance; on the side wall plane"
-fc-floor-bend-L,Front compartment lower floor: front bend L,Front compartment,point,9,-20,13,yes,,,,2.5,"Aaron: flat until it bends up in front; height estimated (one sheet above the Fisher front rails)"
-fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,5.2,-21,31.5,yes,,,,2.5,"FC: sides about 39 in long behind the cowl lip"
-fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,44.2,-24,34,yes,,,,1.5,"SIDE hinge x; FC 48 in wide at the cowl; z near the 34.5 belt"
-fc-floor-rear-L,Front compartment side wall: bottom rear corner L,Front compartment,point,39.5,-23.64,13,yes,,,,2.5,FC (at the firewall; on the side wall plane)
-fc-step-bottom-L,Fuel tank front face: bottom corner L,Front compartment,point,29.5,-15,13,yes,,,,2,"Aaron: tank front face about 12 in tall and vertical; top about 10 in long"
-fc-raised-front-L,Fuel tank top: front corner L,Front compartment,point,29.5,-15,25,yes,,,,2,"Aaron: 12 in above the lower floor"
-fc-raised-rear-L,Fuel tank top: rear corner at the vertical firewall L,Front compartment,point,39.5,-15,25,yes,,,,2,"Aaron: tank top flat, about 10 in long"
-headlamp-housing-L,Headlamp and horn housing L,Front compartment,part,7.5,-24,22,yes,11,9,10,3,FC: bucket in each front corner
+fc-floor-front-L,Front compartment floor: front outboard corner at the valance L,Front compartment,point,7.5,-21.18,17,yes,,,,2.5,"Aaron: floor bends up in front to meet the valance; SIDE: the valance passes 17 in at about x 7 (skin.yml); on the side wall plane"
+fc-floor-bend-L,Front compartment lower floor: front bend L,Front compartment,point,10,-20,9,yes,,,,2,"TAPE (Aaron): luggage compartment bottom 9 in off the ground, flat until it bends up in front; x estimated"
+fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,5.2,-21,30.75,yes,,,,2,"FC: sides about 39 in long behind the cowl lip; z: on the hood skin (skin.yml; SIDE fender top 31.2 at x 7.4)"
+fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,44.2,-24,34.25,yes,,,,1.5,"SIDE hinge x; FC 48 in wide at the cowl; TAPE (Aaron): cowl 13 1/4 in above the 21 in tank top"
+fc-floor-rear-L,Front compartment side wall: bottom rear corner L,Front compartment,point,39.5,-23.64,9,yes,,,,2,"FC (at the firewall; on the side wall plane); TAPE (Aaron): floor 9 in off the ground"
+fc-step-bottom-L,Fuel tank front face: bottom corner L,Front compartment,point,29.5,-15,9,yes,,,,1.5,"TAPE (Aaron): floor 9 in off the ground; tank front face about 12 in tall and vertical; top about 10 in long"
+fc-raised-front-L,Fuel tank top: front corner L,Front compartment,point,29.5,-15,21,yes,,,,1,"TAPE (Aaron): 12 in face on the 9 in floor; 13 1/4 in below the cowl (34.25, SIDE 34-35) agrees"
+fc-raised-rear-L,Fuel tank top: rear corner at the vertical firewall L,Front compartment,point,39.5,-15,21,yes,,,,1,"TAPE (Aaron): tank top flat, about 10 in long, 21 in off the ground"
+headlamp-housing-L,Headlamp and horn housing L,Front compartment,part,8,-24,23.5,yes,10,9,8,3,"FC: bucket in each front corner; lamps in the front face, 21-30 (SIDE)"
 wheelhouse-front-L,Front wheel housing L,Front compartment,part,28.75,-27,19.5,yes,22,12,15,2.5,"TAPE hub x; SIDE wheel opening 14 to 46.5; PUB track; FC domes run back to the firewall"
-fuel-tank,Fuel tank (the raised block in the front compartment),Front compartment,part,34.5,0,19,,10,30,12,2,"Aaron: top about 10 in long, ribbed front face about 12 in tall; FC width between the domes; 14 gal (53 L) published"
+fuel-tank,Fuel tank (the raised block in the front compartment),Front compartment,part,34.5,0,15,,10,30,12,1.5,"TAPE (Aaron): floor 9, top 21, top about 10 in long, front face about 12 in tall; FC width between the domes; 14 gal (53 L) published"
 wiper-motor,Windshield wiper motor,Front compartment,part,38.3,15.5,29.5,,5,7,5,2,"FC: passenger side upper dash panel, inboard of the hinge"
 # Dash and cowl,,,,,,,,,,,,
 dash-bottom-L,Dash panel: toe board to vertical firewall joint L,Dash and cowl,point,39.5,-24,20.875,yes,,,,1.5,"TAPE (Aaron): joint about 10 in ahead of the door opening front edge and 13 in above the floor; toe board well above 45 deg"
 dash-mid-L,Dash panel: bend at the top of the vertical firewall L,Dash and cowl,point,39.5,-24,27.5,yes,,,,2.5,"Aaron: vertical along the rear edge of the tank; bend height estimated"
-dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,44.5,-24,32.5,yes,,,,2,"Aaron: about 5 in of horizontal lean from the bend to the top; meets the cowl lip (SIDE 44.2)"
+dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,44.5,-24,33,yes,,,,2,"Aaron: about 5 in of horizontal lean from the bend to the top; meets the cowl lip (SIDE 44.2) 1 1/4 in under the 34.25 cowl"
 ip-lower-L,Instrument panel lower edge L,Dash and cowl,point,54.5,-26,23.875,yes,,,,1.5,"TAPE: 16 in above the floor, 15 in behind the vertical firewall"
-ip-top-L,Instrument panel top L,Dash and cowl,point,52,-26,35.875,yes,,,,2,"TAPE: 28 in above the floor; CAB"
+ip-top-L,Instrument panel top L,Dash and cowl,point,59,-26,35.875,yes,,,,2.5,"TAPE: 28 in above the floor; x: behind the windshield base at the A-pillar (SIDE 57.5) so the glass clears it; CAB"
 # Cabin,,,,,,,,,,,,
 cab-floor-front-L,Cabin floor: front outboard corner at the rocker L,Cabin,point,46.5,-26,7.875,yes,,,,1.5,"TAPE: floor turns up 3 in ahead of the door opening; 4 1/8 in below the 12 in sill (carpet top); PUB hip room"
 cab-floor-rear-L,Cabin floor: rear outboard corner at the rear seat riser L,Cabin,point,99.75,-26,7.875,yes,,,,1.5,"TAPE: riser starts 1 1/2 in ahead of the door opening rear edge"
@@ -49,8 +49,8 @@ rs-back-top-L,Rear seat back: top outboard corner at the top well L,Cabin,point,
 bh-bottom-L,Engine compartment front wall: lowest visible point (ledge) outboard L,Engine compartment,point,143.5,-18.5,22,yes,,,,2,"TAPE: wall 36 in ahead of the rear bumper; EC: wall 37 in wide, ledge 12 1/2 in below the flange"
 bh-top-L,Engine compartment front wall: top outboard corner at the flange L,Engine compartment,point,143.5,-18.5,34.5,yes,,,,1.5,"TAPE x; EC; z near the 34.5 belt"
 ec-opening-front-L,Deck lid opening: front corner L,Engine compartment,point,143.5,-23.25,34.5,yes,,,,1.5,"TAPE x; EC 46.5 in wide"
-ec-opening-rear-L,Deck lid opening: rear corner L,Engine compartment,point,169.5,-23.25,34,yes,,,,2,"EC: opening 26 in long"
-ec-top-rear-L,Engine compartment rear panel: top outboard corner L,Engine compartment,point,172,-21,34,yes,,,,2.5,"EC; SIDE body rear end about 176"
+ec-opening-rear-L,Deck lid opening: rear corner L,Engine compartment,point,169.5,-23.25,31.25,yes,,,,2,"EC: opening 26 in long; SIDE: the deck falls to about 31 at its rear edge"
+ec-top-rear-L,Engine compartment rear panel: top outboard corner L,Engine compartment,point,172,-21,30.75,yes,,,,2.5,"EC; SIDE: body rear end about 176, deck about 30.5 at x 172"
 ec-rear-bottom-L,Engine compartment rear panel: bottom outboard corner L,Engine compartment,point,172,-21,15,yes,,,,3,"EC; Fisher rear cross rail (rc) lower surface 15.1"
 wheelhouse-rear-L,Rear wheel housing L,Engine compartment,part,136.5,-27.5,17,yes,28,12,16,2.5,"TAPE hub x; SIDE wheel opening 121 to 153; PUB track; TIRE"
 engine,Engine with shrouds and induction (outer envelope),Engine compartment,part,155.5,0,15.5,,29,36,17,3,"EC: between the front wall and the rear panel, 37 in wall width, throttle cross-shaft 17 1/2 in below the flange"

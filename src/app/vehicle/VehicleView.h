@@ -44,7 +44,16 @@ class VehicleView : public QWidget
 public:
     enum class Preset { Front, Side, Top, Iso };
     // Shown at first: everything but the reference points.
-    enum Layer { Body = 1, Parts = 2, Looms = 4, Connectors = 8, Points = 16, NewHarness = 32, AllLayers = 63 };
+    enum Layer {
+        Body = 1,
+        Parts = 2,
+        Looms = 4,
+        Connectors = 8,
+        Points = 16,
+        NewHarness = 32,
+        Skin = 64, // the outside of the body, for its shape: never clicked on or crossed
+        AllLayers = 127
+    };
     enum class Section { None, Across, Lengthwise, Height }; // planes normal to x, y, z
     // What a click does: select a layout point or segment; place the selected point; add a
     // route point to the selected segment. Dragging turns the view with every tool.

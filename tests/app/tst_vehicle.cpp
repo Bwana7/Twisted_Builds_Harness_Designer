@@ -25,6 +25,7 @@
 #include <QStandardPaths>
 #include <QTabBar>
 #include <QTest>
+#include <QToolButton>
 #include <QUndoStack>
 
 using namespace tbh;
@@ -164,6 +165,68 @@ private slots:
         QVERIFY(!corvair->package.parts.empty());
         QCOMPARE(corvair->package.statusCounts().second, 0);
         QVERIFY(corvair->package.source(u"rough-in"_s));
+        // The exterior skin: the body and the raised top, shape only, also [VERIFY].
+        QCOMPARE(corvair->package.skins.size(), size_t(2));
+        for (const vehicle::Skin &skin : corvair->package.skins) {
+            QCOMPARE(skin.status, vehicle::Status::Verify);
+            QCOMPARE(skin.source, u"rough-in"_s);
+            QVERIFY(skin.triangles.size() > 1000);
+        }
+    }
+
+    void exteriorSkinIsALayer()
+    {
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.resize(900, 600);
+        editor.show();
+        editor.showVehicle(true);
+        VehicleView *view = editor.vehicleView();
+        HarnessInfo info = doc.model()->harness().info;
+        info.vehiclePackage = u"chevrolet-corvair-1965-69-convertible"_s;
+        doc.model()->setInfo(info);
+        QVERIFY(view->package());
+        // In the Show menu, on at first.
+        QToolButton *show = nullptr;
+        for (QToolButton *b : view->findChildren<QToolButton *>()) {
+            if (b->accessibleName() == u"Layers to show"_s)
+                show = b;
+        }
+        QVERIFY(show && show->menu());
+        QAction *skinAction = nullptr;
+        for (QAction *a : show->menu()->actions()) {
+            if (a->text() == u"Exterior skin"_s)
+                skinAction = a;
+        }
+        QVERIFY(skinAction && skinAction->isChecked());
+        // Drawn: the car is bigger with it, and solid it hides what is inside.
+        const QColor base = view->palette().color(QPalette::Base);
+        const QSize size(400, 300);
+        view->setPreset(VehicleView::Preset::Side);
+        view->setLayers(VehicleView::Skin);
+        const int skinOnly = countNot(view->render(size), base);
+        view->setLayers(VehicleView::Body);
+        const int panelsOnly = countNot(view->render(size), base);
+        QVERIFY2(skinOnly > panelsOnly, qPrintable(u"%1 %2"_s.arg(skinOnly).arg(panelsOnly)));
+        auto bluish = [](const QImage &image) { // the parts' color, at any shade
+            int n = 0;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    const QColor c = image.pixelColor(x, y);
+                    n += c.blue() > c.red() + 40;
+                }
+            }
+            return n;
+        };
+        view->setLayers(VehicleView::AllLayers & ~VehicleView::Points);
+        view->setSeeThrough(false);
+        view->setPreset(VehicleView::Preset::Top); // from the side the wheel housings show through the openings
+        const int partsBehindSkin = bluish(view->render(size));
+        skinAction->setChecked(false);
+        QVERIFY(!(view->layers() & VehicleView::Skin));
+        const int partsBare = bluish(view->render(size));
+        QVERIFY2(partsBehindSkin * 20 < partsBare, qPrintable(u"%1 %2"_s.arg(partsBehindSkin).arg(partsBare)));
     }
 
     void vehicleTabShowsTheChosenPackage()

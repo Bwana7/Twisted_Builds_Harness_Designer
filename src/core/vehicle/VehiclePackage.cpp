@@ -8,6 +8,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace tbh::vehicle {
@@ -149,6 +150,8 @@ std::pair<int, int> Package::statusCounts() const
         count(l.status);
     for (const ConnectorSite &c : connectors)
         count(c.status);
+    for (const Skin &s : skins)
+        count(s.status);
     return {verify, confirmed};
 }
 
@@ -174,6 +177,10 @@ std::pair<Vec3, Vec3> Package::bounds() const
     }
     for (const ConnectorSite &c : connectors)
         add(c.at);
+    for (const Skin &s : skins) {
+        for (const Vec3 &v : s.vertices)
+            add(v);
+    }
     return any ? std::pair{lo, hi} : std::pair{Vec3{}, Vec3{}};
 }
 
@@ -285,6 +292,42 @@ std::optional<Package> readPackage(const QByteArray &json, QString *error)
             p.connectors.push_back(c);
         }
         uniqueIds(p.connectors, Tr::tr("connector site"));
+
+        // Skins: flat lists, x y z per vertex and three vertex indexes per triangle, so a
+        // few thousand triangles stay a compact file.
+        const QJsonArray skins = list(o, "skins", root);
+        for (qsizetype i = 0; i < skins.size(); ++i) {
+            const QString ctx = u"skins[%1]"_s.arg(i);
+            const QJsonObject q = object(skins[i], ctx);
+            Skin skin{str(q, "id", ctx, true), str(q, "name", ctx), {}, {}, status(q, ctx), str(q, "source", ctx)};
+            const QJsonArray v = list(q, "vertices", ctx);
+            if (v.size() % 3 != 0)
+                fail(Tr::tr("%1.vertices must hold x, y and z for each vertex.").arg(ctx));
+            skin.vertices.reserve(size_t(v.size() / 3));
+            for (qsizetype j = 0; j + 2 < v.size(); j += 3) {
+                const QString at = u"%1.vertices[%2]"_s.arg(ctx).arg(j);
+                skin.vertices.push_back({num(v[j], at), num(v[j + 1], at), num(v[j + 2], at)});
+            }
+            const QJsonArray t = list(q, "triangles", ctx);
+            if (t.isEmpty() || t.size() % 3 != 0)
+                fail(Tr::tr("%1.triangles must hold three vertex indexes for each of 1 or more triangles.").arg(ctx));
+            const qsizetype count = qsizetype(skin.vertices.size());
+            skin.triangles.reserve(size_t(t.size() / 3));
+            for (qsizetype j = 0; j + 2 < t.size(); j += 3) {
+                std::array<int, 3> tri{};
+                for (int k = 0; k < 3; ++k) {
+                    const QJsonValue n = t[j + k];
+                    const double d = n.toDouble(-1);
+                    if (!n.isDouble() || d != std::floor(d) || d < 0 || d >= double(count))
+                        fail(Tr::tr("%1.triangles[%2] is not a vertex of the skin.").arg(ctx).arg(j + k));
+                    tri[size_t(k)] = int(d);
+                }
+                skin.triangles.push_back(tri);
+            }
+            checkSource(skin.source, ctx);
+            p.skins.push_back(std::move(skin));
+        }
+        uniqueIds(p.skins, Tr::tr("skin"));
         return p;
     } catch (const Failure &f) {
         if (error)
@@ -300,7 +343,7 @@ QByteArray writePackage(const Package &p)
                   {u"yearFrom"_s, p.yearFrom}, {u"yearTo"_s, p.yearTo}, {u"notes"_s, p.notes}};
     if (p.demo)
         o[u"demo"] = true;
-    QJsonArray sources, points, panels, parts, looms, connectors;
+    QJsonArray sources, points, panels, parts, looms, connectors, skins;
     for (const Source &s : p.sources)
         sources.append(QJsonObject{{u"id"_s, s.id}, {u"title"_s, s.title}, {u"detail"_s, s.detail}});
     auto common = [](QJsonObject &q, Status st, const QString &source) {
@@ -340,12 +383,29 @@ QByteArray writePackage(const Package &p)
         common(q, c.status, c.source);
         connectors.append(q);
     }
+    for (const Skin &s : p.skins) {
+        QJsonArray vertices, triangles;
+        for (const Vec3 &v : s.vertices) {
+            vertices.append(v.x);
+            vertices.append(v.y);
+            vertices.append(v.z);
+        }
+        for (const std::array<int, 3> &t : s.triangles) {
+            for (int i : t)
+                triangles.append(i);
+        }
+        QJsonObject q{{u"id"_s, s.id}, {u"name"_s, s.name}, {u"vertices"_s, vertices}, {u"triangles"_s, triangles}};
+        common(q, s.status, s.source);
+        skins.append(q);
+    }
     o[u"sources"] = sources;
     o[u"points"] = points;
     o[u"panels"] = panels;
     o[u"parts"] = parts;
     o[u"looms"] = looms;
     o[u"connectors"] = connectors;
+    if (!skins.isEmpty())
+        o[u"skins"] = skins;
     return QJsonDocument(o).toJson(QJsonDocument::Indented);
 }
 

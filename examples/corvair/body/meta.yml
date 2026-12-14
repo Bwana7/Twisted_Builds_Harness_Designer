@@ -13,7 +13,8 @@ notes: >-
   datum line). Body panels and parts are a ROUGH-IN (examples/corvair/body/estimates.csv) from Aaron's
   tape readings and photos of his 1965 convertible (body 65-10767 WRN, 2026-12-13) plus published
   dimensions: about 1-2 in where taped, 3-4 in where inferred; each measured point in survey.csv
-  replaces its estimate. Do not cut wire to lengths taken from estimated panels.
+  replaces its estimate. Do not cut wire to lengths taken from estimated panels. The exterior skin
+  (examples/corvair/body/skin.yml) is shape only, for judging a layout by eye.
 # Survey x is measured along the floor centerline from the plumb line of this underbody point.
 survey_origin: fs
 survey_title: Body survey of Aaron's 1965 Corvair Corsa convertible

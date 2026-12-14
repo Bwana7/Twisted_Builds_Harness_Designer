@@ -18,12 +18,16 @@
    the two. z is above the factory datum. A survey row with the same id replaces the estimate.
 4. Panels (YAML) through measured, estimated or reference points; a panel goes in once all its
    points exist. The build reports how far each panel's corners are from one flat plane.
+5. Exterior skin (YAML, optional): the outside of the body and the raised top, lofted from
+   side-view curves (shoulder, centerline, lower edge, wheel openings) and plan widths in the
+   estimates' tape frame, as triangle meshes. Shape only, for judging a layout by eye: always
+   [VERIFY], never a surface to measure from.
 
 Package coordinates: millimeters, x rearward from the factory origin point, y right, z up from
 the factory datum. Factory and estimated points are [VERIFY]; measured points are [CONFIRMED].
 
   build_package.py fisher_underbody.yml --survey survey.csv --estimates estimates.csv \\
-      --panels panels.yml --meta meta.yml -o package.json
+      --panels panels.yml --skin skin.yml --meta meta.yml -o package.json
 """
 from __future__ import annotations
 
@@ -200,6 +204,211 @@ def mirrored(pid: str):
     return None
 
 
+# ------------------------------------------------------------------ exterior skin
+def interp(table, x):
+    """Value of a [[x, value], ...] polyline at x, held level past its ends."""
+    if x <= table[0][0]:
+        return float(table[0][1])
+    for (x0, v0), (x1, v1) in zip(table, table[1:]):
+        if x <= x1:
+            return float(v0) if x1 == x0 else v0 + (v1 - v0) * (x - x0) / (x1 - x0)
+    return float(table[-1][1])
+
+
+LOW, UP = 8, 4  # intervals up the side: lower edge to the crease, crease to the shoulder
+
+
+def loft_skin(spec):
+    """skin.yml -> [(id, name, vertices, triangles)] in the tape frame (inches).
+
+    The body is lofted through cross-sections from the lower edge up over the shoulder to the
+    centerline: the wheel openings lift the lower edge, and the cabin is cut out inside the belt.
+    The raised top is a height field over the cabin opening: cowl, windshield, side glass, roof."""
+    step = float(spec.get("station_step_in", 2))
+    b, cab, top = spec["body"], spec["cabin"], spec["top"]
+    x_end = float(b["x_end"])
+    r_front, r_rear = (float(r) for r in b["corner_radius"])
+    v_depth, v_half = (float(v) for v in b["nose_v"])
+    wk0, wt0, wb0 = (float(b["half_width"][k]) for k in ("crease", "shoulder", "bottom"))
+    zk = float(b["crease_z"])
+    tuck_h = float(b.get("tuck_height", 4.25))
+    shoulder, center, bottom, arches = b["shoulder_z"], b["center_z"], b["bottom_z"], b["wheel_openings"]
+    cx0, cx1 = (float(v) for v in cab["x"])
+    fcab = float(cab["half_width_fraction"])
+    top_f = [1.0, 0.96, fcab, 0.75, 0.6, 0.45, 0.3, 0.15, 0.0]
+    if not 0.75 < fcab < 0.96:
+        raise SystemExit("skin: cabin half_width_fraction must lie between 0.75 and 0.96")
+
+    # Stations: every x a curve names, so breaks and openings fall on one; a regular step between.
+    named = {0.0, x_end, cx0, cx1}
+    for tbl in (shoulder, center, bottom, *arches, top["roof_z"]):
+        named |= {float(x) for x, _ in tbl if 0 <= x <= x_end}
+    xs = sorted(named)
+    for i in range(1, int(x_end / step) + 1):
+        x = i * step
+        if x < x_end and min(abs(x - n) for n in named) > 0.4 * step:
+            xs.append(x)
+    xs.sort()
+
+    def arch_z(x):
+        for a in arches:
+            if a[0][0] <= x <= a[-1][0]:
+                return interp(a, x)
+        return None
+
+    def rounding(x):  # plan view: the corners at both ends are rounded
+        d, r = (x, r_front) if x < x_end / 2 else (x_end - x, r_rear)
+        return r - math.sqrt(r * r - (r - d) ** 2) if d < r else 0.0
+
+    def in_cabin(x):
+        return cx0 < x < cx1
+
+    def half_section(x):
+        """(y, z) from the lower edge up to the centerline, y <= 0 (driver side)."""
+        dw = rounding(x)
+        wk, wt = wk0 - dw, wt0 - dw
+        zt = interp(shoulder, x)
+        zc = zt if in_cabin(x) else interp(center, x)
+        zb = interp(bottom, x)
+        za = arch_z(x)
+        zlow = max(zb, za) if za is not None else zb
+        lean = 0.04  # the side below the crease leans in a little
+        tuck = wk - lean * (zk - zb) - (wb0 - dw)  # the lowest few inches curl under to the bottom width
+        pts = []
+        for j in range(LOW + 1):
+            z = zlow + (zk - zlow) * j / LOW
+            t = min(1.0, max(0.0, (zb + tuck_h - z) / tuck_h))
+            pts.append((-(wk - lean * (zk - z) - tuck * t * t), z))
+        for j in range(1, UP + 1):
+            t = j / UP
+            pts.append((-(wk - (wk - wt) * t ** 1.5), zk + (zt - zk) * t))
+        for f in top_f[1:]:
+            pts.append((-wt * f, zc - (zc - zt) * f ** 3))
+        return pts
+
+    def nose(x, y):  # the hood edge and the panel below it come to a V at the centerline
+        return x + v_depth * min(1.0, abs(y) / v_half) * max(0.0, 1 - x / 12)
+
+    verts, tris, rows = [], [], []
+    for x in xs:
+        half = half_section(x)
+        row = half + [(-y, z) for y, z in reversed(half[:-1])]
+        rows.append(list(range(len(verts), len(verts) + len(row))))
+        verts += [(nose(x, y), y, z) for y, z in row]
+    n = len(rows[0])
+    c = n // 2
+    cut0 = LOW + UP + 2  # the section index of the cabin edge (top fraction fcab)
+    for i in range(len(xs) - 1):
+        for j in range(n - 1):
+            if in_cabin(0.5 * (xs[i] + xs[i + 1])) and cut0 <= j < 2 * c - cut0:
+                continue  # the cabin opening
+            a, b2, c2, d = rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]
+            tris += [(a, b2, c2), (a, c2, d)]
+    for r in (rows[0], rows[-1]):  # end caps: a fan from the middle of the end section
+        mid = len(verts)
+        verts.append(tuple(sum(verts[k][m] for k in r) / len(r) for m in range(3)))
+        tris += [(mid, r[j], r[(j + 1) % len(r)]) for j in range(len(r))]
+    body = (b["id"], b["name"], verts, tris)
+
+    # The raised top over the cabin opening: windshield, side glass and roof as one height field.
+    wr = float(top["roof_half_width_fraction"])
+    ws = top["windshield"]
+    bx0, bx1 = (float(v) for v in ws["base_x"])     # glass base: centerline, A-pillar
+    hx0, hx1 = (float(v) for v in ws["header_x"])   # header: centerline, A-pillar
+    bz = float(ws["base_z"])
+    roof, crown = top["roof_z"], float(top.get("roof_crown", 0))
+    gs = [0.0, 0.2, 0.35, 0.5, 0.65, 0.8, wr] + [wr + (1 - wr) * k / 4 for k in range(1, 5)]
+    lateral = [-g for g in reversed(gs)] + gs[1:]
+
+    def roof_at(x, u):
+        """Height of the glass or roof at x, u = |y| / roof half-width; None ahead of the glass."""
+        e = min(1.0, u) ** 2
+        xb, xh = bx0 + (bx1 - bx0) * e, hx0 + (hx1 - hx0) * e
+        if x <= xb:
+            return None
+        zh = interp(roof, xh) - crown * e
+        if x < xh:
+            return bz + (zh - bz) * (x - xb) / (xh - xb)
+        return interp(roof, x) - crown * e
+
+    tv, tt, trows = [], [], []
+    txs = [x for x in xs if cx0 <= x <= cx1]
+    for x in txs:
+        wg = (wt0 - rounding(x)) * fcab
+        belt = interp(shoulder, x)
+        trows.append(list(range(len(tv), len(tv) + len(lateral))))
+        for g in lateral:
+            z_roof = roof_at(x, min(abs(g), wr) / wr)
+            s = max(0.0, (abs(g) - wr) / (1 - wr))  # 0 at the roof edge, 1 at the belt
+            z = belt if z_roof is None else belt + max(0.0, z_roof - belt) * (1 - s ** 1.5)
+            tv.append((x, g * wg, z))
+    for i in range(len(txs) - 1):
+        for j in range(len(lateral) - 1):
+            a, b2, c2, d = trows[i][j], trows[i][j + 1], trows[i + 1][j + 1], trows[i + 1][j]
+            tt += [(a, b2, c2), (a, c2, d)]
+    def inside(x, y, z, slack=0.0):
+        """How far (in) a point stands outside the skin; 0 inside. The open bottom counts as inside."""
+        if not 0 <= x <= x_end:
+            return min(abs(x), abs(x - x_end))
+        half = half_section(x)
+        poly = [(yy, zz) for yy, zz in half] + [(0.0, half[0][1] - 100), (half[0][0], half[0][1] - 100)]
+        out = _outside(poly, -abs(y), z)
+        if out > 0 and cx0 < x < cx1:  # the cabin: under the raised top counts too
+            wg = (wt0 - rounding(x)) * fcab
+            if abs(y) <= wg:
+                zr = roof_at(x, min(abs(y) / wg, wr) / wr)
+                belt = interp(shoulder, x)
+                lim = belt if zr is None else max(belt, zr)
+                out = min(out, max(0.0, z - lim))
+        return max(0.0, out - slack)
+
+    return [body, (top["id"], top["name"], tv, tt)], inside
+
+
+def _outside(poly, y, z):
+    """0 if (y, z) is inside the closed polygon, else its distance to the nearest edge."""
+    n, inside, best = len(poly), False, float("inf")
+    for i in range(n):
+        (y0, z0), (y1, z1) = poly[i], poly[(i + 1) % n]
+        if (z0 > z) != (z1 > z) and y < y0 + (y1 - y0) * (z - z0) / (z1 - z0):
+            inside = not inside
+        dy, dz = y1 - y0, z1 - z0
+        t = max(0.0, min(1.0, ((y - y0) * dy + (z - z0) * dz) / (dy * dy + dz * dz or 1)))
+        best = min(best, math.hypot(y - (y0 + t * dy), z - (z0 + t * dz)))
+    return 0.0 if inside else best
+
+
+def skin_json(skins, status, source, x_off):
+    """Package skins (millimeters, package frame): flat lists, rounded to 0.1 mm."""
+    out = []
+    for sid, name, verts, tris in skins:
+        flat = []
+        for x, y, z in verts:
+            flat += [round((x + x_off) * MM, 1), round(y * MM, 1) + 0.0, round(z * MM, 1)]
+        out.append({"id": sid, "name": name, "vertices": flat, "triangles": [k for t in tris for k in t],
+                    "status": status, "source": source})
+    return out
+
+
+def dumps_package(package):
+    """JSON with one item per line, except a skin's long number lists: 30 numbers per line."""
+    skins = package.get("skins", [])
+    rest = {k: v for k, v in package.items() if k != "skins"}
+    text = json.dumps(rest, indent=1)
+    if not skins:
+        return text + "\n"
+    parts = []
+    for sk in skins:
+        head = json.dumps({k: v for k, v in sk.items() if k not in ("vertices", "triangles")})[1:-1]
+        lists = []
+        for key in ("vertices", "triangles"):
+            vals = [json.dumps(v) for v in sk[key]]
+            lines = [",".join(vals[i:i + 30]) for i in range(0, len(vals), 30)]
+            lists.append(f'"{key}": [\n   ' + ",\n   ".join(lines) + "\n  ]")
+        parts.append("  {" + head + ",\n  " + ",\n  ".join(lists) + "}")
+    return text[:-2] + ',\n "skins": [\n' + ",\n".join(parts) + "\n ]\n}\n"
+
+
 # ------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -207,6 +416,7 @@ def main(argv=None):
     ap.add_argument("--survey", type=Path, help="body survey (CSV, inches)")
     ap.add_argument("--estimates", type=Path, help="rough-in estimates (CSV, inches; x frame per meta.yml)")
     ap.add_argument("--panels", type=Path, help="panels through point ids (YAML)")
+    ap.add_argument("--skin", type=Path, help="exterior skin curves (YAML, the estimates' tape frame)")
     ap.add_argument("--meta", type=Path, required=True, help="package id, name, years, notes (YAML)")
     ap.add_argument("-o", "--output", type=Path, required=True)
     args = ap.parse_args(argv)
@@ -361,6 +571,40 @@ def main(argv=None):
         for pid, missing in waiting:
             print(f"  {pid}: needs {', '.join(missing)}")
 
+    skins = []
+    if args.skin:
+        spec = yaml.safe_load(args.skin.read_text())
+        x_off_skin = 0.0
+        frame = meta.get("estimates_frame")
+        if frame:
+            x_off_skin = coords[frame["x_tie_ref"]][0] - float(frame["x_tie_tape_in"])
+        built, outside = loft_skin(spec)
+        if not any(s_["id"] == "rough-in" for s_ in sources):
+            sources.append({"id": "rough-in", "title": meta.get("estimates_title", "Rough-in estimates"),
+                            "detail": meta.get("estimates_detail", "")})
+        skins = skin_json(built, "verify", "rough-in", x_off_skin)
+        for sid, name, verts, tris in built:
+            lo = [min(v[k] for v in verts) for k in range(3)]
+            hi = [max(v[k] for v in verts) for k in range(3)]
+            print(f"skin {sid}: {len(verts)} vertices, {len(tris)} triangles; tape frame x {lo[0]:.1f} to {hi[0]:.1f},"
+                  f" y {lo[1]:.1f} to {hi[1]:.1f}, z {lo[2]:.1f} to {hi[2]:.1f} in")
+        # Anything of the body standing outside the skin is a sign one of them is wrong.
+        poking = []
+        for pt in points:
+            X, Y, Z = (v / MM for v in pt["mm"])
+            d = outside(X - x_off_skin, Y, Z)
+            if d > 0.5:
+                poking.append((d, pt["id"]))
+        for q in parts:
+            c = [v / MM for v in q["center"]]
+            h = [v / MM / 2 for v in q["size"]]
+            d = max(outside(c[0] + sx * h[0] - x_off_skin, c[1] + sy * h[1], c[2] + sz * h[2])
+                    for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1))
+            if d > 0.5:
+                poking.append((d, q["id"]))
+        print(f"skin check: {len(poking)} points and parts stand more than 0.5 in outside the skin"
+              + "".join(f"\n  {pid}: {d:.1f} in" for d, pid in sorted(poking, reverse=True)))
+
     package = {
         "formatVersion": 1,
         "id": meta["id"], "name": meta["name"], "make": meta.get("make", ""), "model": meta.get("model", ""),
@@ -368,7 +612,9 @@ def main(argv=None):
         "demo": False, "notes": meta.get("notes", "").strip(),
         "sources": sources, "points": points, "panels": panels, "parts": parts, "looms": [], "connectors": [],
     }
-    args.output.write_text(json.dumps(package, indent=1) + "\n")
+    if skins:
+        package["skins"] = skins
+    args.output.write_text(dumps_package(package))
     print(f"wrote {args.output}")
 
 

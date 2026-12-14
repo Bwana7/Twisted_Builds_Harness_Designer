@@ -99,3 +99,47 @@ def test_estimates_fill_in_and_the_survey_replaces_them(tmp_path):
     assert pts["cab-floor-front-R"]["status"] == "verify"                               # not measured: estimate stays
     assert [p["id"] for p in pkg["points"]].count("cab-floor-front-L") == 1
     assert {q["id"]: q["status"] for q in pkg["panels"]}["cab-floor-L"] == "verify"
+
+
+def test_skin_wraps_the_body_and_leaves_the_openings_open(tmp_path):
+    table = yaml.safe_load((BODY / "fisher_underbody.yml").read_text())
+    coords, _ = bp.solve_underbody(table)
+    x_off = coords["mg"][0] - 119.25
+    out = tmp_path / "skin.json"
+    bp.main([str(BODY / "fisher_underbody.yml"), "--estimates", str(BODY / "estimates.csv"),
+             "--panels", str(BODY / "panels.yml"), "--skin", str(BODY / "skin.yml"),
+             "--meta", str(BODY / "meta.yml"), "-o", str(out)])
+    text = out.read_text()
+    pkg = json.loads(text)
+    assert len(text.splitlines()) < 6000                      # the skins' number lists are packed, not one per line
+    skins = {s["id"]: s for s in pkg["skins"]}
+    assert set(skins) == {"body-exterior", "top-exterior"}
+    for s in skins.values():
+        assert s["status"] == "verify" and s["source"] == "rough-in"
+        assert len(s["vertices"]) % 3 == 0 and len(s["triangles"]) % 3 == 0
+        assert max(s["triangles"]) < len(s["vertices"]) // 3 and min(s["triangles"]) >= 0
+
+    def tape(s):  # vertices back in the tape frame, inches
+        v = s["vertices"]
+        return [(v[i] / bp.MM - x_off, v[i + 1] / bp.MM, v[i + 2] / bp.MM) for i in range(0, len(v), 3)]
+
+    body, top = tape(skins["body-exterior"]), tape(skins["top-exterior"])
+    assert abs(min(p[0] for p in body)) < 0.1 and abs(max(p[0] for p in body) - 176) < 0.1
+    assert abs(max(abs(p[1]) for p in body) - 34.85) < 0.05   # published width at the crease
+    assert abs(min(p[2] for p in body) - 6.75) < 0.05         # Aaron's rocker height
+    assert abs(max(p[2] for p in top) - 50.5) < 0.05
+    # The front wheel opening is open: nothing on the side below the arch between x 20 and 38.
+    assert not [p for p in body if 20 < p[0] < 38 and abs(p[1]) > 30 and p[2] < 21]
+    # The cabin is open inside the belt: no body triangle there.
+    t = skins["body-exterior"]["triangles"]
+    for i in range(0, len(t), 3):
+        cx = sum(body[k][0] for k in t[i:i + 3]) / 3
+        cy = sum(body[k][1] for k in t[i:i + 3]) / 3
+        assert not (55 < cx < 130 and abs(cy) < 20)
+    # Every panel corner lies inside the skin.
+    _, outside = bp.loft_skin(yaml.safe_load((BODY / "skin.yml").read_text()))
+    pts = {p["id"]: [v / bp.MM for v in p["mm"]] for p in pkg["points"]}
+    for q in pkg["panels"]:
+        for pid in q["points"]:
+            x, y, z = pts[pid]
+            assert outside(x - x_off, y, z) < 0.5, pid

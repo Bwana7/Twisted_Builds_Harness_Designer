@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Exterior skin of the Corvair convertible, top raised: a lofted shell for the Vehicle view, so a
+# layout can be judged against the shape of the car. SHAPE ONLY, every value [VERIFY]: never take a
+# wire length, clearance or mounting position from it. Built by tools/body_survey/build_package.py --skin.
+#
+# Frame: the estimates' tape frame (estimates.csv): x along the driver side from the body front with
+# the bumper off, y + passenger side, z above the ground; inches. A curve is [[x, value], ...]
+# joined by straight lines.
+#
+# Bases:
+#   TAPE = Aaron's readings (tape-2026-12-13.csv, and the heights he gave in chat on 2026-12-13).
+#   SIDE = side photo (photos2/side.jpg), on the body side plane: x from the perspective map fitted
+#          through the hubs and door edges (within 0.6 in there); z scaled from the door opening
+#          edges (bottom 10.25, top 34.5 by TAPE). Check: the hub centers read 10.3-10.4 against
+#          about 11.1 for a 205/50R15, so z is good to about 1 in on the side. The windshield and
+#          top lie 5-30 in inboard of that plane, so their readings carry the camera's depth error:
+#          2-3 in (corrected by hand for the depth where noted).
+#   Overlay check: the side-plane lines of this skin drawn back onto the photo follow the
+#          shoulder, the crease, the wheel openings and the lower edges.
+#   PUB  = published overall width 69.7 in [VERIFY].
+#   EST  = estimated from the photos (hood top, rear 3/4, front compartment); no number to read.
+station_step_in: 2
+body:
+  id: body-exterior
+  name: Body exterior (rough-in)
+  x_end: 176                 # SIDE: body rear end 175.4-175.8 (rear bumper face 179.5 by TAPE)
+  corner_radius: [6, 9]      # EST: plan-view rounding of the front and rear corners (hood photo)
+  nose_v: [1, 24]            # SIDE: the fender front corners read 0-1.4 in, so the outline is nearly square;
+                             # the 4 in V of the hood opening (TAPE 43 vs 39 in) is the hood, not the outline
+  half_width:
+    crease: 34.85            # PUB: 69.7 in overall, at the crease (the widest line)
+    shoulder: 31.5           # EST: the side leans in about 3 in from the crease to the belt (rear 3/4 and hood photos)
+    bottom: 32               # EST: the rocker and valances curl under (rocker bottom, estimates.csv)
+  crease_z: 26               # SIDE: 25.6-26.5 along the whole car
+  tuck_height: 4.25          # EST: the curl-under at the lower edge
+  # Top of the side (fender top, belt, quarter top). SIDE except where noted.
+  shoulder_z: [[0, 27.0], [1.4, 27.6], [7.4, 31.2], [13.6, 32.1], [20.1, 32.5], [26.8, 33.0], [33.7, 33.3],
+               [40.9, 33.6], [48.4, 34.0], [52, 34.3], [75, 34.5], [110.2, 34.7], [143.1, 34.8],
+               [155.2, 33.8], [163.6, 32.5], [170.5, 30.9], [174.1, 29.2], [176, 27.6]]
+               # 75: TAPE door top 34.5
+  # Hood and deck lid centerline (the cabin, 50 to 132.3, is open). EST crown: 1 in over the
+  # shoulder on the hood, 0.3 in on the deck; 50: the cowl, 34.25 = tank top 21 + 13.25 (TAPE).
+  center_z: [[0, 30.0], [7.4, 32.0], [20, 33.4], [35, 34.2], [44, 34.6], [50, 34.25],
+             [135.5, 35.0], [143.1, 35.1], [155.2, 34.1], [163.6, 32.8], [170.5, 31.2], [174.1, 29.5], [176, 27.9]]
+  # Lower edge outside the wheel openings (the bottom is left open). 0-9.9: SIDE front face bottom,
+  # the valance sweeping back under it, then the fender bottom ahead of the opening; 49.5-119: TAPE
+  # rocker 6.75; the rest SIDE.
+  bottom_z: [[0, 21.2], [2.0, 21.2], [8.6, 15.9], [9.9, 11.0], [14.1, 12.4], [45.9, 8.3], [49.5, 6.75], [119, 6.75], [121.0, 7.6], [152.8, 11.9],
+             [159.3, 13.3], [167.9, 14.8], [173.1, 18.1], [175.4, 22.9], [176, 23.5]]
+  # Wheel opening edges, front to rear. SIDE (front 14.1 to 45.9, rear 121.0 to 152.8; the tape
+  # hubs are at 28.75 and 136.5).
+  wheel_openings:
+    - [[14.1, 12.4], [14.9, 16.7], [16.6, 20.0], [19.6, 22.8], [24.1, 24.0], [28.6, 24.2], [33.2, 23.6],
+       [38.0, 21.6], [40.4, 18.5], [42.9, 13.8], [45.9, 8.3]]
+    - [[121.0, 7.6], [124.3, 14.0], [127.5, 18.4], [131.7, 21.4], [139.3, 23.5], [146.3, 23.2], [149.5, 20.5],
+       [151.9, 16.5], [152.8, 11.9]]
+cabin:
+  x: [50, 135.5]             # cowl strip from 50; SIDE: the top meets the deck at 132.3 on the side plane, 135.5
+                             # corrected for its 5 in depth (rear 3/4 photo: above the front of the rear opening)
+  half_width_fraction: 0.873 # EST: the top's base, 27.5 in of the 31.5 in shoulder (A-pillar bases just inboard of the fender tops)
+top:
+  id: top-exterior
+  name: Windshield and convertible top, raised (rough-in)
+  roof_half_width_fraction: 0.89   # EST: the side glass leans in about 3 in to the roof edge
+  windshield:
+    base_x: [52, 57.5]       # SIDE: 57.5 at the A-pillar (57.2 on the side plane); about 52 at the centerline,
+                             # where the glass meets the cowl (hood photo: the base curves forward)
+    base_z: 35               # SIDE: 35.0 at the A-pillar base
+    header_x: [66, 70]       # SIDE: A-pillar tops 68.4 on the side plane, about 70 corrected; the header curves a
+                             # little forward at the centerline (EST; the photos put it between 62 and 70)
+  # Roof centerline. 66: TAPE windshield frame top about 48 (A-pillar top 48.3 on the side plane);
+  # 74-108: SIDE, the fabric about 2.5 in over the header; 119-135.5: SIDE, the top's rear quarter
+  # (5 in inboard: x +3, z +0.8 for the depth).
+  roof_z: [[66, 48], [74, 50.0], [82, 50.5], [100, 50.5], [108, 49.5], [119, 48.0], [124.3, 44.2], [132, 38.2], [135.5, 35.0]]
+  roof_crown: 0.8            # EST: the roof edges sit this much below the centerline

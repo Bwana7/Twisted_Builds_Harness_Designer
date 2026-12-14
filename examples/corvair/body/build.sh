@@ -7,4 +7,4 @@ cd "$(dirname "$0")"
 OUT="${1:-$HOME/.local/share/Twisted Builds/Harness Designer/vehicles/chevrolet-corvair-1965-69-convertible.json}"
 mkdir -p "$(dirname "$OUT")"
 python3 ../../../tools/body_survey/build_package.py fisher_underbody.yml \
-  --survey survey.csv --estimates estimates.csv --panels panels.yml --meta meta.yml -o "$OUT"
+  --survey survey.csv --estimates estimates.csv --panels panels.yml --skin skin.yml --meta meta.yml -o "$OUT"

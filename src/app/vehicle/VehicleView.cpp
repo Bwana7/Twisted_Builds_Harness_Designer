@@ -71,6 +71,7 @@ double distanceToRun(const QPointF &p, const QPointF &a, const QPointF &b)
 }
 
 const QColor kBody(176, 186, 196);
+const QColor kSkin(196, 170, 120);     // the outside of the body
 const QColor kPart(70, 110, 160);
 const QColor kLoom(214, 120, 30);
 const QColor kConnector(190, 40, 150);
@@ -138,7 +139,8 @@ VehicleView::VehicleView(Document *document, SelectionModel *selection, QWidget 
     m_show->setPopupMode(QToolButton::InstantPopup);
     m_show->setAccessibleName(tr("Layers to show"));
     auto *menu = new QMenu(m_show);
-    const std::pair<QString, Layer> layers[] = {{tr("Body panels"), Body},
+    const std::pair<QString, Layer> layers[] = {{tr("Exterior skin"), Skin},
+                                                {tr("Body panels"), Body},
                                                 {tr("Factory components"), Parts},
                                                 {tr("Factory loom routing"), Looms},
                                                 {tr("Factory connections"), Connectors},
@@ -580,6 +582,16 @@ QImage VehicleView::render(const QSize &size)
             for (const QString &id : panel.points)
                 corners.push_back(toQt(p->point(id)->mm));
             m_renderer.polygon(corners, body);
+        }
+    }
+    if (m_layers & Skin) {
+        // Fainter than the panels: it wraps everything else.
+        QColor skin = kSkin;
+        skin.setAlphaF(m_seeThrough->isChecked() ? 0.2 : 1.0);
+        for (const vehicle::Skin &surface : p->skins) {
+            for (const std::array<int, 3> &t : surface.triangles)
+                m_renderer.triangle(toQt(surface.vertices[size_t(t[0])]), toQt(surface.vertices[size_t(t[1])]),
+                                    toQt(surface.vertices[size_t(t[2])]), skin);
         }
     }
     QImage image = m_renderer.finish();
