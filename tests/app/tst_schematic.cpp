@@ -194,6 +194,43 @@ private slots:
         QCOMPARE(view.transform(), zoomed);
     }
 
+    // A wire to an item not in the layout joins that item to the loom, in the wire's undo step;
+    // it stays flagged in Problems until moved or confirmed.
+    void wiredItemJoinsTheLayout()
+    {
+        Fixture f;
+        Harness h;
+        h.connectors = {testing::connector(u"a"_s, 1), testing::connector(u"b"_s, 1), testing::connector(u"c"_s, 1)};
+        h.wires = {testing::wire(u"w1"_s, PinRef{u"a"_s, u"a1"_s}, PinRef{u"b"_s, u"b1"_s})};
+        h.layoutNodes = {testing::node(u"nA"_s, LayoutNodeType::Connector, u"a"_s),
+                         testing::node(u"nX"_s, LayoutNodeType::Branch, {}),
+                         testing::node(u"nB"_s, LayoutNodeType::Connector, u"b"_s)};
+        h.layoutNodes[2].position = QPointF(400, 0);
+        h.layoutSegments = {testing::segment(u"s1"_s, u"nA"_s, u"nX"_s, 100), testing::segment(u"s2"_s, u"nX"_s, u"nB"_s, 100)};
+        f.reset(h);
+        Wire w = testing::wire(u"w2"_s, PinRef{u"c"_s, u"c1"_s}, PinRef{u"b"_s, u"b1"_s});
+        f.document.undoStack()->push(addWire(f.model(), w, {}, u"Add wire"_s).release());
+        const Harness &after = f.model()->harness();
+        QCOMPARE(after.layoutNodes.size(), size_t(4));
+        QVERIFY(after.layoutNodes.back().autoPlaced && after.layoutNodes.back().refId == u"c"_s);
+        auto flagged = [&] {
+            int n = 0;
+            for (const calc::Problem &p : calc::findProblems(f.model()->harness(), f.model()->library(), nullptr))
+                n += p.kind == calc::Problem::Kind::AutoPlaced;
+            return n;
+        };
+        QCOMPARE(flagged(), 1);
+        const QString nodeId = after.layoutNodes.back().id;
+        f.document.undoStack()->push(confirmLayoutPoints(f.model(), {nodeId}).release());
+        QCOMPARE(flagged(), 0);
+        QVERIFY(!confirmLayoutPoints(f.model()));
+        f.document.undoStack()->undo(); // the confirmation
+        f.document.undoStack()->undo(); // the wire, with its new layout point and segment
+        QCOMPARE(f.model()->harness().layoutNodes.size(), size_t(3));
+        QCOMPARE(f.model()->harness().layoutSegments.size(), size_t(2));
+        QVERIFY(!attachWiredItems(f.model())); // c has no wires now
+    }
+
     // A bulkhead splits the harness: Sheets from Modules gives each side a module and a sheet,
     // in one undo step; a connector added on a module's sheet joins that module.
     void moduleSheetsUndoAndNewItems()

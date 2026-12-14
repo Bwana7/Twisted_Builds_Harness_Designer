@@ -485,6 +485,14 @@ void LayoutNodeItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *, 
     const QColor body = bodyColor(pal);
     const bool unassigned = m_node.refId.isEmpty() && m_node.type != LayoutNodeType::Branch;
     painter->setRenderHint(QPainter::Antialiasing);
+    if (m_node.autoPlaced) {
+        // Placed by the app: a dashed amber ring until it is moved or confirmed.
+        painter->save();
+        painter->setPen(QPen(QColor(230, 140, 20), 2, Qt::DashLine));
+        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(QPointF(0, 0), 16, 16);
+        painter->restore();
+    }
 
     // Leads beside the node: drag handles for drawing a segment. Hidden until the node is
     // hovered or selected so they do not clutter the drawing.

@@ -314,6 +314,9 @@ struct LayoutNode {
     // Where the point sits in the vehicle (millimeters, vehicle package axes); unset = not
     // placed in the Vehicle view yet.
     std::optional<vehicle::Vec3> vehiclePos;
+    // Put in the layout by the app when its item got wires in the schematic
+    // (model/LayoutAttach.h): flagged until the user moves or confirms it.
+    bool autoPlaced = false;
 
     bool operator==(const LayoutNode &) const = default;
 };

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "calc/WireLength.h"
 #include "model/Fragment.h"
+#include "model/LayoutAttach.h"
 #include "model/HarnessModel.h"
 #include "model/Queries.h"
+#include "SampleHarness.h"
 
+#include <QLineF>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -65,6 +69,63 @@ class TestModelOps : public QObject
     Q_OBJECT
 
 private slots:
+    void wiredItemsJoinTheNearestBranch()
+    {
+        // A and B in the layout, joined through branch point X. C gets two wires to A and one
+        // to B: it joins the loom at X; D, wired only to C, joins after it.
+        Harness h;
+        h.connectors = {testing::connector(u"a"_s, 3), testing::connector(u"b"_s, 1), testing::connector(u"c"_s, 4),
+                        testing::connector(u"d"_s, 1)};
+        h.wires = {testing::wire(u"w1"_s, PinRef{u"c"_s, u"c1"_s}, PinRef{u"a"_s, u"a1"_s}),
+                   testing::wire(u"w2"_s, PinRef{u"c"_s, u"c2"_s}, PinRef{u"a"_s, u"a2"_s}),
+                   testing::wire(u"w3"_s, PinRef{u"c"_s, u"c3"_s}, PinRef{u"b"_s, u"b1"_s}),
+                   testing::wire(u"w4"_s, PinRef{u"d"_s, u"d1"_s}, PinRef{u"c"_s, u"c4"_s})};
+        h.layoutNodes = {testing::node(u"nA"_s, LayoutNodeType::Connector, u"a"_s),
+                         testing::node(u"nX"_s, LayoutNodeType::Branch, {}),
+                         testing::node(u"nB"_s, LayoutNodeType::Connector, u"b"_s)};
+        h.layoutNodes[0].position = QPointF(0, 0);
+        h.layoutNodes[1].position = QPointF(300, 0);
+        h.layoutNodes[2].position = QPointF(600, 0);
+        h.layoutSegments = {testing::segment(u"s1"_s, u"nA"_s, u"nX"_s, 500), testing::segment(u"s2"_s, u"nX"_s, u"nB"_s, 400)};
+        QCOMPARE(calc::LayoutGraph(h).route(h.wires[0]).status == calc::RouteStatus::Ok, false);
+
+        Harness after = h;
+        const LayoutAttach attach = attachToLoom(after);
+        QCOMPARE(attach.nodeIds.size(), size_t(2));
+        const LayoutNode &c = after.layoutNodes[3];
+        QCOMPARE(c.refId, u"c"_s);
+        QVERIFY(c.autoPlaced);
+        QCOMPARE(after.layoutSegments[2].nodeA, u"nX"_s);
+        QCOMPARE(after.layoutSegments[2].nodeB, c.id);
+        QCOMPARE(after.layoutSegments[2].lengthMm, 0.0);
+        QCOMPARE(after.layoutNodes[4].refId, u"d"_s);
+        QCOMPARE(after.layoutSegments[3].nodeA, u"nX"_s); // D through C's branch, not past connector C
+        for (const LayoutNode &n : after.layoutNodes) {
+            if (n.id != c.id)
+                QVERIFY(QLineF(n.position, c.position).length() >= 40);
+        }
+        const calc::LayoutGraph graph(after);
+        for (const Wire &w : after.wires)
+            QVERIFY2(graph.route(w).status == calc::RouteStatus::Ok, qPrintable(w.id));
+        QVERIFY(attach.notes.first().contains(u"C joins the loom at the branch nearest A"_s));
+        // Done: again adds nothing.
+        Harness again = after;
+        QVERIFY(attachToLoom(again).nodeIds.empty());
+
+        // Modules: C in B's module joins B's side of the loom, not A's.
+        Harness m = h;
+        m.modules = {Module{u"m1"_s, u"Front"_s, {}, {}, {}}, Module{u"m2"_s, u"Engine"_s, {}, {}, {}}};
+        m.connectors[0].moduleId = u"m1"_s;
+        m.connectors[1].moduleId = u"m2"_s;
+        m.connectors[2].moduleId = u"m2"_s;
+        m.layoutNodes.erase(m.layoutNodes.begin() + 1); // no branch: joins B's own point
+        m.layoutSegments = {testing::segment(u"s1"_s, u"nA"_s, u"nB"_s, 900)};
+        attachToLoom(m, {u"c"_s});
+        QCOMPARE(m.layoutSegments.back().nodeA, u"nB"_s);
+        // Only the items asked for.
+        QVERIFY(std::none_of(m.layoutNodes.begin(), m.layoutNodes.end(), [](const LayoutNode &n) { return n.refId == u"d"_s; }));
+    }
+
     void unitConversions()
     {
         // 1 in = 25.4 mm exactly; 1 cm = 10 mm.

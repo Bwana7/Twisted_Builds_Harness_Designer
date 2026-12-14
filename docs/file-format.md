@@ -284,6 +284,10 @@ more wires end on it.
   when non-empty. The node must have a non-empty `refId`. Files written before v0.1.1 name
   this list `sharedSpliceIds` (splice ids only); it is still read.
 - At most one node may reference the same item (through `refId` or `sharedSpliceIds`).
+- `autoPlaced` (optional, written only when `true`): the app put this node in the layout
+  when its item got wires in the schematic, joined to its module's loom by a segment of no
+  length; it stays flagged in the Problems panel until the node is moved or confirmed.
+  Older versions keep the key unread.
 - `position` is for drawing only. `lengthMm` is the entered branch length. A segment whose
   two nodes are placed in the vehicle counts the length of its route there instead
   (`vehiclePath`), unless `lengthLocked` is `true` (optional, written only when `true`):

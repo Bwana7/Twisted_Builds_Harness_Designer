@@ -5,6 +5,7 @@
 // undo command (a macro with children where needed), ready to push.
 
 #include "calc/Bulkhead.h"
+#include "model/LayoutAttach.h"
 #include "model/ModuleSheets.h"
 #include "commands/EntityCommands.h"
 #include "model/HarnessModel.h"
@@ -56,7 +57,8 @@ std::unique_ptr<QUndoCommand> pasteFragment(HarnessModel *model, Harness fragmen
 
 // Adds a wire; one without a circuit id gets nextCircuitId(). Empty circuit text is filled across it (fillEmptyCircuitText): a pin
 // without text takes the text of the pin at the other end (through splices), and an
-// unnamed wire takes it as its name. One undo step.
+// unnamed wire takes it as its name. An end item not in the layout joins its module's loom
+// (attachToLoom), flagged until moved or confirmed. One undo step.
 std::unique_ptr<QUndoCommand> addWire(HarnessModel *model, Wire wire, Placements placements,
                                       const QString &text);
 
@@ -117,6 +119,15 @@ QString nextBulkheadLabel(const Harness &harness, int skip = 0);
 std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::BulkheadPlan &plan,
                                              const BulkheadPlacement &placement,
                                              QSet<QString> *newConnectorIds = nullptr);
+
+// ---- Layout in step with the schematic (model/LayoutAttach.h) -------------------------
+
+// Joins every wired item that is not in the layout to its module's loom (attachToLoom), as
+// one undo step; null if none can be. What was joined goes to `notes`.
+std::unique_ptr<QUndoCommand> attachWiredItems(HarnessModel *model, QStringList *notes = nullptr);
+// Clears the app's flag on layout points it placed (`nodeIds`, empty = all flagged). Null if
+// none is flagged.
+std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds = {});
 
 // ---- Modules and their sheets (model/ModuleSheets.h) ----------------------------------
 

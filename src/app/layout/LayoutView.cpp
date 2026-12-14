@@ -708,6 +708,7 @@ void LayoutView::commitMoves()
             continue;
         LayoutNode updated = *node;
         updated.position = item->pos();
+        updated.autoPlaced = false; // moved by hand: the app's placement is taken care of
         new UpdateEntityCommand<LayoutNode>(model, updated, {}, macro.get());
         moved.insert(id);
     }

@@ -8,6 +8,7 @@ add_library(tbh_core STATIC
     model/PinLabels.h model/PinLabels.cpp
     model/Queries.h model/Queries.cpp
     model/ModuleSheets.h model/ModuleSheets.cpp
+    model/LayoutAttach.h model/LayoutAttach.cpp
     vehicle/VehiclePackage.h vehicle/VehiclePackage.cpp
     bom/Bom.h bom/Bom.cpp
     bom/BomCsv.h bom/BomCsv.cpp

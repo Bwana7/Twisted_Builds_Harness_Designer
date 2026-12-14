@@ -72,6 +72,7 @@ private:
     QString m_id;
     QComboBox *m_ref;
     QLabel *m_segments;
+    QPushButton *m_confirm; // shown on points the app placed (LayoutNode::autoPlaced)
 };
 
 // One label or tie on the layout: text, part number, protective cover, where it sits.

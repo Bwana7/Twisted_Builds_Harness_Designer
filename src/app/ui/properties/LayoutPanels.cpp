@@ -5,6 +5,7 @@
 #include "calc/Bundle.h"
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
+#include "commands/EditOps.h"
 #include "commands/EntityCommands.h"
 #include "model/Queries.h"
 #include "ui/Format.h"
@@ -327,13 +328,21 @@ LayoutNodePanel::LayoutNodePanel(Document *document, QWidget *parent)
     , m_document(document)
     , m_ref(new QComboBox(this))
     , m_segments(new QLabel(this))
+    , m_confirm(new QPushButton(tr("&Confirm placement"), this))
 {
     m_ref->setToolTip(tr("What this point in the layout is: a connector, a splice, a wire end, or a "
                          "plain branch point."));
+    m_confirm->setToolTip(tr("The app joined this point to the loom when its item got wires. Keep it where it "
+                             "is (or drag it where it belongs, which confirms it too)."));
     auto *form = new QFormLayout(this);
     form->addRow(tr("Represents:"), m_ref);
     form->addRow(tr("Segments:"), m_segments);
+    form->addRow(m_confirm);
     connect(m_ref, &QComboBox::activated, this, &LayoutNodePanel::commit);
+    connect(m_confirm, &QPushButton::clicked, this, [this] {
+        if (auto command = confirmLayoutPoints(m_document->model(), {m_id}))
+            m_document->undoStack()->push(command.release());
+    });
     HarnessModel *model = document->model();
     for (auto signal : {&HarnessModel::entityAdded, &HarnessModel::entityChanged, &HarnessModel::entityRemoved})
         connect(model, signal, this, [this] {
@@ -354,6 +363,7 @@ void LayoutNodePanel::refresh()
     const LayoutNode *node = m_document->model()->find<LayoutNode>(m_id);
     if (!node)
         return;
+    m_confirm->setVisible(node->autoPlaced);
     QSet<QString> taken;
     for (const LayoutNode &n : h.layoutNodes) {
         if (n.id != m_id)

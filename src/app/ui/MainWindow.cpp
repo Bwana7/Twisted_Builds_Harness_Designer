@@ -398,6 +398,8 @@ void MainWindow::createDocks()
                     } else if (kind == calc::Problem::Kind::ComponentClash
                                || kind == calc::Problem::Kind::ComponentConnector) {
                         selection.components.insert(id);
+                    } else if (kind == calc::Problem::Kind::AutoPlaced) {
+                        selection.layoutNodes.insert(id);
                     } else {
                         selection.layoutSegments.insert(id);
                     }
@@ -407,6 +409,7 @@ void MainWindow::createDocks()
                                        || kind == calc::Problem::Kind::ComponentClash
                                        || kind == calc::Problem::Kind::ComponentConnector;
                 const bool inLayout = inVehicle || kind == calc::Problem::Kind::SegmentWithoutLength
+                                      || kind == calc::Problem::Kind::AutoPlaced
                                       || kind == calc::Problem::Kind::SleevingTooSmall;
                 showEditor(inLayout ? static_cast<QWidget *>(m_layout) : static_cast<QWidget *>(m_schematic));
                 if (inVehicle)
@@ -586,6 +589,23 @@ void MainWindow::createMenus()
     };
     connect(m_selection, &SelectionModel::selectionChanged, this, updateBulkhead);
     updateBulkhead();
+    QAction *attach = arrange->addAction(tr("&Join Wired Items to the Layout"), this, [this] {
+        QStringList notes;
+        auto command = app::attachWiredItems(m_document->model(), &notes);
+        if (command)
+            m_document->undoStack()->push(command.release());
+        postStatus(notes.isEmpty() ? tr("Every wired item that can join a loom is in the layout.") : notes.join(u' '));
+    });
+    attach->setStatusTip(tr("Put each item that has wires but no layout point beside the loom of the item it shares "
+                            "the most wires with; each stays flagged in Problems until moved or confirmed"));
+    QAction *confirm = arrange->addAction(tr("Con&firm Layout Points"), this, [this] {
+        const QSet<QString> chosen = m_selection->selection().layoutNodes;
+        auto command = app::confirmLayoutPoints(m_document->model(), chosen);
+        if (command)
+            m_document->undoStack()->push(command.release());
+        postStatus(command ? tr("Confirmed.") : tr("No flagged layout point %1.").arg(chosen.isEmpty() ? tr("left") : tr("selected")));
+    });
+    confirm->setStatusTip(tr("Accept where the app put the selected layout points (else all it placed)"));
     QAction *moduleSheets = arrange->addAction(tr("Sheets from &Modules"), this, &MainWindow::syncModuleSheets);
     moduleSheets->setObjectName(u"moduleSheetsAction"_s);
     moduleSheets->setStatusTip(tr("Give each section between bulkheads a module, and each module a sheet showing "

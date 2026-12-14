@@ -827,6 +827,15 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
                                 Problem::Severity::Error});
         }
     }
+    for (const LayoutNode &n : harness.layoutNodes) {
+        if (!n.autoPlaced)
+            continue;
+        problems.push_back({Problem::Kind::AutoPlaced, n.id,
+                            Tr::tr("%1 was joined to the loom by the app when it got wires: move it in the layout "
+                                   "or confirm it.")
+                                .arg(layoutRefLabel(harness, n.refId)),
+                            Problem::Severity::Incomplete});
+    }
     if (const auto spacing = harness.settings.maxSupportSpacingMm) {
         const Units units = harness.info.units;
         const auto text = [&](double mm) {

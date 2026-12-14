@@ -399,6 +399,55 @@ std::unique_ptr<QUndoCommand> pasteFragment(HarnessModel *model, Harness fragmen
     return macro;
 }
 
+namespace {
+
+// The layout points and segments attachToLoom added to `after`, as commands under `macro`.
+void addAttachCommands(HarnessModel *model, const Harness &after, const LayoutAttach &attach, QUndoCommand *macro)
+{
+    for (const QString &id : attach.nodeIds) {
+        for (const LayoutNode &n : after.layoutNodes) {
+            if (n.id == id)
+                new AddEntityCommand<LayoutNode>(model, n, {}, {}, macro);
+        }
+    }
+    for (const QString &id : attach.segmentIds) {
+        for (const LayoutSegment &s : after.layoutSegments) {
+            if (s.id == id)
+                new AddEntityCommand<LayoutSegment>(model, s, {}, {}, macro);
+        }
+    }
+}
+
+} // namespace
+
+std::unique_ptr<QUndoCommand> attachWiredItems(HarnessModel *model, QStringList *notes)
+{
+    Harness after = model->harness();
+    const LayoutAttach attach = attachToLoom(after);
+    if (notes)
+        *notes = attach.notes;
+    if (attach.nodeIds.empty())
+        return nullptr;
+    auto macro = std::make_unique<QUndoCommand>(Tr::tr("Join wired items to the layout"));
+    addAttachCommands(model, after, attach, macro.get());
+    return macro;
+}
+
+std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds)
+{
+    auto macro = std::make_unique<QUndoCommand>(Tr::tr("Confirm layout points"));
+    bool any = false;
+    for (const LayoutNode &n : model->harness().layoutNodes) {
+        if (!n.autoPlaced || (!nodeIds.isEmpty() && !nodeIds.contains(n.id)))
+            continue;
+        LayoutNode confirmed = n;
+        confirmed.autoPlaced = false;
+        new UpdateEntityCommand<LayoutNode>(model, confirmed, {}, macro.get());
+        any = true;
+    }
+    return any ? std::move(macro) : nullptr;
+}
+
 std::unique_ptr<QUndoCommand> addWire(HarnessModel *model, Wire wire, Placements placements,
                                       const QString &text)
 {
@@ -407,9 +456,12 @@ std::unique_ptr<QUndoCommand> addWire(HarnessModel *model, Wire wire, Placements
         wire.circuitId = nextCircuitId(after);
     after.wires.push_back(std::move(wire));
     const CircuitTextFill fill = fillEmptyCircuitText(after, {after.wires.back().id});
+    const Wire added = after.wires.back();
+    const LayoutAttach attach = attachToLoom(after, {wireEndItemId(added.endA), wireEndItemId(added.endB)});
     auto macro = std::make_unique<QUndoCommand>(text);
-    new AddEntityCommand<Wire>(model, after.wires.back(), std::move(placements), {}, macro.get());
-    addFillUpdates(model, after, fill, macro.get(), {}, after.wires.back().id);
+    new AddEntityCommand<Wire>(model, added, std::move(placements), {}, macro.get());
+    addFillUpdates(model, after, fill, macro.get(), {}, added.id);
+    addAttachCommands(model, after, attach, macro.get());
     return macro;
 }
 

@@ -448,6 +448,7 @@ LayoutNode readLayoutNode(ObjectReader r)
     n.position = QPointF(pos.number("x", 0.0), pos.number("y", 0.0));
     if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
         n.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
+    n.autoPlaced = r.boolean("autoPlaced", false);
     n.extra = r.extra();
     return n;
 }
@@ -963,6 +964,10 @@ QJsonObject writeLayoutNode(const LayoutNode &n)
         o[u"vehicle"] = writeVec3(*n.vehiclePos);
     else
         o.remove(u"vehicle");
+    if (n.autoPlaced)
+        o[u"autoPlaced"] = true;
+    else
+        o.remove(u"autoPlaced");
     return o;
 }
 
