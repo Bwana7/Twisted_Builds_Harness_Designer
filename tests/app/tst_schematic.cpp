@@ -194,6 +194,38 @@ private slots:
         QCOMPARE(view.transform(), zoomed);
     }
 
+    // A bulkhead splits the harness: Sheets from Modules gives each side a module and a sheet,
+    // in one undo step; a connector added on a module's sheet joins that module.
+    void moduleSheetsUndoAndNewItems()
+    {
+        Fixture f;
+        Harness h;
+        h.connectors = {testing::connector(u"a"_s, 1), testing::connector(u"j"_s, 1), testing::connector(u"p"_s, 1),
+                        testing::connector(u"b"_s, 1)};
+        h.connectors[1].mateId = u"p"_s;
+        h.connectors[2].mateId = u"j"_s;
+        h.wires = {testing::wire(u"w1"_s, PinRef{u"a"_s, u"a1"_s}, PinRef{u"j"_s, u"j1"_s}),
+                   testing::wire(u"w2"_s, PinRef{u"p"_s, u"p1"_s}, PinRef{u"b"_s, u"b1"_s})};
+        f.reset(h);
+        const Harness before = f.model()->harness();
+        ModuleSync sync;
+        auto command = syncModuleSheets(f.model(), &sync);
+        QVERIFY(command);
+        f.document.undoStack()->push(command.release());
+        QCOMPARE(f.model()->harness().modules.size(), size_t(2));
+        QCOMPARE(f.model()->harness().schematic.sheets.size(), size_t(2));
+        QVERIFY(!syncModuleSheets(f.model())); // in step: nothing to do
+        f.document.undoStack()->undo();
+        QCOMPARE(f.model()->harness(), before);
+        f.document.undoStack()->redo();
+        const Harness &after = f.model()->harness();
+        const SchematicSheet &sheet = after.schematic.sheets.back();
+        QVERIFY(!sheet.moduleId.isEmpty());
+        f.scene()->setCurrentSheet(sheet.id);
+        f.view.addConnector();
+        QCOMPARE(f.model()->harness().connectors.back().moduleId, sheet.moduleId);
+    }
+
     // Adding connectors/splices repeatedly without moving the view must not stack them:
     // each new one steps 20, 20 (two grid cells) past the one already there.
     void addedItemsAreOffset()

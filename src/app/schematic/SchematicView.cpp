@@ -987,10 +987,21 @@ QPointF SchematicView::unoccupiedPosition(QPointF position) const
     return position;
 }
 
+QString SchematicView::currentSheetModule() const
+{
+    const QString sheet = m_scene->currentSheet();
+    for (const SchematicSheet &s : m_document->model()->harness().schematic.sheets) {
+        if (s.id == sheet)
+            return s.moduleId;
+    }
+    return {};
+}
+
 void SchematicView::addConnector()
 {
     Connector connector;
     connector.id = newId();
+    connector.moduleId = currentSheetModule(); // added on a module's sheet: in that module
     connector.label = uniqueLabel(QStringLiteral("J"), false);
     connector.pins = resizedPins({}, 1);
     SchematicPlacement placement;
@@ -1009,6 +1020,7 @@ void SchematicView::addSplice()
 {
     Splice splice;
     splice.id = newId();
+    splice.moduleId = currentSheetModule(); // added on a module's sheet: in that module
     splice.label = uniqueLabel(QStringLiteral("S"), true);
     SchematicPlacement placement;
     placement.position = unoccupiedPosition(viewCenterSnapped());
@@ -1025,6 +1037,7 @@ FreeEndRef SchematicView::addFreeEndAt(FreeEndKind kind, const QPointF &scenePos
 {
     FreeEnd end;
     end.id = newId();
+    end.moduleId = currentSheetModule(); // added on a module's sheet: in that module
     end.kind = kind;
     SchematicPlacement placement;
     placement.position = SchematicScene::snapped(scenePos);
@@ -1039,6 +1052,7 @@ void SchematicView::addFreeEnd(FreeEndKind kind, SchematicSymbol symbol, const Q
 {
     FreeEnd end;
     end.id = newId();
+    end.moduleId = currentSheetModule(); // added on a module's sheet: in that module
     end.kind = kind;
     end.symbol = symbol;
     end.label = label;

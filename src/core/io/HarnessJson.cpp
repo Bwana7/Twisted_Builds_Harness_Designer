@@ -1147,6 +1147,10 @@ QJsonObject writeSchematic(const Schematic &schematic, const QJsonArray &notes)
         QJsonObject so = sheet.extra;
         so[u"id"] = sheet.id;
         so[u"name"] = sheet.name;
+        if (sheet.moduleId.isEmpty())
+            so.remove(u"module");
+        else
+            so[u"module"] = sheet.moduleId;
         sheets.append(so);
     }
     o[u"sheets"] = sheets;
@@ -1182,6 +1186,7 @@ Schematic readSchematic(ObjectReader r)
             SchematicSheet sheet;
             sheet.id = sr.id();
             sheet.name = sr.string("name");
+            sheet.moduleId = sr.string("module");
             sheet.extra = sr.extra();
             return sheet;
         });

@@ -83,6 +83,8 @@ private:
     // On that segment; the dialog defaults to where its vehicle route goes through `panelId`
     // (empty: the first panel it goes through, if any).
     void insertBulkheadAt(const QString &segmentId, const QString &panelId);
+    // Arrange > Sheets from Modules (EditOps::syncModuleSheets).
+    void syncModuleSheets();
     void showHelp(HelpDialog::Page page);
     // Offers unsaved work from sessions that ended unexpectedly. `quietIfNone` skips the
     // "nothing to recover" message (used at startup).

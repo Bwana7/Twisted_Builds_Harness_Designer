@@ -43,6 +43,8 @@ public:
     void setSnapToGrid(bool on);
 
     void addConnector();
+    // The module of the sheet shown (SchematicSheet::moduleId); empty on a sheet of the user's own.
+    QString currentSheetModule() const;
     void addSplice();
     // Adds a free end (flying lead, eyelet...) at the view center, ready to be wired.
     // `symbol` and `label` preset it, e.g. an eyelet drawn as a ground ("GND").

@@ -456,6 +456,53 @@ std::unique_ptr<QUndoCommand> updateConnector(HarnessModel *model, const Connect
     return macro;
 }
 
+std::unique_ptr<QUndoCommand> syncModuleSheets(HarnessModel *model, ModuleSync *result)
+{
+    const Harness &before = model->harness();
+    Harness after = before;
+    const ModuleSync sync = syncModulesAndSheets(after);
+    if (result)
+        *result = sync;
+    auto macro = std::make_unique<QUndoCommand>(Tr::tr("Sheets from modules"));
+    bool any = false;
+    if (after.modules != before.modules) {
+        new SetModulesCommand(model, after.modules, {}, macro.get());
+        any = true;
+    }
+    auto entities = [&](const auto &was, const auto &now) {
+        using T = typename std::decay_t<decltype(now)>::value_type;
+        for (size_t i = 0; i < now.size() && i < was.size(); ++i) {
+            if (!(now[i] == was[i])) {
+                new UpdateEntityCommand<T>(model, now[i], {}, macro.get());
+                any = true;
+            }
+        }
+    };
+    entities(before.connectors, after.connectors);
+    entities(before.splices, after.splices);
+    entities(before.freeEnds, after.freeEnds);
+    if (after.schematic.sheets != before.schematic.sheets) {
+        new SetSheetsCommand(model, after.schematic.sheets, {}, macro.get());
+        any = true;
+    }
+    std::map<QString, std::optional<SchematicPlacement>> placements;
+    for (const auto &[key, p] : after.schematic.placements) {
+        const auto it = before.schematic.placements.find(key);
+        if (it == before.schematic.placements.end() || !(it->second == p))
+            placements[key] = p;
+    }
+    for (const auto &[key, p] : before.schematic.placements) {
+        if (!after.schematic.placements.count(key))
+            placements[key] = std::nullopt;
+    }
+    if (!placements.empty()) {
+        new SetPlacementsCommand(model, placements, {}, macro.get());
+        any = true;
+    }
+    entities(before.notes, after.notes);
+    return any ? std::move(macro) : nullptr;
+}
+
 double routeStandoffMm(const Harness &harness, const Library &library, const QString &segmentId)
 {
     const auto usage = calc::wiresBySegment(harness, calc::LayoutGraph(harness)).value(segmentId);

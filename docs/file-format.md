@@ -340,6 +340,10 @@ Presentation only: where items sit on the schematic canvas.
   `[ { "id": "sheet1", "name": "Engine" }, { "id": "k3f9", "name": "" } ]`. An empty
   `name` displays as "Sheet N" by position. Missing or empty means one sheet with id
   `sheet1`. Sheet ids must be unique. Each sheet has its own canvas coordinates.
+  A sheet may name `module` (a module id, optional, written only when set): it was built for
+  that module (Arrange > Sheets from Modules) and shows the module's items and wires and both
+  halves of its bulkheads; it takes the module's name and goes when the module has no items.
+  Older versions keep the key unread.
 - `sheet` (optional, on connector, splice and free end placements and on schematic notes):
   the id of the sheet the item is on. Missing, empty or an id that names no sheet means the
   first sheet (unknown ids are cleared on load). Wire route placements have none: a wire is

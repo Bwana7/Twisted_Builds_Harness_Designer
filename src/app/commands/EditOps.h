@@ -5,6 +5,7 @@
 // undo command (a macro with children where needed), ready to push.
 
 #include "calc/Bulkhead.h"
+#include "model/ModuleSheets.h"
 #include "commands/EntityCommands.h"
 #include "model/HarnessModel.h"
 
@@ -116,6 +117,13 @@ QString nextBulkheadLabel(const Harness &harness, int skip = 0);
 std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::BulkheadPlan &plan,
                                              const BulkheadPlacement &placement,
                                              QSet<QString> *newConnectorIds = nullptr);
+
+// ---- Modules and their sheets (model/ModuleSheets.h) ----------------------------------
+
+// Brings modules and module sheets in step with the bulkheads (syncModulesAndSheets) as one
+// undo step: new modules, items' modules, the sheet list and placements. Null if nothing
+// changes; what changed and any conflicts go to `result`.
+std::unique_ptr<QUndoCommand> syncModuleSheets(HarnessModel *model, ModuleSync *result = nullptr);
 
 // ---- Routing in the vehicle (calc/PanelRouter.h) --------------------------------------
 

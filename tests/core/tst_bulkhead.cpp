@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "calc/Bulkhead.h"
+#include "model/ModuleSheets.h"
+#include "model/Queries.h"
 
 #include <QTest>
 
@@ -60,6 +62,15 @@ Library deutsch()
     return lib;
 }
 
+Wire wire(const QString &id, WireEnd a, WireEnd b)
+{
+    Wire w;
+    w.id = id;
+    w.endA = std::move(a);
+    w.endB = std::move(b);
+    return w;
+}
+
 Connector connector(const QString &id, int pins)
 {
     Connector c;
@@ -111,6 +122,113 @@ class TestBulkhead : public QObject
     Q_OBJECT
 
 private slots:
+    void bulkheadSplitsModulesAndSheets()
+    {
+        // ECU - wires - BH1-J | mated | BH1-P - wires - splice - SENSOR, all on one sheet.
+        Harness h;
+        h.connectors = {connector(u"ecu"_s, 2), connector(u"j"_s, 2), connector(u"p"_s, 2), connector(u"sensor"_s, 2)};
+        h.connectors[0].label = u"ECU"_s;
+        h.connectors[1].label = u"BH1-J"_s;
+        h.connectors[2].label = u"BH1-P"_s;
+        h.connectors[3].label = u"SENSOR"_s;
+        h.connectors[1].mateId = u"p"_s;
+        h.connectors[2].mateId = u"j"_s;
+        Splice sp;
+        sp.id = u"sp"_s;
+        sp.label = u"S1"_s;
+        h.splices = {sp};
+        auto pin = [&](const QString &c, int i) {
+            for (const Connector &x : h.connectors)
+                if (x.id == c)
+                    return WireEnd{PinRef{c, x.pins[size_t(i)].id}};
+            return WireEnd{};
+        };
+        h.wires = {wire(u"w1"_s, pin(u"ecu"_s, 0), pin(u"j"_s, 0)), wire(u"w2"_s, pin(u"ecu"_s, 1), pin(u"j"_s, 1)),
+                   wire(u"w3"_s, pin(u"p"_s, 0), SpliceRef{u"sp"_s}), wire(u"w4"_s, pin(u"p"_s, 1), SpliceRef{u"sp"_s}),
+                   wire(u"w5"_s, SpliceRef{u"sp"_s}, pin(u"sensor"_s, 0))};
+        const double xs[] = {0, 400, 800, 1600};
+        for (size_t i = 0; i < h.connectors.size(); ++i)
+            h.schematic.placements[h.connectors[i].id].position = QPointF(xs[i], 100);
+        h.schematic.placements[u"sp"_s].position = QPointF(1200, 100);
+        QVERIFY(splitByBulkheads(h));
+        QCOMPARE(wiredSections(h).size(), size_t(2));
+
+        Harness s = h;
+        const ModuleSync sync = syncModulesAndSheets(s);
+        QVERIFY(sync.conflicts.isEmpty());
+        QCOMPARE(s.modules.size(), size_t(2));
+        QCOMPARE(s.modules[0].name, u"ECU side"_s);
+        const QString cabin = s.connectors[0].moduleId, engine = s.connectors[3].moduleId;
+        QVERIFY(!cabin.isEmpty() && !engine.isEmpty() && cabin != engine);
+        QCOMPARE(s.connectors[1].moduleId, cabin);
+        QCOMPARE(s.connectors[2].moduleId, engine);
+        QCOMPARE(s.splices[0].moduleId, engine);
+        // One sheet per module; the single own sheet emptied and went.
+        QCOMPARE(s.schematic.sheets.size(), size_t(2));
+        QString cabinSheet, engineSheet;
+        for (const SchematicSheet &sheet : s.schematic.sheets)
+            (sheet.moduleId == cabin ? cabinSheet : engineSheet) = sheet.id;
+        QVERIFY(!cabinSheet.isEmpty() && !engineSheet.isEmpty());
+        QCOMPARE(s.schematic.sheetOf(u"ecu"_s), cabinSheet);
+        QCOMPARE(s.schematic.sheetOf(u"sensor"_s), engineSheet);
+        QVERIFY(!s.schematic.isOnSheet(u"ecu"_s, engineSheet));
+        // Both bulkhead halves on both sheets, at the right edge, own half inside.
+        for (const QString &half : {u"j"_s, u"p"_s}) {
+            QVERIFY(s.schematic.isOnSheet(half, cabinSheet));
+            QVERIFY(s.schematic.isOnSheet(half, engineSheet));
+        }
+        QCOMPARE(s.schematic.sheetOf(u"j"_s), cabinSheet);
+        QCOMPARE(s.schematic.sheetOf(u"p"_s), engineSheet);
+        const auto at = [&](const QString &item, const QString &sheet) { return *s.schematic.positionOn(item, sheet); };
+        QVERIFY(at(u"j"_s, cabinSheet).x() > at(u"ecu"_s, cabinSheet).x());
+        QVERIFY(at(u"p"_s, cabinSheet).x() > at(u"j"_s, cabinSheet).x());
+        QVERIFY(at(u"p"_s, engineSheet).x() > at(u"sensor"_s, engineSheet).x());
+        QVERIFY(at(u"j"_s, engineSheet).x() > at(u"p"_s, engineSheet).x());
+        // Wires are drawn on their module's sheet.
+        for (const Wire &w : s.wires) {
+            const WireSheets ws = wireSheets(s, w);
+            const QString want = moduleOfWire(s, w) == cabin ? cabinSheet : engineSheet;
+            QVERIFY2(ws.drawnOn(want), qPrintable(w.id));
+        }
+        // Again: nothing changes, and an arrangement made on a module sheet stays.
+        s.schematic.placements[u"ecu"_s].position = QPointF(-300, 50);
+        Harness again = s;
+        const ModuleSync second = syncModulesAndSheets(again);
+        QVERIFY(second.notes.isEmpty());
+        QCOMPARE(again, s);
+    }
+
+    void moduleSheetsKeepSheetsOfYourOwn()
+    {
+        // Two own sheets: items keep them, and show on their module sheets as well.
+        Harness h;
+        h.connectors = {connector(u"a"_s, 1), connector(u"j"_s, 1), connector(u"p"_s, 1), connector(u"b"_s, 1)};
+        h.connectors[1].mateId = u"p"_s;
+        h.connectors[2].mateId = u"j"_s;
+        h.wires = {wire(u"w1"_s, PinRef{u"a"_s, h.connectors[0].pins[0].id}, PinRef{u"j"_s, h.connectors[1].pins[0].id}),
+                   wire(u"w2"_s, PinRef{u"p"_s, h.connectors[2].pins[0].id}, PinRef{u"b"_s, h.connectors[3].pins[0].id})};
+        h.schematic.sheets.push_back(SchematicSheet{u"sheet2"_s, u"Power"_s, {}});
+        h.schematic.placements[u"b"_s].sheetId = u"sheet2"_s;
+        h.schematic.placements[u"p"_s].sheetId = u"sheet2"_s;
+        Harness s = h;
+        syncModulesAndSheets(s);
+        QCOMPARE(s.schematic.sheets.size(), size_t(4));
+        QCOMPARE(s.schematic.sheetOf(u"a"_s), kDefaultSheetId);
+        QCOMPARE(s.schematic.sheetOf(u"b"_s), u"sheet2"_s);
+        QCOMPARE(s.schematic.sheetsOf(u"a"_s).size(), size_t(2));
+        // A wire joining items of two modules is left to the user.
+        Harness c = s;
+        c.wires.push_back(wire(u"w3"_s, PinRef{u"a"_s, c.connectors[0].pins[0].id}, PinRef{u"b"_s, c.connectors[3].pins[0].id}));
+        QVERIFY(!syncModulesAndSheets(c).conflicts.isEmpty());
+        // No bulkhead: no modules, nothing changes.
+        Harness plain = h;
+        for (Connector &x : plain.connectors)
+            x.mateId.clear();
+        Harness untouched = plain;
+        syncModulesAndSheets(plain);
+        QCOMPARE(plain, untouched);
+    }
+
     void wiresThroughASegmentAndTheirSides()
     {
         Harness h = twoEnds({{18, 5.0}, {20, std::nullopt}});

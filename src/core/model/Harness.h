@@ -425,6 +425,9 @@ struct SchematicSheet {
     QString id;
     QString name; // empty = "Sheet N" by position
     QJsonObject extra;
+    // Built for this module (model/ModuleSheets.h): shows the module's items and wires and its
+    // bulkheads. Empty = a sheet of the user's own.
+    QString moduleId;
 
     bool operator==(const SchematicSheet &) const = default;
 };

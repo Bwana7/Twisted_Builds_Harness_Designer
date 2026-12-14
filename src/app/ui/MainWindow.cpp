@@ -13,6 +13,7 @@
 #include "layout/LayoutScene.h"
 #include "schematic/SchematicScene.h"
 #include "ui/HelpDialog.h"
+#include "commands/UndoBatch.h"
 #include "ui/BulkheadDialog.h"
 #include "ui/LibraryDialog.h"
 #include "model/Queries.h"
@@ -585,6 +586,10 @@ void MainWindow::createMenus()
     };
     connect(m_selection, &SelectionModel::selectionChanged, this, updateBulkhead);
     updateBulkhead();
+    QAction *moduleSheets = arrange->addAction(tr("Sheets from &Modules"), this, &MainWindow::syncModuleSheets);
+    moduleSheets->setObjectName(u"moduleSheetsAction"_s);
+    moduleSheets->setStatusTip(tr("Give each section between bulkheads a module, and each module a sheet showing "
+                                  "its items, its wires and both halves of its bulkheads"));
     arrange->addSeparator();
     QMenu *moveToSheet = arrange->addMenu(tr("Move to &Sheet"));
     connect(moveToSheet, &QMenu::aboutToShow, view, [view, moveToSheet] {
@@ -804,17 +809,38 @@ void MainWindow::insertBulkheadAt(const QString &segmentId, const QString &panel
     auto command = app::insertBulkhead(model, dialog.plan(), dialog.placement(), &added);
     if (!command)
         return;
-    m_document->undoStack()->push(command.release());
+    ModuleSync sync;
+    {
+        // The bulkhead and the modules and sheets it makes: one undo step.
+        UndoBatch batch(m_document->undoStack(), tr("Insert bulkhead"));
+        batch.push(std::move(command));
+        batch.push(app::syncModuleSheets(model, &sync));
+    }
     QStringList parts;
     for (const calc::BulkheadHousing &h : dialog.plan().housings)
         parts << tr("%1 / %2").arg(h.receptacle.partNumber, h.plug.partNumber);
     int wires = 0;
     for (const calc::BulkheadHousing &h : dialog.plan().housings)
         wires += int(h.cavities.size());
-    postStatus(tr("Inserted a bulkhead: %1, carrying %n wire(s).", nullptr, wires).arg(parts.join(u", ")));
+    postStatus(tr("Inserted a bulkhead: %1, carrying %n wire(s).", nullptr, wires).arg(parts.join(u", ")) + u' '
+               + (sync.notes + sync.conflicts).join(u' '));
     Selection selection;
     selection.connectors = added;
     m_selection->setSelection(selection);
+}
+
+void MainWindow::syncModuleSheets()
+{
+    ModuleSync sync;
+    auto command = app::syncModuleSheets(m_document->model(), &sync);
+    if (command)
+        m_document->undoStack()->push(command.release());
+    QStringList text = sync.notes + sync.conflicts;
+    if (text.isEmpty())
+        text << (m_document->model()->harness().modules.empty()
+                     ? tr("No modules: insert a bulkhead to split the harness into modules.")
+                     : tr("The module sheets are up to date."));
+    postStatus(text.join(u' '));
 }
 
 void MainWindow::editLibrary()
