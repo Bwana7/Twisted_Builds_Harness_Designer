@@ -1,13 +1,15 @@
 # Body panels through survey, estimate (and underbody) point ids, each a flat convex polygon with
 # its corners in order around the edge. A panel is drawn once all its points exist.
 panels:
-  # Front compartment: lower floor at the front, a ribbed step up to the raised floor over the
-  # tank, the dash panel behind it; side walls under the hood opening edges.
+  # Front compartment: floor rising to the valance at the front, flat lower floor, the fuel tank
+  # (ribbed vertical front face, flat top) against the firewall; side walls under the hood opening edges.
+  - {id: fc-floor-nose, name: Front compartment floor rising to the valance, group: Front compartment,
+     points: [fc-floor-front-L, fc-floor-front-R, fc-floor-bend-R, fc-floor-bend-L]}
   - {id: fc-floor, name: Front compartment lower floor, group: Front compartment,
-     points: [fc-floor-front-L, fc-floor-front-R, fc-step-bottom-R, fc-step-bottom-L]}
-  - {id: fc-step, name: Front compartment step to the raised floor, group: Front compartment,
+     points: [fc-floor-bend-L, fc-floor-bend-R, fc-step-bottom-R, fc-step-bottom-L]}
+  - {id: fc-step, name: Fuel tank front face, group: Front compartment,
      points: [fc-step-bottom-L, fc-step-bottom-R, fc-raised-front-R, fc-raised-front-L]}
-  - {id: fc-raised, name: Front compartment raised floor (tank area), group: Front compartment,
+  - {id: fc-raised, name: Fuel tank top, group: Front compartment,
      points: [fc-raised-front-L, fc-raised-front-R, fc-raised-rear-R, fc-raised-rear-L]}
   - {id: fc-front-wall, name: Front compartment front wall, group: Front compartment,
      points: [fc-floor-front-L, fc-top-front-L, fc-top-front-R, fc-floor-front-R]}

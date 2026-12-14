@@ -15,21 +15,22 @@ door-top-L,Door top at mid door L,Exterior,point,75,-34.5,34.5,yes,,,,1.5,"TAPE 
 rocker-bottom-L,Rocker bottom below the door L,Exterior,point,75,-33,6.75,yes,,,,1.5,TAPE z
 windshield-top,Windshield frame top,Exterior,point,70,0,48,,,,,3,"TAPE z (approx.); SIDE x"
 # Front compartment,,,,,,,,,,,,
-fc-floor-front-L,Front compartment lower floor: front outboard corner L,Front compartment,point,4,-20.91,13.5,yes,,,,2.5,"FC: lower floor at the front wall; on the side wall plane"
+fc-floor-front-L,Front compartment floor: front outboard corner at the valance L,Front compartment,point,4,-20.91,17,yes,,,,2.5,"Aaron: floor bends up in front to meet the valance; on the side wall plane"
+fc-floor-bend-L,Front compartment lower floor: front bend L,Front compartment,point,9,-20,13,yes,,,,2.5,"Aaron: flat until it bends up in front; height estimated (one sheet above the Fisher front rails)"
 fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,5.2,-21,31.5,yes,,,,2.5,"FC: sides about 39 in long behind the cowl lip"
 fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,44.2,-24,34,yes,,,,1.5,"SIDE hinge x; FC 48 in wide at the cowl; z near the 34.5 belt"
-fc-floor-rear-L,Front compartment side wall: bottom rear corner L,Front compartment,point,39.5,-23.64,13.5,yes,,,,2.5,FC (at the firewall; on the side wall plane)
-fc-step-bottom-L,Raised floor front step: bottom corner L,Front compartment,point,23.5,-15,13.5,yes,,,,2,"FC: ribbed step about 12 in along its slope"
-fc-raised-front-L,Raised floor (tank area): front corner L,Front compartment,point,30.3,-15,22.5,yes,,,,2,"FC: dash wall about 12 in below the cowl lip; raised floor about 10 in deep"
-fc-raised-rear-L,Raised floor: rear corner at the vertical firewall L,Front compartment,point,39.5,-15,22.5,yes,,,,2,FC (against the vertical firewall)
+fc-floor-rear-L,Front compartment side wall: bottom rear corner L,Front compartment,point,39.5,-23.64,13,yes,,,,2.5,FC (at the firewall; on the side wall plane)
+fc-step-bottom-L,Fuel tank front face: bottom corner L,Front compartment,point,29.5,-15,13,yes,,,,2,"Aaron: tank front face about 12 in tall and vertical; top about 10 in long"
+fc-raised-front-L,Fuel tank top: front corner L,Front compartment,point,29.5,-15,25,yes,,,,2,"Aaron: 12 in above the lower floor"
+fc-raised-rear-L,Fuel tank top: rear corner at the vertical firewall L,Front compartment,point,39.5,-15,25,yes,,,,2,"Aaron: tank top flat, about 10 in long"
 headlamp-housing-L,Headlamp and horn housing L,Front compartment,part,7.5,-24,22,yes,11,9,10,3,FC: bucket in each front corner
 wheelhouse-front-L,Front wheel housing L,Front compartment,part,28.75,-27,19.5,yes,22,12,15,2.5,"TAPE hub x; SIDE wheel opening 14 to 46.5; PUB track; FC domes run back to the firewall"
-fuel-tank,Fuel tank,Front compartment,part,32.5,0,18,,14,30,8,3,"FC: under the raised floor, rear edge against the vertical firewall (Aaron); 14 gal (53 L) published"
-wiper-motor,Windshield wiper motor,Front compartment,part,37,15.5,28,,5,7,5,2,"FC: passenger side upper dash panel, inboard of the hinge"
+fuel-tank,Fuel tank (the raised block in the front compartment),Front compartment,part,34.5,0,19,,10,30,12,2,"Aaron: top about 10 in long, ribbed front face about 12 in tall; FC width between the domes; 14 gal (53 L) published"
+wiper-motor,Windshield wiper motor,Front compartment,part,38.3,15.5,29.5,,5,7,5,2,"FC: passenger side upper dash panel, inboard of the hinge"
 # Dash and cowl,,,,,,,,,,,,
 dash-bottom-L,Dash panel: toe board to vertical firewall joint L,Dash and cowl,point,39.5,-24,20.875,yes,,,,1.5,"TAPE (Aaron): joint about 10 in ahead of the door opening front edge and 13 in above the floor; toe board well above 45 deg"
-dash-mid-L,Dash panel: top of the vertical firewall L,Dash and cowl,point,39.5,-24,28,yes,,,,2.5,"Aaron: vertical along the rear edge of the fuel tank; top height estimated from FC (master cylinder on the wall)"
-dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,42,-24,32.5,yes,,,,2,"FC: just under the cowl lip"
+dash-mid-L,Dash panel: bend at the top of the vertical firewall L,Dash and cowl,point,39.5,-24,27.5,yes,,,,2.5,"Aaron: vertical along the rear edge of the tank; bend height estimated"
+dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,44.5,-24,32.5,yes,,,,2,"Aaron: about 5 in of horizontal lean from the bend to the top; meets the cowl lip (SIDE 44.2)"
 ip-lower-L,Instrument panel lower edge L,Dash and cowl,point,54.5,-26,23.875,yes,,,,1.5,"TAPE: 16 in above the floor, 15 in behind the vertical firewall"
 ip-top-L,Instrument panel top L,Dash and cowl,point,52,-26,35.875,yes,,,,2,"TAPE: 28 in above the floor; CAB"
 # Cabin,,,,,,,,,,,,

@@ -401,27 +401,51 @@
   },
   {
    "id": "fc-floor-front-L",
-   "name": "Front compartment lower floor: front outboard corner L",
+   "name": "Front compartment floor: front outboard corner at the valance L",
    "mm": [
     -48.6,
     -531.1,
-    342.9
+    431.8
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC: lower floor at the front wall; on the side wall plane"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: floor bends up in front to meet the valance; on the side wall plane"
   },
   {
    "id": "fc-floor-front-R",
-   "name": "Front compartment lower floor: front outboard corner L",
+   "name": "Front compartment floor: front outboard corner at the valance L",
    "mm": [
     -48.6,
     531.1,
-    342.9
+    431.8
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: FC: lower floor at the front wall; on the side wall plane"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: floor bends up in front to meet the valance; on the side wall plane"
+  },
+  {
+   "id": "fc-floor-bend-L",
+   "name": "Front compartment lower floor: front bend L",
+   "mm": [
+    78.4,
+    -508.0,
+    330.2
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 2.5 in: Aaron: flat until it bends up in front; height estimated (one sheet above the Fisher front rails)"
+  },
+  {
+   "id": "fc-floor-bend-R",
+   "name": "Front compartment lower floor: front bend L",
+   "mm": [
+    78.4,
+    508.0,
+    330.2
+   ],
+   "status": "verify",
+   "source": "rough-in",
+   "note": "Rough-in estimate, within 2.5 in: Aaron: flat until it bends up in front; height estimated (one sheet above the Fisher front rails)"
   },
   {
    "id": "fc-top-front-L",
@@ -477,7 +501,7 @@
    "mm": [
     853.1,
     -600.5,
-    342.9
+    330.2
    ],
    "status": "verify",
    "source": "rough-in",
@@ -489,7 +513,7 @@
    "mm": [
     853.1,
     600.5,
-    342.9
+    330.2
    ],
    "status": "verify",
    "source": "rough-in",
@@ -497,75 +521,75 @@
   },
   {
    "id": "fc-step-bottom-L",
-   "name": "Raised floor front step: bottom corner L",
+   "name": "Fuel tank front face: bottom corner L",
    "mm": [
-    446.7,
+    599.1,
     -381.0,
-    342.9
+    330.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: ribbed step about 12 in along its slope"
+   "note": "Rough-in estimate, within 2 in: Aaron: tank front face about 12 in tall and vertical; top about 10 in long"
   },
   {
    "id": "fc-step-bottom-R",
-   "name": "Raised floor front step: bottom corner L",
+   "name": "Fuel tank front face: bottom corner L",
    "mm": [
-    446.7,
+    599.1,
     381.0,
-    342.9
+    330.2
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: ribbed step about 12 in along its slope"
+   "note": "Rough-in estimate, within 2 in: Aaron: tank front face about 12 in tall and vertical; top about 10 in long"
   },
   {
    "id": "fc-raised-front-L",
-   "name": "Raised floor (tank area): front corner L",
+   "name": "Fuel tank top: front corner L",
    "mm": [
-    619.4,
+    599.1,
     -381.0,
-    571.5
+    635.0
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: dash wall about 12 in below the cowl lip; raised floor about 10 in deep"
+   "note": "Rough-in estimate, within 2 in: Aaron: 12 in above the lower floor"
   },
   {
    "id": "fc-raised-front-R",
-   "name": "Raised floor (tank area): front corner L",
+   "name": "Fuel tank top: front corner L",
    "mm": [
-    619.4,
+    599.1,
     381.0,
-    571.5
+    635.0
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: dash wall about 12 in below the cowl lip; raised floor about 10 in deep"
+   "note": "Rough-in estimate, within 2 in: Aaron: 12 in above the lower floor"
   },
   {
    "id": "fc-raised-rear-L",
-   "name": "Raised floor: rear corner at the vertical firewall L",
+   "name": "Fuel tank top: rear corner at the vertical firewall L",
    "mm": [
     853.1,
     -381.0,
-    571.5
+    635.0
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (against the vertical firewall)"
+   "note": "Rough-in estimate, within 2 in: Aaron: tank top flat, about 10 in long"
   },
   {
    "id": "fc-raised-rear-R",
-   "name": "Raised floor: rear corner at the vertical firewall L",
+   "name": "Fuel tank top: rear corner at the vertical firewall L",
    "mm": [
     853.1,
     381.0,
-    571.5
+    635.0
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC (against the vertical firewall)"
+   "note": "Rough-in estimate, within 2 in: Aaron: tank top flat, about 10 in long"
   },
   {
    "id": "dash-bottom-L",
@@ -593,51 +617,51 @@
   },
   {
    "id": "dash-mid-L",
-   "name": "Dash panel: top of the vertical firewall L",
+   "name": "Dash panel: bend at the top of the vertical firewall L",
    "mm": [
     853.1,
     -609.6,
-    711.2
+    698.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the fuel tank; top height estimated from FC (master cylinder on the wall)"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the tank; bend height estimated"
   },
   {
    "id": "dash-mid-R",
-   "name": "Dash panel: top of the vertical firewall L",
+   "name": "Dash panel: bend at the top of the vertical firewall L",
    "mm": [
     853.1,
     609.6,
-    711.2
+    698.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the fuel tank; top height estimated from FC (master cylinder on the wall)"
+   "note": "Rough-in estimate, within 2.5 in: Aaron: vertical along the rear edge of the tank; bend height estimated"
   },
   {
    "id": "dash-top-L",
    "name": "Dash panel: top outboard corner under the cowl L",
    "mm": [
-    916.6,
+    980.1,
     -609.6,
     825.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: just under the cowl lip"
+   "note": "Rough-in estimate, within 2 in: Aaron: about 5 in of horizontal lean from the bend to the top; meets the cowl lip (SIDE 44.2)"
   },
   {
    "id": "dash-top-R",
    "name": "Dash panel: top outboard corner under the cowl L",
    "mm": [
-    916.6,
+    980.1,
     609.6,
     825.5
    ],
    "status": "verify",
    "source": "rough-in",
-   "note": "Rough-in estimate, within 2 in: FC: just under the cowl lip"
+   "note": "Rough-in estimate, within 2 in: Aaron: about 5 in of horizontal lean from the bend to the top; meets the cowl lip (SIDE 44.2)"
   },
   {
    "id": "ip-lower-L",
@@ -1074,12 +1098,25 @@
  ],
  "panels": [
   {
-   "id": "fc-floor",
-   "name": "Front compartment lower floor",
+   "id": "fc-floor-nose",
+   "name": "Front compartment floor rising to the valance",
    "group": "Front compartment",
    "points": [
     "fc-floor-front-L",
     "fc-floor-front-R",
+    "fc-floor-bend-R",
+    "fc-floor-bend-L"
+   ],
+   "status": "verify",
+   "source": "rough-in"
+  },
+  {
+   "id": "fc-floor",
+   "name": "Front compartment lower floor",
+   "group": "Front compartment",
+   "points": [
+    "fc-floor-bend-L",
+    "fc-floor-bend-R",
     "fc-step-bottom-R",
     "fc-step-bottom-L"
    ],
@@ -1088,7 +1125,7 @@
   },
   {
    "id": "fc-step",
-   "name": "Front compartment step to the raised floor",
+   "name": "Fuel tank front face",
    "group": "Front compartment",
    "points": [
     "fc-step-bottom-L",
@@ -1101,7 +1138,7 @@
   },
   {
    "id": "fc-raised",
-   "name": "Front compartment raised floor (tank area)",
+   "name": "Fuel tank top",
    "group": "Front compartment",
    "points": [
     "fc-raised-front-L",
@@ -1444,17 +1481,17 @@
   },
   {
    "id": "fuel-tank",
-   "name": "Fuel tank",
+   "name": "Fuel tank (the raised block in the front compartment)",
    "group": "Front compartment",
    "center": [
-    675.3,
+    726.1,
     0.0,
-    457.2
+    482.6
    ],
    "size": [
-    355.6,
+    254.0,
     762.0,
-    203.2
+    304.8
    ],
    "status": "verify",
    "source": "rough-in"
@@ -1464,9 +1501,9 @@
    "name": "Windshield wiper motor",
    "group": "Front compartment",
    "center": [
-    789.6,
+    822.6,
     393.7,
-    711.2
+    749.3
    ],
    "size": [
     127.0,
