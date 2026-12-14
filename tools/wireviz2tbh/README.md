@@ -150,7 +150,38 @@ attach:   {B_ECU: [ECU-MAIN], B_ENGINE: [SP_SGND, CKP]}   # item -> branch it br
 # branches may carry zone: engine (applies engine-space derating to wires routed through them)
 itemLengths: {CKP: 14}                                    # optional breakout lengths
 notes: [{x: 0, y: -400, text: "Lengths are placeholders"}]
+vehicle_package: chevrolet-corvair-1965-69-convertible    # optional: the body (resources/vehicles)
+max_support_spacing: 18                                   # optional, in `units`
 ```
+
+An optional `vehicle:` block seeds first-estimate places in that body, in its millimeters
+(x rearward, y + toward the passenger side, z up). Everything it places is written with
+`vehicleEstimated: true`, so the app flags it until it is placed by hand or confirmed:
+
+```yaml
+vehicle:
+  components:                 # parts from resources/default-library/library.json
+    ECU:
+      part: MS3 V3.57 + MS3X  # componentParts partNumber
+      name: MS3 ECU
+      at: [853, 380, 614]     # a point on the surface it mounts on
+      normal: [1, 0, 0]       # that surface's normal: the part's bottom sits on it
+      turn: 180               # degrees about the normal (as the app's Turn)
+      ports: {main-db37: ECU-MAIN, ms3x-db37: MS3X}   # library port -> harness connector
+  points: {B_ECU: [870, -50, 600], INJ1: [4020, 330, 625]}   # branches and items
+  routes:
+    - a: B_ECU                # a topology segment, by its ends
+      b: B_PASSTHRU
+      grommets: [bulkhead]    # panels it passes through (grommetPanels)
+      pins:                   # points its route must pass, in order from a
+        - {at: [952.6, -50, 370.7], panel: toe-board, note: Down the toe board.}
+```
+
+A connector in a component port sits on the port (same math as the app's
+`componentPortPoints`). An item with no point sits where the point it hangs off is (its
+branch); branches are only placed when listed. A segment with pins gets a route through
+them (`vehiclePath`); Along panels in the Vehicle view then routes every segment along the
+panels through its pins.
 
 ## Limits (prototype)
 

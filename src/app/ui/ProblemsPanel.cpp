@@ -62,10 +62,12 @@ void ProblemsPanel::refresh()
         calc::findProblems(m_document->model()->harness(), m_document->model()->library(), m_package);
     std::stable_sort(problems.begin(), problems.end(),
                      [](const Problem &a, const Problem &b) { return int(a.severity) < int(b.severity); });
-    QStringList noLength;
+    QStringList noLength, estimated;
     for (const Problem &p : problems) {
         if (p.kind == Problem::Kind::SegmentWithoutLength)
             noLength << p.itemId;
+        else if (p.kind == Problem::Kind::VehicleEstimate)
+            estimated << p.itemId;
     }
     auto iconFor = [this](Problem::Severity severity) {
         switch (severity) {
@@ -79,7 +81,7 @@ void ProblemsPanel::refresh()
         return style()->standardIcon(QStyle::SP_MessageBoxInformation);
     };
     int counts[3] = {0, 0, 0};
-    bool lengthsListed = false;
+    bool lengthsListed = false, estimatesListed = false;
     for (const Problem &p : problems) {
         ++counts[int(p.severity)];
         QString text = p.message;
@@ -91,6 +93,14 @@ void ProblemsPanel::refresh()
             text = tr("%n layout segments have no length. Wire lengths, and the checks that need them, "
                       "wait on these.", nullptr, int(noLength.size()));
             ids = noLength;
+        }
+        if (p.kind == Problem::Kind::VehicleEstimate && estimated.size() > 1) {
+            if (estimatesListed)
+                continue;
+            estimatesListed = true;
+            text = tr("%n layout points and components are at first-estimate spots in the vehicle: place each "
+                      "by hand, or confirm it (Arrange > Confirm Layout Points).", nullptr, int(estimated.size()));
+            ids = estimated;
         }
         auto *item = new QListWidgetItem(iconFor(p.severity), text, this);
         item->setData(Qt::UserRole, int(p.kind));

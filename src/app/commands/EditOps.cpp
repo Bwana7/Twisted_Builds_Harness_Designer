@@ -433,16 +433,31 @@ std::unique_ptr<QUndoCommand> attachWiredItems(HarnessModel *model, QStringList 
     return macro;
 }
 
-std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds)
+std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds,
+                                                  const QSet<QString> &componentIds)
 {
+    const bool all = nodeIds.isEmpty() && componentIds.isEmpty();
     auto macro = std::make_unique<QUndoCommand>(Tr::tr("Confirm layout points"));
     bool any = false;
     for (const LayoutNode &n : model->harness().layoutNodes) {
-        if (!n.autoPlaced || (!nodeIds.isEmpty() && !nodeIds.contains(n.id)))
+        if ((!n.autoPlaced && !n.vehicleEstimated) || (!all && !nodeIds.contains(n.id)))
             continue;
         LayoutNode confirmed = n;
         confirmed.autoPlaced = false;
+        confirmed.vehicleEstimated = false;
         new UpdateEntityCommand<LayoutNode>(model, confirmed, {}, macro.get());
+        any = true;
+    }
+    std::vector<Component> components = model->harness().components;
+    bool componentsChanged = false;
+    for (Component &c : components) {
+        if (c.vehicleEstimated && (all || componentIds.contains(c.id))) {
+            c.vehicleEstimated = false;
+            componentsChanged = true;
+        }
+    }
+    if (componentsChanged) {
+        new SetComponentsCommand(model, components, {}, macro.get());
         any = true;
     }
     return any ? std::move(macro) : nullptr;

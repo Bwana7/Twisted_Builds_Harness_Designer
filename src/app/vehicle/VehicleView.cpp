@@ -1219,6 +1219,7 @@ QUndoCommand *VehicleView::componentCommand(const Component &component, const QS
                 continue;
             LayoutNode moved = n;
             moved.vehiclePos = tidy(at[i]);
+            moved.vehicleEstimated = false; // follows its component (flagged there when estimated)
             if (moved != n)
                 new UpdateEntityCommand<LayoutNode>(model, moved, {}, macro);
         }
@@ -1236,6 +1237,7 @@ bool VehicleView::placeComponent(Component component, const QPointF &pos)
     }
     const QString next = unplacedAfter(u"c:"_s + component.id);
     Component placed = component;
+    placed.vehicleEstimated = false; // placed by hand
     placed.up = hit->normal;
     placed.vehiclePos = tidy(calc::componentCenterOn(component.sizeMm, hit->at, hit->normal));
     pushArranged(componentCommand(placed, tr("Place %1 in the vehicle").arg(component.name)));
@@ -1342,6 +1344,7 @@ bool VehicleView::clickAt(const QPointF &pos)
         }
         LayoutNode placed = *node;
         placed.vehiclePos = tidy(*at);
+        placed.vehicleEstimated = false; // placed by hand
         const QString name = nodeName(*node);
         pushArranged(new UpdateEntityCommand<LayoutNode>(model, placed, tr("Place %1 in the vehicle").arg(name)));
         emit statusMessage(tr("Placed %1 at x %2, y %3, z %4 mm.")
@@ -1614,6 +1617,7 @@ void VehicleView::turnComponent()
     }
     Component turned = *component;
     turned.turnDeg = std::fmod(turned.turnDeg + 90, 360);
+    turned.vehicleEstimated = false; // set by hand
     pushArranged(componentCommand(turned, tr("Turn %1").arg(turned.name)));
 }
 
@@ -1702,7 +1706,8 @@ void VehicleView::refreshLists()
         item->setToolTip(tip);
     };
     for (const Component &c : h.components) {
-        QString text = c.vehiclePos ? c.name : tr("%1 (not placed)").arg(c.name);
+        QString text = !c.vehiclePos ? tr("%1 (not placed)").arg(c.name)
+                       : c.vehicleEstimated ? tr("%1 (estimated spot)").arg(c.name) : c.name;
         if (!c.sizeConfirmed)
             text += tr(" [VERIFY]");
         add(m_componentList, text, u"c:"_s + c.id,
@@ -1732,8 +1737,16 @@ void VehicleView::refreshLists()
     for (const auto &[order, item] : points)
         add(m_unplaced, item.first, u"n:"_s + item.second);
     count += int(points.size());
-    m_unplacedTitle->setText(count ? tr("Not in the vehicle yet (%1)").arg(count)
-                                   : tr("Everything is in the vehicle."));
+    int estimated = 0;
+    for (const LayoutNode &n : h.layoutNodes)
+        estimated += n.vehicleEstimated && n.vehiclePos ? 1 : 0;
+    for (const Component &c : h.components)
+        estimated += c.vehicleEstimated && c.vehiclePos ? 1 : 0;
+    const QString estimates =
+        estimated ? tr(" %n at first-estimate spots: place them by hand or confirm them.", nullptr, estimated) : QString();
+    m_unplacedTitle->setText(count ? tr("Not in the vehicle yet (%1).").arg(count) + estimates
+                                   : tr("Everything is in the vehicle.") + estimates);
+    m_unplacedTitle->setWordWrap(true);
     m_syncingLists = false;
     syncListsToSelection();
 }

@@ -37,6 +37,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import math
 import re
 from collections import defaultdict
 import sys
@@ -57,6 +58,72 @@ APP_VERSION = "0.1.1"
 NAMESPACE = uuid.UUID("6f1c1b8e-0d6a-4c1e-9a43-7a2f3c1e5b10")
 IN_TO_MM = 25.4
 HERE = Path(__file__).resolve().parent
+# The app's parts library: the topology's vehicle block makes components from its componentParts.
+COMPONENT_LIBRARY = HERE.parent.parent / "resources" / "default-library" / "library.json"
+
+
+# ---------------------------------------------------------------- vehicle geometry
+# As src/core/calc/VehicleFit.cpp (componentAxes, componentCenterOn, faceAxes,
+# componentPortPoints), so seeded port points land where the app puts them.
+def _v(a, b, k=1.0):
+    return tuple(x + k * y for x, y in zip(a, b))
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _unit(a):
+    n = math.sqrt(_dot(a, a))
+    return tuple(x / n for x in a) if n > 0 else (0.0, 0.0, 1.0)
+
+
+def _tidy(a):
+    return [round(x, 1) + 0.0 for x in a]   # + 0.0: no "-0.0" in the file
+
+
+def component_axes(up, turn_deg):
+    z = _unit(up)
+    ref = (1.0, 0.0, 0.0)
+    for cand in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+        if abs(_dot(cand, z)) < 0.7:
+            ref = cand
+            break
+    x = _unit(_v(ref, z, -_dot(ref, z)))
+    y = _cross(z, x)
+    a = math.radians(turn_deg)
+    tx = _v(tuple(c * math.cos(a) for c in x), y, math.sin(a))
+    return [tx, _cross(z, tx), z]
+
+
+# face -> (outward axis, sign, across axis, up axis)
+FACE_AXES = {"end": (0, 1, 1, 2), "otherEnd": (0, -1, 1, 2), "side": (1, 1, 0, 2),
+             "otherSide": (1, -1, 0, 2), "top": (2, 1, 0, 1), "bottom": (2, -1, 0, 1)}
+
+
+def component_port_points(center, axes, size, ports):
+    half = [v / 2 for v in size]
+    spread: dict[str, list[int]] = defaultdict(list)
+    for i, p in enumerate(ports):
+        if p.get("acrossMm") is None:
+            spread[p.get("face", "end")].append(i)
+    out = []
+    for i, p in enumerate(ports):
+        face = p.get("face", "end")
+        o, sign, ac, up = FACE_AXES[face]
+        at = _v(center, axes[o], sign * half[o])
+        if p.get("acrossMm") is not None:
+            across = float(p["acrossMm"])
+        else:
+            group = spread[face]
+            across = ((group.index(i) + 0.5) / len(group) - 0.5) * 2 * half[ac]
+        at = _v(at, axes[ac], across)
+        out.append(_v(at, axes[up], float(p.get("upMm") or 0)))
+    return out
 
 
 def wire_type_names(tables_path: Path = HERE / "tables.yml") -> list[str]:
@@ -361,6 +428,10 @@ class Bridge:
     def build_layout(self, topo: dict) -> dict:
         units = topo.get("units", "in")
         scale = IN_TO_MM if units == "in" else 1.0
+        # The vehicle package the harness is for (resources/vehicles/<id>.json): the Vehicle view
+        # opens on that body with the file.
+        if topo.get("vehicle_package"):
+            self.harness["vehiclePackage"] = str(topo["vehicle_package"])
         # Longest run between supports in the vehicle (harness setting), in the topology's units.
         if topo.get("max_support_spacing") is not None:
             spacing = float(topo["max_support_spacing"]) * scale
@@ -455,7 +526,127 @@ class Bridge:
         for name, item in self.items.items():
             if name not in node_of and "openOf" not in item:
                 self.warnings.append(f"layout: {name} has no node; its wires stay unrouted")
-        return {"nodes": nodes, "segments": segments, "notes": notes}
+        layout = {"nodes": nodes, "segments": segments, "notes": notes}
+        if topo.get("vehicle"):
+            layout.update(self.seed_vehicle(topo["vehicle"], nodes, segments, node_of))
+        return layout
+
+    def seed_vehicle(self, veh: dict, nodes: list, segments: list, node_of: dict) -> dict:
+        """First-estimate places in the vehicle (topology `vehicle:` block, package millimeters):
+        components from the parts library with harness connectors in their ports, layout points,
+        and route pins with a path through them. Everything placed is flagged vehicleEstimated
+        until it is placed by hand or confirmed in the app."""
+        node_by_id = {n["id"]: n for n in nodes}
+        seg_by_id = {s["id"]: s for s in segments}
+        placed: dict[str, list[float]] = {}   # node id -> position
+
+        def place(name, at, flag=True):
+            if name not in node_of:
+                self.warnings.append(f"topology vehicle: {name} is not in the layout; not placed")
+                return
+            nid = node_of[name]
+            node_by_id[nid]["vehicle"] = _tidy(at)
+            if flag:
+                node_by_id[nid]["vehicleEstimated"] = True
+            placed[nid] = node_by_id[nid]["vehicle"]
+
+        def vec(value, what):
+            if not (isinstance(value, list) and len(value) == 3 and all(isinstance(v, (int, float)) for v in value)):
+                raise SystemExit(f"topology vehicle: {what} must be [x, y, z] in millimeters")
+            return tuple(float(v) for v in value)
+
+        components = []
+        library = None
+        for key, c in (veh.get("components") or {}).items():
+            if library is None:
+                library = {p["partNumber"]: p for p in json.loads(COMPONENT_LIBRARY.read_text())["componentParts"]}
+            part = library.get(c.get("part"))
+            if part is None:
+                raise SystemExit(f"topology vehicle: component {key}: no library part {c.get('part')!r}")
+            normal = _unit(vec(c.get("normal", [0, 0, 1]), f"component {key} normal"))
+            turn = float(c.get("turn", 0))
+            size = [float(v) for v in part["size"]]
+            center = _v(vec(c["at"], f"component {key} at"), normal, size[2] / 2)
+            ports = [dict(p) for p in part.get("ports", [])]
+            plugs = c.get("ports") or {}
+            port_ids = {p["id"] for p in ports}
+            for pid, conn in plugs.items():
+                if pid not in port_ids:
+                    raise SystemExit(f"topology vehicle: component {key}: part {part['partNumber']} has no port {pid}")
+                item = self.items.get(conn)
+                if item and item["kind"] != "connector":
+                    raise SystemExit(f"topology vehicle: component {key}: {conn} is not a connector")
+                if not item:
+                    self.warnings.append(f"topology vehicle: component {key}: {conn} is not used in any "
+                                         "sheet; its port is left empty")
+            for p, at in zip(ports, component_port_points(center, component_axes(normal, turn), size, ports)):
+                if p["id"] in plugs and plugs[p["id"]] in self.items:
+                    p["connectorId"] = self.items[plugs[p["id"]]]["id"]
+                    place(plugs[p["id"]], at, flag=False)   # follows the component, which is flagged
+            comp = {"id": sid("component", key), "name": str(c.get("name") or part["partNumber"]),
+                    "partNumber": part["partNumber"], "manufacturer": part.get("manufacturer", ""),
+                    "size": size, "sizeSource": part.get("source", ""),
+                    "ports": ports, "mountingNotes": part.get("mountingNotes", ""),
+                    "vehicle": _tidy(center), "up": _tidy(normal), "turnDeg": turn,
+                    "notes": str(c.get("notes") or "").strip(), "vehicleEstimated": True}
+            if part.get("flangeLengthMm") is not None:
+                comp["flangeLengthMm"] = part["flangeLengthMm"]
+            if part.get("sizeConfirmed"):
+                comp["sizeConfirmed"] = True
+            components.append(comp)
+
+        for name, at in (veh.get("points") or {}).items():
+            place(name, vec(at, f"point {name}"))
+
+        # An item given no place goes where the point it hangs off is: items at their branch,
+        # shield cut-backs at their item. Branches are only placed by hand.
+        changed = True
+        while changed:
+            changed = False
+            for s in segments:
+                for a, b in ((s["nodeA"], s["nodeB"]), (s["nodeB"], s["nodeA"])):
+                    if b in placed or a not in placed or node_by_id[b]["type"] == "branch":
+                        continue
+                    node_by_id[b]["vehicle"] = list(placed[a])
+                    node_by_id[b]["vehicleEstimated"] = True
+                    placed[b] = node_by_id[b]["vehicle"]
+                    changed = True
+
+        accessories = []
+        for r in veh.get("routes") or []:
+            a, b = r.get("a"), r.get("b")
+            if a not in node_of or b not in node_of:
+                raise SystemExit(f"topology vehicle: route {a}-{b}: both ends must be branches or items")
+            seg = seg_by_id.get(sid("seg", a, b)) or seg_by_id.get(sid("seg", b, a))
+            if seg is None:
+                raise SystemExit(f"topology vehicle: route {a}-{b}: no such segment")
+            if r.get("grommets"):
+                seg["grommetPanels"] = [str(g) for g in r["grommets"]]
+            pins = r.get("pins") or []
+            if not pins:
+                continue
+            if seg["nodeA"] not in placed or seg["nodeB"] not in placed:
+                raise SystemExit(f"topology vehicle: route {a}-{b}: place both ends to pin it")
+            stops = [vec(p["at"], f"route {a}-{b} pin") for p in pins]
+            if seg["nodeA"] != node_of[a]:   # listed from the segment's B end
+                stops.reverse()
+                pins = list(reversed(pins))
+            seg["vehiclePath"] = [_tidy(p) for p in stops]
+            run = [tuple(placed[seg["nodeA"]])] + stops
+            along = 0.0
+            for k, p in enumerate(pins):
+                along += math.dist(run[k], run[k + 1])
+                accessories.append({"id": sid("pin", a, b, k), "kind": "pin", "segmentId": seg["id"],
+                                    "offsetMm": round(along, 1), "text": "", "partNumber": "",
+                                    "coverSleevingId": "", "coverLengthMm": 0,
+                                    "notes": str(p.get("note") or "").strip(),
+                                    "vehicle": _tidy(stops[k]), "panel": str(p.get("panel") or "")})
+        out = {}
+        if components:
+            out["components"] = components
+        if accessories:
+            out["accessories"] = accessories
+        return out
 
     # ---------------------------------------------------------------- schematic
     def build_schematic(self) -> dict:

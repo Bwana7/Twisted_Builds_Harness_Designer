@@ -144,6 +144,8 @@ struct Component {
     double turnDeg = 0;
     QString notes;
     QJsonObject extra;
+    // vehiclePos is a first estimate, as LayoutNode::vehicleEstimated.
+    bool vehicleEstimated = false;
 
     bool operator==(const Component &) const = default;
 };
@@ -317,6 +319,9 @@ struct LayoutNode {
     // Put in the layout by the app when its item got wires in the schematic
     // (model/LayoutAttach.h): flagged until the user moves or confirms it.
     bool autoPlaced = false;
+    // vehiclePos is a first estimate (e.g. seeded from a topology file), not where the user put
+    // it: flagged until it is placed by hand in the Vehicle view or confirmed.
+    bool vehicleEstimated = false;
 
     bool operator==(const LayoutNode &) const = default;
 };

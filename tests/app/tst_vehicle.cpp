@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Document.h"
+#include "commands/EditOps.h"
+#include "io/TbhFile.h"
 #include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
 #include "calc/WireLength.h"
@@ -671,7 +673,7 @@ private slots:
         for (int i = 0; i < unplaced->count(); ++i)
             texts << unplaced->item(i)->text();
         QCOMPARE(texts, (QStringList{u"ECU (component)"_s, u"SENSOR"_s, u"branch point (ECU-MAIN, MS3X, SENSOR)"_s}));
-        QCOMPARE(title->text(), u"Not in the vehicle yet (3)"_s);
+        QCOMPARE(title->text(), u"Not in the vehicle yet (3)."_s);
         QCOMPARE(components->count(), 1);
         QCOMPARE(components->item(0)->text(), u"ECU (not placed) [VERIFY]"_s);
 
@@ -858,6 +860,154 @@ private slots:
         QVERIFY(kept);
         QCOMPARE(*kept->ports[0].acrossMm, -25.0);
         QVERIFY(kept->description.contains(u"MS3X"_s)); // kept from the library entry
+    }
+
+    void estimatesAreFlaggedUntilPlacedOrConfirmed()
+    {
+        // A component and a point at first-estimate spots (seeded by the bridge): both are
+        // problems until set by hand or confirmed, and the flags survive a save.
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.showVehicle(true);
+        Harness h;
+        h.info.vehiclePackage = u"demo-body"_s;
+        Connector c;
+        c.id = u"c"_s;
+        c.label = u"C"_s;
+        c.pins = {Pin{u"c1"_s, u"1"_s}};
+        h.connectors.push_back(c);
+        LayoutNode n{u"n1"_s, LayoutNodeType::Connector, u"c"_s, QPointF(0, 0), {}, {}, vehicle::Vec3{1030, -500, 800}};
+        n.vehicleEstimated = true;
+        LayoutNode branch{u"n2"_s, LayoutNodeType::Branch, {}, QPointF(100, 0), {}, {}, vehicle::Vec3{1500, 0, 300}};
+        branch.vehicleEstimated = true;
+        h.layoutNodes = {n, branch};
+        Component box;
+        box.id = u"box"_s;
+        box.name = u"Box"_s;
+        box.sizeMm = {100, 80, 40};
+        box.vehiclePos = vehicle::Vec3{2000, 300, 220};
+        box.vehicleEstimated = true;
+        h.components = {box};
+        doc.model()->reset(h);
+        auto estimates = [&] {
+            QStringList ids;
+            for (const calc::Problem &p : calc::findProblems(doc.model()->harness(), doc.model()->library()))
+                if (p.kind == calc::Problem::Kind::VehicleEstimate)
+                    ids << p.itemId;
+            ids.sort();
+            return ids;
+        };
+        QCOMPARE(estimates(), (QStringList{u"box"_s, u"n1"_s, u"n2"_s}));
+
+        const QString path = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(u"estimates.tbh"_s);
+        QString error;
+        QVERIFY2(io::writeTbhFile(path, doc.model()->harness(), &error), qPrintable(error));
+        auto read = io::readTbhFile(path, &error);
+        QVERIFY2(read, qPrintable(error));
+        QVERIFY(read->layoutNodes[0].vehicleEstimated && read->components[0].vehicleEstimated);
+        QFile::remove(path);
+
+        // Turning the component sets it by hand.
+        Selection chosen;
+        chosen.components.insert(u"box"_s);
+        selection.setSelection(chosen);
+        editor.vehicleView()->turnComponent();
+        QCOMPARE(estimates(), (QStringList{u"n1"_s, u"n2"_s}));
+        // Confirming one point leaves the other; confirming all clears it.
+        auto command = confirmLayoutPoints(doc.model(), {u"n1"_s});
+        QVERIFY(command);
+        doc.undoStack()->push(command.release());
+        QCOMPARE(estimates(), QStringList{u"n2"_s});
+        command = confirmLayoutPoints(doc.model());
+        doc.undoStack()->push(command.release());
+        QVERIFY(estimates().isEmpty());
+        QVERIFY(!confirmLayoutPoints(doc.model()));
+        doc.undoStack()->undo();
+        QCOMPARE(estimates(), QStringList{u"n2"_s});
+    }
+
+    void routesAGeneratedFile()
+    {
+        // TBH_ROUTE_CHECK_FILE=path/to/file.tbh: routes every placed segment of the file along
+        // its vehicle package's panels and lists what is left (e.g. the Corvair example after
+        // examples/corvair/build.sh).
+        const QString file = qEnvironmentVariable("TBH_ROUTE_CHECK_FILE");
+        if (file.isEmpty())
+            QSKIP("TBH_ROUTE_CHECK_FILE not set");
+        QString error;
+        auto h = io::readTbhFile(file, &error);
+        QVERIFY2(h, qPrintable(error));
+        const vehicle::Package *package = nullptr;
+        const std::vector<vehicleLibrary::Entry> entries = vehicleLibrary::load(nullptr);
+        for (const vehicleLibrary::Entry &e : entries)
+            if (e.package.id == h->info.vehiclePackage)
+                package = &e.package;
+        QVERIFY2(package, qPrintable(h->info.vehiclePackage));
+        // Connectors in component ports sit on the ports as the app works them out (the bridge
+        // computes them too).
+        for (const Component &c : h->components) {
+            if (!c.vehiclePos)
+                continue;
+            const std::vector<vehicle::Vec3> at = calc::componentPortPoints(c);
+            for (size_t i = 0; i < c.ports.size(); ++i) {
+                for (const LayoutNode &n : h->layoutNodes) {
+                    if (c.ports[i].connectorId.isEmpty() || n.refId != c.ports[i].connectorId || !n.vehiclePos)
+                        continue;
+                    const double off = std::hypot(n.vehiclePos->x - at[i].x, n.vehiclePos->y - at[i].y,
+                                                  n.vehiclePos->z - at[i].z);
+                    QVERIFY2(off < 0.1, qPrintable(u"%1 port %2: %3 mm off"_s.arg(c.name, c.ports[i].id).arg(off)));
+                }
+            }
+        }
+        Document doc;
+        doc.model()->reset(*h);
+        AutoRouteReport report;
+        auto command = autoRouteSegments(doc.model(), *package, {}, &report);
+        if (command)
+            doc.undoStack()->push(command.release());
+        qInfo("routed %d, unplaced %d", report.routed, report.unplaced);
+        for (const QString &p : report.problems)
+            qInfo("route problem: %s", qPrintable(p));
+        if (const auto spacing = doc.model()->harness().settings.maxSupportSpacingMm) {
+            MountReport mounts;
+            if (auto added = suggestMounts(doc.model(), *package, {}, *spacing, &mounts))
+                doc.undoStack()->push(added.release());
+            qInfo("mounts added %d", mounts.added);
+            for (const QString &u : mounts.unsupported)
+                qInfo("nothing to mount to: %s", qPrintable(u));
+        }
+        std::map<int, int> kinds;
+        for (const calc::Problem &p : calc::findProblems(doc.model()->harness(), doc.model()->library(), package)) {
+            ++kinds[int(p.kind)];
+            if (p.kind == calc::Problem::Kind::PanelCrossing || p.kind == calc::Problem::Kind::ComponentClash
+                || p.kind == calc::Problem::Kind::ComponentConnector || p.kind == calc::Problem::Kind::SupportSpacing)
+                qInfo("problem: %s", qPrintable(p.message));
+        }
+        for (const auto &[kind, count] : kinds)
+            qInfo("problem kind %d: %d", kind, count);
+        for (const LayoutSegment &s : doc.model()->harness().layoutSegments)
+            if (!s.label.isEmpty())
+                qInfo("%s: %.0f mm (%s)", qPrintable(s.label), calc::segmentLengthMm(doc.model()->harness(), s),
+                      s.routeAuto ? "routed" : "not routed");
+        // TBH_SCREENSHOT_DIR: the routed file in the Vehicle view, from the top and the side.
+        if (const QString dir = qEnvironmentVariable("TBH_SCREENSHOT_DIR"); !dir.isEmpty()) {
+            SelectionModel selection(doc.model());
+            LayoutEditor editor(&doc, &selection);
+            editor.resize(1600, 900);
+            editor.show();
+            editor.showVehicle(true);
+            VehicleView *view = editor.vehicleView();
+            for (const auto &[preset, name] : {std::pair{VehicleView::Preset::Top, u"route_top.png"_s},
+                                               std::pair{VehicleView::Preset::Side, u"route_side.png"_s},
+                                               std::pair{VehicleView::Preset::Iso, u"route_iso.png"_s}}) {
+                view->setPreset(preset);
+                view->fit();
+                QApplication::processEvents();
+                QVERIFY(view->grab().save(QDir(dir).filePath(name)));
+            }
+        }
+        QVERIFY(report.problems.isEmpty());
     }
 };
 

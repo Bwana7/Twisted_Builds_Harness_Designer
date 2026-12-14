@@ -125,9 +125,11 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
 // Joins every wired item that is not in the layout to its module's loom (attachToLoom), as
 // one undo step; null if none can be. What was joined goes to `notes`.
 std::unique_ptr<QUndoCommand> attachWiredItems(HarnessModel *model, QStringList *notes = nullptr);
-// Clears the app's flag on layout points it placed (`nodeIds`, empty = all flagged). Null if
-// none is flagged.
-std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds = {});
+// Clears the app's flags on layout points it placed in the layout (autoPlaced) or in the vehicle
+// (vehicleEstimated), and on components at an estimated spot: those in `nodeIds` and
+// `componentIds`, or all flagged when both are empty. Null if none is flagged.
+std::unique_ptr<QUndoCommand> confirmLayoutPoints(HarnessModel *model, const QSet<QString> &nodeIds = {},
+                                                  const QSet<QString> &componentIds = {});
 
 // ---- Modules and their sheets (model/ModuleSheets.h) ----------------------------------
 

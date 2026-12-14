@@ -192,7 +192,8 @@ struct Problem
         ComponentClash, // itemId: a component that runs into a factory component or another one
         ComponentConnector, // itemId: a component listing a connector that is missing or on another
         SupportSpacing,     // itemId: the layout segment with a run between supports over the limit
-        AutoPlaced          // itemId: a layout point the app put in the loom; move or confirm it
+        AutoPlaced,         // itemId: a layout point the app put in the loom; move or confirm it
+        VehicleEstimate     // itemId: a layout point or component at a first-estimate spot in the vehicle
     };
     // Error: the harness cannot be built as drawn. Warning: it can, but should be looked at.
     // Incomplete: a check is waiting on data (a length, a setting).

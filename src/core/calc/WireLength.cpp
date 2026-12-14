@@ -836,6 +836,22 @@ std::vector<Problem> findProblems(const Harness &harness, const Library &library
                                 .arg(layoutRefLabel(harness, n.refId)),
                             Problem::Severity::Incomplete});
     }
+    for (const LayoutNode &n : harness.layoutNodes) {
+        if (n.vehicleEstimated && n.vehiclePos)
+            problems.push_back({Problem::Kind::VehicleEstimate, n.id,
+                                Tr::tr("%1 is at a first-estimate spot in the vehicle: place it there by hand, or "
+                                       "confirm it (Arrange > Confirm Layout Points).")
+                                    .arg(n.refId.isEmpty() ? Tr::tr("A branch point") : layoutRefLabel(harness, n.refId)),
+                                Problem::Severity::Incomplete});
+    }
+    for (const Component &c : harness.components) {
+        if (c.vehicleEstimated && c.vehiclePos)
+            problems.push_back({Problem::Kind::VehicleEstimate, c.id,
+                                Tr::tr("The component %1 is at a first-estimate spot in the vehicle: place it there "
+                                       "by hand, or confirm it (Arrange > Confirm Layout Points).")
+                                    .arg(c.name),
+                                Problem::Severity::Incomplete});
+    }
     if (const auto spacing = harness.settings.maxSupportSpacingMm) {
         const Units units = harness.info.units;
         const auto text = [&](double mm) {

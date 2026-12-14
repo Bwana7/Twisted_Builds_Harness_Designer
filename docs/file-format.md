@@ -288,6 +288,10 @@ more wires end on it.
   when its item got wires in the schematic, joined to its module's loom by a segment of no
   length; it stays flagged in the Problems panel until the node is moved or confirmed.
   Older versions keep the key unread.
+- `vehicleEstimated` (optional, written only when `true`): the node's `vehicle` position is
+  a first estimate (for example seeded by `tools/wireviz2tbh` from a topology file), not
+  where the user put it. It is flagged in the Problems panel until the node is placed by
+  hand in the Vehicle view or confirmed. Older versions keep the key unread.
 - `position` is for drawing only. `lengthMm` is the entered branch length. A segment whose
   two nodes are placed in the vehicle counts the length of its route there instead
   (`vehiclePath`), unless `lengthLocked` is `true` (optional, written only when `true`):
@@ -324,6 +328,11 @@ more wires end on it.
   the vehicle; the segment's route passes through it) and `panel` (the vehicle package panel
   id it fixes to), both optional and written only when set. Older versions refuse a file
   with a `mount` or `pin` (unknown `kind` value); files without them open there as before.
+- `components` (optional): parts being added to the vehicle (the Vehicle view's components),
+  each with its size, ports (the harness connector plugged into each) and, once placed,
+  `vehicle` (its center), `up` and `turnDeg`. `vehicleEstimated` (optional, written only when
+  `true`) marks a placement that is a first estimate, as on layout nodes; the layout points
+  of the connectors in its ports follow the component and are not flagged themselves.
 
 ## `schematic.json`
 

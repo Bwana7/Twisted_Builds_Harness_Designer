@@ -17,7 +17,7 @@ open_items:
     detail: >-
       Battery in the passenger front corner of the front compartment with a 2-fuse main bank on
       it: fuse 1 to the 31S (stud 6S), fuse 2 to the RTMR (stud L1). Eaton
-      31S under the dash beside the ECU: EFI main, coils, oil fan, plus blower and gauges/turn
+      31S under the dash at the factory fuse panel spot: EFI main, coils, oil fan, plus blower and gauges/turn
       signals/backup lamps on the body sheets; key-on relays are grounded by an ignition relay
       whose coil runs from the ignition switch IGN terminal. Eaton RTMR 15305-5-2-4 on a bracket
       near the wiper motor: fuel pump (coil from EFI main, grounded by ECU pin 37, as MS3 manual 3.1.6
@@ -65,8 +65,9 @@ open_items:
     detail: >-
       Firing order 1-4-5-2-3-6 and 1-3-5 / 2-4-6 on opposite banks agree with the 1965 shop
       manual (Fig. 8i). The MS3X manual (9.1) says injector and coil outputs are always wired
-      in firing order, so A-F go to cylinders 1, 4, 5, 2, 3, 6; sheet 2 matches. Still open:
-      which side of the car 1-3-5 is on (sets the B_BANK_ODD / B_BANK_EVEN branch sides).
+      in firing order, so A-F go to cylinders 1, 4, 5, 2, 3, 6; sheet 2 matches. Cylinders
+      1-3-5 are on the passenger side with number 1 at the rear (Aaron, 2026-12-14): B_BANK_ODD
+      is the passenger-side branch. Which end cylinder 2 is at: check the shop manual.
   - title: Crank sensor and coils (decided 2026-12-13)
     detail: >-
       Crank sensor Honeywell SNDH-H3P-G01: Hall, zero speed, open collector, 6.5-24 V, so 12 V
@@ -103,8 +104,15 @@ open_items:
       is for judging the layout by eye only.
   - title: Open decisions this layout assumes
     detail: >-
-      ECU (D-09) and 31S (D-14) under the dash (likely, for heat); RTMR in the front
-      compartment; the sealed pass-through (E-06) is drawn as a branch point, not a connector.
+      ECU (D-09) on the passenger side behind the glovebox, 31S (D-14) at the factory fuse
+      panel spot on the driver side (Aaron, 2026-12-14; the exact spot is to be checked
+      against the 1965 shop manual); RTMR in the front compartment; the sealed pass-through
+      (E-06) is drawn as a branch point on the driver side of the engine compartment bulkhead.
+      The main harness follows the factory path: through the firewall, down the tunnel with
+      the heater duct and shift linkage, along the driver side rail, into the engine
+      compartment on the driver side of the bulkhead (Aaron). topology.yml seeds these as
+      flagged first estimates in the Vehicle view; the body model has no underbody, so the
+      run from the tunnel to the bulkhead is in free air there.
 
 sources:
   - title: MS3/V3.57 hardware manual 1.4 (pin table)

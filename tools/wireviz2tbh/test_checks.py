@@ -315,9 +315,6 @@ def main():
     return 1 if failed else 0
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
 
 def test_design_currents_written_to_tbh():
     """--write-currents stores the checks' per-wire current in wires.json, with its source."""
@@ -402,3 +399,60 @@ def test_vehicle_components_validated():
             r = subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], capture_output=True, text=True)
             assert r.returncode != 0, message
             assert message in r.stdout + r.stderr
+
+
+def test_vehicle_seeded_from_topology():
+    """The topology's vehicle block: components from the parts library with connectors on their
+    ports, points, items at their branch, route pins with a path, all flagged as estimates."""
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp)
+        for f in ["common.yml", "topology.yml", *SHEETS]:
+            shutil.copy(EXAMPLE / f, d / f)
+        tbh = d / "h.tbh"
+
+        def run():
+            return subprocess.run([sys.executable, HERE / "wireviz2tbh.py", "-p", d / "common.yml",
+                                   *[d / s for s in SHEETS], "-t", d / "topology.yml", "-o", tbh,
+                                   "--quick-schematic"], capture_output=True, text=True)
+
+        assert run().returncode == 0
+        subprocess.run([sys.executable, HERE / "validate_tbh.py", tbh], check=True, capture_output=True)
+        with zipfile.ZipFile(tbh) as z:
+            harness = json.loads(z.read("harness.json"))
+            layout = json.loads(z.read("layout.json"))
+            connectors = {c["label"]: c["id"] for c in json.loads(z.read("connectors.json"))}
+        assert harness["vehiclePackage"] == "chevrolet-corvair-1965-69-convertible"
+        comps = {c["name"]: c for c in layout["components"]}
+        assert sorted(comps) == ["Battery", "Eaton 31S", "MS3 ECU"]
+        assert all(c["vehicleEstimated"] for c in comps.values())
+        ecu = comps["MS3 ECU"]
+        # Bottom on the firewall's cabin face (x 853), so the center is half the 67 mm height off it.
+        assert ecu["vehicle"] == [886.5, 380.0, 614.0] and ecu["up"] == [1.0, 0.0, 0.0]
+        plugged = {p["id"]: p.get("connectorId") for p in ecu["ports"]}
+        assert plugged["main-db37"] == connectors["ECU-MAIN"] and plugged["ms3x-db37"] == connectors["MS3X"]
+        nodes = {n["refId"]: n for n in layout["nodes"] if n["refId"]}
+        # Turned 180 about +x: the end face looks toward -y, 80.5 mm from the center; the port is
+        # 10.5 mm across (along -z) and -10.5 mm up (along +x) from the face's middle.
+        main = nodes[connectors["ECU-MAIN"]]
+        assert main["vehicle"] == [876.0, 299.5, 624.5], main
+        assert "vehicleEstimated" not in main                 # follows its component
+        branches = {n["id"]: n for n in layout["nodes"] if n["type"] == "branch"}
+        engine = next(b for b in branches.values() if b["vehicle"] == [3600.0, -250.0, 625.0])
+        assert engine["vehicleEstimated"]
+        ckp = nodes[connectors["CKP"]]
+        assert ckp["vehicle"] == engine["vehicle"] and ckp["vehicleEstimated"]   # at its branch
+        assert nodes[connectors["INJ1"]]["vehicle"] == [4020.0, 330.0, 625.0]     # passenger side, rear
+        pins = [a for a in layout["accessories"] if a["kind"] == "pin"]
+        trunk = next(s for s in layout["segments"] if s["label"].startswith("Dash to pass-through"))
+        on_trunk = [a for a in pins if a["segmentId"] == trunk["id"]]
+        assert len(on_trunk) == 8 and trunk["vehiclePath"] == [a["vehicle"] for a in on_trunk]
+        assert [a["offsetMm"] for a in on_trunk] == sorted(a["offsetMm"] for a in on_trunk)
+        assert trunk["grommetPanels"] == ["bulkhead"]
+
+        replace(d / "topology.yml", "ports: {conn-1: PDM}", "ports: {conn-9: PDM}")
+        r = run()
+        assert r.returncode != 0 and "has no port conn-9" in r.stdout + r.stderr
+
+
+if __name__ == "__main__":   # last, so every test above is defined
+    raise SystemExit(main())

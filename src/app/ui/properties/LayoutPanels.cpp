@@ -363,7 +363,7 @@ void LayoutNodePanel::refresh()
     const LayoutNode *node = m_document->model()->find<LayoutNode>(m_id);
     if (!node)
         return;
-    m_confirm->setVisible(node->autoPlaced);
+    m_confirm->setVisible(node->autoPlaced || node->vehicleEstimated);
     QSet<QString> taken;
     for (const LayoutNode &n : h.layoutNodes) {
         if (n.id != m_id)

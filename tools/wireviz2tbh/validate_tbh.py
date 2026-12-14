@@ -27,7 +27,7 @@ ENUMS = {
     "coverage": {"full"},
     "componentFace": {"end", "otherEnd", "side", "top", "otherSide", "bottom"},
     "portKind": {"connector", "vacuum", "service", "other"},
-    "accessory": {"label", "tie"},
+    "accessory": {"label", "tie", "mount", "pin"},
     "endType": {"pin", "splice", "flyingLead", "eyelet", "ringTerminal", "bare"},
 }
 
@@ -243,6 +243,7 @@ def validate(path) -> dict:
             pos.number("x"); pos.number("y")
             if r.array("vehicle"):
                 vec3(r.o["vehicle"], f"layout.nodes[{i}].vehicle")
+            r.boolean("autoPlaced"); r.boolean("vehicleEstimated")
         for i, s in enumerate(lay.array("segments")):
             r = R(s, f"layout.segments[{i}]")
             seg_ids.append(r.id())
@@ -256,14 +257,15 @@ def validate(path) -> dict:
             for k, v in enumerate(r.array("vehiclePath")):
                 vec3(v, f"layout.segments[{i}].vehiclePath[{k}]")
             strings(r.array("grommetPanels"), f"layout.segments[{i}].grommetPanels")
+            r.boolean("lengthLocked"); r.boolean("routeAuto")
         # Parts being added to the vehicle (the Vehicle tab's components) and their ports.
-        component_ids = []
+        component_ids, port_connectors = [], []
         for i, c in enumerate(lay.array("components")):
             r = R(c, f"layout.components[{i}]")
             component_ids.append(r.id())
             for key in ("name", "partNumber", "manufacturer", "sizeSource", "mountingNotes", "notes"):
                 r.string(key)
-            r.boolean("sizeConfirmed")
+            r.boolean("sizeConfirmed"); r.boolean("vehicleEstimated")
             r.number("turnDeg"); r.optional_number("flangeLengthMm")
             for key in ("size", "vehicle", "up"):
                 if r.array(key):
@@ -272,7 +274,9 @@ def validate(path) -> dict:
             for k, p in enumerate(r.array("ports")):
                 pr = R(p, f"layout.components[{i}].ports[{k}]")
                 port_ids.append(pr.id())
-                pr.string("name"); pr.string("partNumber"); pr.string("connectorId"); pr.string("notes")
+                pr.string("name"); pr.string("partNumber"); pr.string("notes")
+                if pr.string("connectorId"):
+                    port_connectors.append((component_ids[-1], pr.string("connectorId")))
                 pr.enum("kind", "portKind", "connector")
                 if "face" in pr.o:
                     pr.enum("face", "componentFace", "end")
@@ -294,6 +298,9 @@ def validate(path) -> dict:
             r = R(a, f"layout.accessories[{i}]")
             accessories.append((r.id(), r.id("segmentId"), r.number("offsetMm"), r.number("coverLengthMm")))
             r.enum("kind", "accessory", "label")
+            if r.array("vehicle"):
+                vec3(r.o["vehicle"], f"layout.accessories[{i}].vehicle")
+            r.string("panel")
 
         wires, wire_ids = [], []
         for i, w in enumerate(entry("wires.json")):
@@ -421,6 +428,13 @@ def validate(path) -> dict:
     both = shields & conductors
     if both:
         fail(f'Wire "{sorted(both)[0]}" is both a shield and a cable conductor')
+    plugged = set()
+    for cid, conn in port_connectors:
+        if conn not in pins_by_conn:
+            fail(f'Component "{cid}" has a port plugged into missing connector "{conn}"')
+        if conn in plugged:
+            fail(f'Connector "{conn}" is plugged into more than one component port')
+        plugged.add(conn)
     for aid, seg, off, cover in accessories:
         if seg not in seg_set:
             fail(f'Layout accessory "{aid}" is on a missing segment')

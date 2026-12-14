@@ -400,12 +400,18 @@ void MainWindow::createDocks()
                         selection.components.insert(id);
                     } else if (kind == calc::Problem::Kind::AutoPlaced) {
                         selection.layoutNodes.insert(id);
+                    } else if (kind == calc::Problem::Kind::VehicleEstimate) {
+                        if (m_document->model()->find<LayoutNode>(id))
+                            selection.layoutNodes.insert(id);
+                        else
+                            selection.components.insert(id);
                     } else {
                         selection.layoutSegments.insert(id);
                     }
                 }
                 const bool inVehicle = kind == calc::Problem::Kind::PanelCrossing
                                        || kind == calc::Problem::Kind::SupportSpacing
+                                       || kind == calc::Problem::Kind::VehicleEstimate
                                        || kind == calc::Problem::Kind::ComponentClash
                                        || kind == calc::Problem::Kind::ComponentConnector;
                 const bool inLayout = inVehicle || kind == calc::Problem::Kind::SegmentWithoutLength
@@ -599,13 +605,15 @@ void MainWindow::createMenus()
     attach->setStatusTip(tr("Put each item that has wires but no layout point beside the loom of the item it shares "
                             "the most wires with; each stays flagged in Problems until moved or confirmed"));
     QAction *confirm = arrange->addAction(tr("Con&firm Layout Points"), this, [this] {
-        const QSet<QString> chosen = m_selection->selection().layoutNodes;
-        auto command = app::confirmLayoutPoints(m_document->model(), chosen);
+        const Selection &selected = m_selection->selection();
+        auto command = app::confirmLayoutPoints(m_document->model(), selected.layoutNodes, selected.components);
         if (command)
             m_document->undoStack()->push(command.release());
-        postStatus(command ? tr("Confirmed.") : tr("No flagged layout point %1.").arg(chosen.isEmpty() ? tr("left") : tr("selected")));
+        const bool chose = !selected.layoutNodes.isEmpty() || !selected.components.isEmpty();
+        postStatus(command ? tr("Confirmed.") : tr("Nothing flagged %1.").arg(chose ? tr("is selected") : tr("is left")));
     });
-    confirm->setStatusTip(tr("Accept where the app put the selected layout points (else all it placed)"));
+    confirm->setStatusTip(tr("Accept where the app put the selected layout points and components, in the layout "
+                             "and in the vehicle (else everything it placed)"));
     QAction *moduleSheets = arrange->addAction(tr("Sheets from &Modules"), this, &MainWindow::syncModuleSheets);
     moduleSheets->setObjectName(u"moduleSheetsAction"_s);
     moduleSheets->setStatusTip(tr("Give each section between bulkheads a module, and each module a sheet showing "

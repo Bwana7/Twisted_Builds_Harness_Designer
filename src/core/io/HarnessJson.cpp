@@ -450,6 +450,7 @@ LayoutNode readLayoutNode(ObjectReader r)
     if (const QJsonArray v = r.array("vehicle"); !v.isEmpty())
         n.vehiclePos = readVec3(v, r.context() + QStringLiteral(".vehicle"));
     n.autoPlaced = r.boolean("autoPlaced", false);
+    n.vehicleEstimated = r.boolean("vehicleEstimated", false);
     n.extra = r.extra();
     return n;
 }
@@ -549,6 +550,7 @@ Component readComponent(ObjectReader r)
         c.up = readVec3(up, r.context() + QStringLiteral(".up"));
     c.turnDeg = r.number("turnDeg", 0.0);
     c.notes = r.string("notes");
+    c.vehicleEstimated = r.boolean("vehicleEstimated", false);
     c.extra = r.extra();
     return c;
 }
@@ -970,6 +972,10 @@ QJsonObject writeLayoutNode(const LayoutNode &n)
         o[u"autoPlaced"] = true;
     else
         o.remove(u"autoPlaced");
+    if (n.vehicleEstimated)
+        o[u"vehicleEstimated"] = true;
+    else
+        o.remove(u"vehicleEstimated");
     return o;
 }
 
@@ -1029,6 +1035,10 @@ QJsonObject writeComponent(const Component &c)
         o.remove(u"turnDeg");
     }
     setOrRemove(o, u"notes"_s, c.notes);
+    if (c.vehicleEstimated)
+        o[u"vehicleEstimated"] = true;
+    else
+        o.remove(u"vehicleEstimated");
     return o;
 }
 

@@ -7,13 +7,19 @@
 # coordinates only.
 #
 # Locations this layout assumes (change the attach lists if they change):
-#   - ECU (D-09) and Eaton 31S (D-14): under the dash, side by side (Aaron: likely, for heat).
+#   - ECU (D-09): passenger side, behind the glovebox (Aaron, 2026-12-14).
+#   - Eaton 31S (D-14): where the factory fuse panel is (Aaron, 2026-12-14): under the dash on
+#     the driver side of the firewall [VERIFY the spot against the 1965 shop manual].
 #   - Battery and main fuse bank: passenger front corner of the front compartment.
 #   - Eaton RTMR: on a bracket near the wiper motor, front compartment.
-#   - Sealed pass-through (E-06) to the engine compartment: drawn as a branch point.
-#   - Which side of the car cylinders 1-3-5 are on: still open.
+#   - Sealed pass-through (E-06) to the engine compartment: drawn as a branch point, on the
+#     driver side of the engine compartment bulkhead (Aaron, 2026-12-14).
+#   - Cylinders 1-3-5 on the passenger side, number 1 at the rear (Aaron, 2026-12-14).
 
 units: in
+
+# The body the harness goes in (Vehicle view).
+vehicle_package: chevrolet-corvair-1965-69-convertible
 
 # Longest run between supports (clips, clamps, tie mounts) in the vehicle: Aaron, 2026-12-13.
 max_support_spacing: 18
@@ -54,4 +60,99 @@ attach:          # item -> branch it breaks out of; each becomes a node + one 0-
 
 notes:
   - {x: 0, y: -520, text: "PROTOTYPE P1: every segment length is a 0 placeholder. Measure on the car."}
-  - {x: 0, y: -480, text: "ECU and Eaton 31S under the dash (likely); battery and RTMR in the front compartment."}
+  - {x: 0, y: -480, text: "ECU behind the glovebox, Eaton 31S at the factory fuse panel spot; battery and RTMR in the front compartment."}
+
+# ------------------------------------------------------------------ vehicle (first estimates)
+# Where things go in the body (vehicle_package), in its millimeters: x rearward from the
+# front bumper bolts, y + toward the passenger side, z up. EVERY POSITION HERE IS A FIRST
+# ESTIMATE, read off the body model (whose panels are themselves estimates) from Aaron's
+# description of 2026-12-14; nothing was measured on the car. The app flags each placed point
+# and component until it is placed by hand in the Vehicle view or confirmed (Arrange > Confirm
+# Layout Points). Items not listed sit at their branch.
+#
+# The body model has no underbody: the tunnel is a 25 mm hump, and the rails and the space
+# under the rear seat and up to the engine compartment bulkhead are not modelled. Pins there
+# trace the factory path by estimate and the run is in free air: measure it.
+vehicle:
+  components:
+    ECU:
+      part: MS3 V3.57 + MS3X
+      name: MS3 ECU
+      # On the cabin face of the firewall (dash-lower), passenger side, behind the glovebox;
+      # DB37s facing inboard toward the harness.
+      at: [853, 380, 614]
+      normal: [1, 0, 0]
+      turn: 180
+      ports: {main-db37: ECU-MAIN, ms3x-db37: MS3X}
+      notes: Passenger side behind the glovebox (Aaron, 2026-12-14). Spot on the firewall is a first estimate.
+    PDM:
+      part: 31S-002-0
+      name: Eaton 31S
+      # On the cabin face of the firewall, driver side, left of the column: where the factory
+      # fuse panel is [VERIFY]. Forum reports put the stock panel on the firewall under the
+      # driver side of the dash (corvaircenter.com, 1963 car; corvairforum.com, 1966 Corsa).
+      # Connectors 1 and 2 face inboard.
+      at: [853, -450, 614]
+      normal: [1, 0, 0]
+      turn: 180
+      ports: {conn-1: PDM}
+      notes: At the factory fuse panel location (Aaron, 2026-12-14); exact spot to be checked against the 1965 shop manual.
+    BATTERY:
+      part: BCI Group 24 battery
+      name: Battery
+      # On the front compartment floor, passenger front corner, ahead of the tank.
+      at: [254, 330, 229]
+      normal: [0, 0, 1]
+      turn: 0
+      ports: {pos: BATT}
+      notes: Passenger front corner of the front compartment (Aaron).
+
+  points:
+    B_BATT:      [420, 300, 241]     # front compartment floor, behind the battery
+    B_FRONT:     [841, 200, 630]     # firewall, front compartment side, by the wiper motor
+    FP_LEAD:     [726, 0, 545]       # top of the front tank (in-tank pump)
+    B_ECU:       [870, -50, 600]     # firewall, cabin side, between the 31S and the ECU
+    B_PASSTHRU:  [3507, -380, 620]   # engine compartment bulkhead, driver side, engine side
+    B_ENGINE:    [3600, -250, 625]   # over the front of the engine
+    B_BANK_ODD:  [3800, 300, 625]    # passenger side: cylinders 1-3-5
+    B_BANK_EVEN: [3800, -300, 625]   # driver side: cylinders 2-4-6
+    # Injectors and coils over their cylinders, number 1 at the rear (Aaron). Cylinders are
+    # spread evenly over the body model's engine box, not at measured bore spacing, and set on
+    # top of the box (a rough envelope, so routes can reach them). Which end 2 is at: [VERIFY]
+    # (shop manual), taken here as the rear, opposite 1.
+    INJ1:  [4020, 330, 625]
+    INJ3:  [3800, 330, 625]
+    INJ5:  [3580, 330, 625]
+    COIL1: [4020, 420, 625]
+    COIL3: [3800, 420, 625]
+    COIL5: [3580, 420, 625]
+    INJ2:  [4020, -330, 625]
+    INJ4:  [3800, -330, 625]
+    INJ6:  [3580, -330, 625]
+    COIL2: [4020, -420, 625]
+    COIL4: [3800, -420, 625]
+    COIL6: [3580, -420, 625]
+
+  routes:
+    - a: B_BATT
+      b: B_FRONT
+      pins:
+        - {at: [590, 290, 545], panel: fc-step, note: Up the step to the tank top.}
+    - a: B_FRONT
+      b: B_ECU
+      grommets: [dash-lower]        # through the firewall into the cabin
+    # The main harness, the factory way (Aaron): through the firewall, down through the tunnel
+    # with the heater duct and shift linkage, along the driver side rail, into the engine
+    # compartment on the driver side of the bulkhead.
+    - a: B_ECU
+      b: B_PASSTHRU
+      grommets: [bulkhead]          # the sealed pass-through (E-06)
+      pins:
+        - {at: [952.6, -50, 370.7], panel: toe-board, note: Down the toe board.}
+        - {at: [1031, -40, 209], panel: tunnel-L, note: Into the front of the tunnel.}
+        - {at: [1150, -40, 207], panel: tunnel-L, note: In the tunnel with the heater duct and shift linkage.}
+        - {at: [2370, -40, 207], panel: tunnel-L, note: Rear of the tunnel.}
+        - {at: [2383, -40, 188], panel: rear-seat-riser, note: Out of the tunnel under the rear seat (not modelled).}
+        - {at: [2450, -520, 188], note: Over to the driver side rail (not modelled).}
+        - {at: [3380, -520, 188], note: Along the driver side rail (not modelled).}
+        - {at: [3420, -400, 630], note: Up to the pass-through on the driver side of the bulkhead.}
