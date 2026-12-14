@@ -11,10 +11,11 @@
    side), z up from the floor. Rows that name a reference point (`ref`) tie the floor to the
    factory datum (a plane fitted to their height differences) and check the survey against the
    factory geometry.
-3. Rough-in estimates (CSV, inches, optional): body points and parts placed by inference before
-   they are measured, written straight in package coordinates (x from the factory origin point,
-   z above the factory datum), each with its error band and the basis of the estimate. A survey
-   row with the same id replaces the estimate.
+3. Rough-in estimates (CSV, inches, optional): body points and parts placed from tape readings,
+   photos and inference before they are surveyed, each with its error band and its basis. x is in
+   package coordinates (from the factory origin point), or along a tape laid beside the car when
+   meta.yml has estimates_frame: a factory point read on that tape (x_tie_ref, x_tie_tape_in) ties
+   the two. z is above the factory datum. A survey row with the same id replaces the estimate.
 4. Panels (YAML) through measured, estimated or reference points; a panel goes in once all its
    points exist. The build reports how far each panel's corners are from one flat plane.
 
@@ -204,7 +205,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("underbody", type=Path, help="factory tram table (YAML)")
     ap.add_argument("--survey", type=Path, help="body survey (CSV, inches)")
-    ap.add_argument("--estimates", type=Path, help="rough-in estimates (CSV, inches, package coordinates)")
+    ap.add_argument("--estimates", type=Path, help="rough-in estimates (CSV, inches; x frame per meta.yml)")
     ap.add_argument("--panels", type=Path, help="panels through point ids (YAML)")
     ap.add_argument("--meta", type=Path, required=True, help="package id, name, years, notes (YAML)")
     ap.add_argument("-o", "--output", type=Path, required=True)
@@ -296,6 +297,14 @@ def main(argv=None):
         given = {row["id"] for row in est}
         placed_parts = {q["id"] for q in parts}
         used, replaced = 0, []
+        x_off = 0.0
+        frame = meta.get("estimates_frame")
+        if frame:
+            tie = frame["x_tie_ref"]
+            if tie not in coords:
+                raise SystemExit(f"estimates_frame: {tie!r} is not an underbody point")
+            x_off = coords[tie][0] - float(frame["x_tie_tape_in"])
+            print(f"estimates: tape x {frame['x_tie_tape_in']} at {tie} -> package x = tape x {x_off:+.2f} in")
         for row in est:
             if None in (row["x_in"], row["y_in"], row["z_in"]):
                 raise SystemExit(f"{args.estimates.name}: estimate {row['id']} needs x_in, y_in and z_in")
@@ -311,7 +320,7 @@ def main(argv=None):
                 if pid in have or pid in placed_parts:
                     replaced.append(pid)
                     continue
-                X, Z = row["x_in"], row["z_in"]
+                X, Z = row["x_in"] + x_off, row["z_in"]
                 if kind == "part":
                     size = [row["dx_in"], row["dy_in"], row["dz_in"]]
                     if None in size:

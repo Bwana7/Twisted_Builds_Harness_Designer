@@ -5,16 +5,19 @@ the factory underbody points (Fisher Body 1967 underbody chart, all 1965-69 Corv
 
 ## Rough-in until it is measured
 
-`estimates.csv` places every panel corner and part by inference (photos of the car, published
-dimensions, the Fisher points), so the body can be used for placement and rough lengths now. Each
-row has its error band (`tol_in`, 4-5 in) and its basis. They are [VERIFY], not measurements:
+`estimates.csv` places every panel corner and part from Aaron's tape readings
+(`tape-2026-12-13.csv`) and photos of the car with a tape in frame, plus published dimensions, so
+the body can be used for placement and rough lengths now. Each row has its error band (`tol_in`:
+1-2 in where taped, 3-4 in where inferred) and its basis. They are [VERIFY], not survey points:
 do not cut wire to lengths taken from them.
 
-A survey row with the same id replaces the estimate as soon as it has x, y and z; the build
-prints which estimates were replaced. Estimates are written in package coordinates (x from the
-front bumper lower attaching holes, z above the Fisher datum), so their numbers do not compare
-directly with survey numbers (x from the `fs` plumb line, z above your floor): never copy one into
-the other.
+Their x is the tape laid along the driver side (0 = body front, bumper off); `meta.yml`
+(`estimates_frame`) ties it to the package frame through the master gage hole, which read 119.25
+on the tape. Their z is above the ground, taken as the Fisher datum (the tape's 6 3/4 in rocker
+bottom against Fisher's 6.81 in master gage hole supports that; the hole's own height is not yet
+taken). A survey row with the same id replaces the estimate as soon as it has x, y and z; the build
+prints which estimates were replaced. Survey numbers use another frame (x from the `fs` plumb
+line, z above your floor): never copy one into the other.
 
 ## Measure first
 

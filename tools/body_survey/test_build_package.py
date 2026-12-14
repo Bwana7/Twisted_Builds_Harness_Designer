@@ -35,9 +35,9 @@ def test_survey_ties_floor_to_datum_and_builds_panels(tmp_path):
         for side, s in (("L", -1), ("R", 1)):
             rows.append({"id": f"ref-{key}-{side}", "kind": "point", "ref": f"{key}-{side}",
                          "x_in": f"{x - x0:.4f}", "y_in": f"{s * w:.4f}", "z_in": f"{z + lift:.4f}"})
-    for pid, x, y, z in (("fc-floor-front-L", -20, -20, 30), ("fc-floor-rear-L", 10, -20, 30)):
+    for pid, x, y, z in (("fc-floor-front-L", -20, -20, 30), ("fc-step-bottom-L", 10, -20, 30)):
         rows.append({"id": pid, "kind": "point", "x_in": str(x), "y_in": str(y), "z_in": str(z), "mirror": "yes"})
-    rows.append({"id": "fc-floor-rear-R", "kind": "point", "x_in": "10", "y_in": "21", "z_in": "30"})  # measured, not mirrored
+    rows.append({"id": "fc-step-bottom-R", "kind": "point", "x_in": "10", "y_in": "21", "z_in": "30"})  # measured, not mirrored
     survey = tmp_path / "survey.csv"
     with survey.open("w", newline="") as f:
         w = csv.DictWriter(f, lineterminator='\n', fieldnames=["id", "name", "group", "kind", "ref", "x_in", "y_in", "z_in", "mirror",
@@ -53,7 +53,7 @@ def test_survey_ties_floor_to_datum_and_builds_panels(tmp_path):
     assert p["status"] == "confirmed"
     assert abs(p["mm"][0] - (-20 + x0) * 25.4) < 0.2 and abs(p["mm"][2] - (30 - lift) * 25.4) < 0.2
     assert pts["fc-floor-front-R"]["mm"][1] == -p["mm"][1]           # mirrored twin
-    assert abs(pts["fc-floor-rear-R"]["mm"][1] - 21 * 25.4) < 0.2    # its own measurement wins
+    assert abs(pts["fc-step-bottom-R"]["mm"][1] - 21 * 25.4) < 0.2  # its own measurement wins
     assert [q["id"] for q in pkg["panels"]] == ["fc-floor"]
     assert pkg["panels"][0]["status"] == "confirmed"
 
@@ -74,7 +74,11 @@ def test_estimates_fill_in_and_the_survey_replaces_them(tmp_path):
     for q in pkg["panels"]:
         assert bp.flatness([[v / bp.MM for v in pts[i]["mm"]] for i in q["points"]]) < 0.05
     assert pts["cab-floor-front-R"]["mm"][1] == -pts["cab-floor-front-L"]["mm"][1]       # mirrored
-    assert "within 4 in" in pts["cab-floor-front-L"]["note"]
+    assert "within 1.5 in" in pts["cab-floor-front-L"]["note"]
+    # estimates' x is Aaron's tape, tied to the package frame by the mg hole read on it
+    x_off = coords["mg"][0] - 119.25
+    assert abs(pts["hub-front-L"]["mm"][0] - (28.75 + x_off) * 25.4) < 0.2
+    assert abs(pts["hub-rear-L"]["mm"][0] - pts["hub-front-L"]["mm"][0] - 107.75 * 25.4) < 0.2
     assert {"wheelhouse-front-L", "wheelhouse-front-R", "engine"} <= {q["id"] for q in pkg["parts"]}
     assert "rough-in" in {s["id"] for s in pkg["sources"]}
 

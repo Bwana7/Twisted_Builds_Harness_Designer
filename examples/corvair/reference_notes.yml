@@ -83,11 +83,12 @@ open_items:
   - title: Body model
     detail: >-
       The Vehicle tab's Corvair body starts from the Fisher Body 1967 underbody chart for all
-      1965-69 Corvair styles (examples/corvair/body). Panels and parts are a rough-in from
-      estimates (body/estimates.csv: photos of the car and published dimensions, each row with
-      its error band, 4-5 in) until the survey of the car measures them (body/survey.csv and
-      survey.md); body/build.sh writes the package to the app's vehicles folder. Lengths taken
-      from estimated panels are for planning, not for cutting wire.
+      1965-69 Corvair styles (examples/corvair/body). Panels and parts come from Aaron's tape
+      readings (body/tape-2026-12-13.csv) and photos of the car with a tape in frame, tied to the
+      Fisher frame through the master gage hole (body/estimates.csv: each row with its basis and
+      error band, 1-2 in where taped, 3-4 in where inferred). A survey row replaces its estimate
+      (body/survey.csv and survey.md); body/build.sh writes the package to the app's vehicles
+      folder. Lengths taken from estimated panels are for planning, not for cutting wire.
   - title: Open decisions this layout assumes
     detail: >-
       ECU (D-09) and 31S (D-14) under the dash (likely, for heat); RTMR in the front

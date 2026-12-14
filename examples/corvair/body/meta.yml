@@ -10,13 +10,18 @@ yearTo: 1969
 notes: >-
   Underbody reference points solved from the Fisher Body 1967 underbody chart for all 1965-69
   Corvair styles (x rearward from the front bumper lower attaching holes, z up from Fisher's
-  datum line). Body panels and parts are a ROUGH-IN from estimates (examples/corvair/body/estimates.csv:
-  photos of Aaron's 1965 convertible, body 65-10767 WRN, plus published dimensions), good to a few
-  inches; each measured point in survey.csv replaces its estimate. Do not cut wire to lengths taken
-  from estimated panels.
+  datum line). Body panels and parts are a ROUGH-IN (examples/corvair/body/estimates.csv) from Aaron's
+  tape readings and photos of his 1965 convertible (body 65-10767 WRN, 2026-12-13) plus published
+  dimensions: about 1-2 in where taped, 3-4 in where inferred; each measured point in survey.csv
+  replaces its estimate. Do not cut wire to lengths taken from estimated panels.
 # Survey x is measured along the floor centerline from the plumb line of this underbody point.
 survey_origin: fs
 survey_title: Body survey of Aaron's 1965 Corvair Corsa convertible
 survey_detail: examples/corvair/body/survey.csv (inches; plumb-line method in survey.md)
 estimates_title: Rough-in estimates for the Corvair body (not measured)
-estimates_detail: examples/corvair/body/estimates.csv (inches, with error band and basis per row)
+estimates_detail: examples/corvair/body/estimates.csv (inches, with error band and basis per row; tape readings in tape-2026-12-13.csv)
+# Estimates' x is Aaron's tape (0 = body front, bumper off); the master gage hole read 119.25 on it.
+# z is above the ground, taken as the Fisher datum [VERIFY: mg hole height not yet taken].
+estimates_frame:
+  x_tie_ref: mg
+  x_tie_tape_in: 119.25

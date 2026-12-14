@@ -1,39 +1,54 @@
 id,name,group,kind,x_in,y_in,z_in,mirror,dx_in,dy_in,dz_in,tol_in,basis
-# ROUGH-IN ESTIMATES: inferred positions to work with until the survey measures them. NOT measurements: every one is [VERIFY].,,,,,,,,,,,,
-# Package coordinates in inches: x rearward from the front bumper lower attaching holes (Fisher point fb); y + passenger side; z above the Fisher datum line.,,,,,,,,,,,,
-# A survey.csv row with the same id replaces the estimate. tol_in = how far off the estimate may be in any direction.,,,,,,,,,,,,
-# Bases:,,,,,,,,,,,,
-# A = front axle at x 24: rear axle about x 132 (just behind the Fisher rear control arm holes rl/ru at x 115-119 and the rocker end mg at x 113); front axle 108 in ahead (published wheelbase).,,,,,,,,,,,,
-# B = photo of Aaron's front compartment from the driver side (2026-12-12): positions read along the far side and scaled by the front wheel housing dome (taken as 28 in long).,,,,,,,,,,,,
-# C = photo of Aaron's cabin floor from above the rear seat: toe board junction / seat crossmember ridge / rear seat riser spaced 25:41:34 after a perspective correction.,,,,,,,,,,,,
-# D = heights: the Fisher datum taken as the ground at curb height (front compartment rail lower surface g = 6 in vs the published 5.4 in ground clearance); floors 2-3 in above the Fisher rail lower surfaces.,,,,,,,,,,,,
-# E = widths: published front hip room 56.1 in (142.5 cm); tracks 55.0 in front and 56.6 or 57.2 in rear (sources differ); overall width 69.7 in.,,,,,,,,,,,,
-# F = rear: rear seat pan over the transaxle (Fisher transmission support k 13.4 in); engine compartment between the rear wheel housings; rear panel behind the Fisher rear cross rail joint (rc x 168).,,,,,,,,,,,,
+# ROUGH-IN from Aaron's tape and photos (2026-12-13). Every row is [VERIFY]: a survey.csv row with the same id replaces it.,,,,,,,,,,,,
+# x: Aaron's tape along the driver side, 0 = body front with the bumper off (tape-2026-12-13.csv). meta.yml ties it to the package frame through the mg hole (119.25 on the tape).,,,,,,,,,,,,
+# y: + passenger side. z: above the ground, taken as the Fisher datum (tape rocker bottom 6.75 vs Fisher mg 6.81). tol_in: how far off the row may be in any direction.,,,,,,,,,,,,
+# Bases: TAPE = Aaron's readings; SIDE = side profile photo fitted to the tape (perspective; residuals under 0.6 in); FC/EC/CAB = front compartment / engine compartment / cabin photos with tape;,,,,,,,,,,,,
+# PUB = published tracks 55.0 in front and 56.6-57.2 in rear (sources differ) and 56.1 in front hip room; TIRE = 205/50R15 (23.1 in diameter).,,,,,,,,,,,,
+# Exterior references (not surfaces),,,,,,,,,,,,
+body-front,Body front at the bumper line (bumper off),Exterior,point,0,0,17.5,,,,,1,TAPE
+bumper-rear,Rear bumper face,Exterior,point,179.5,0,18,,,,,1,TAPE
+hub-front-L,Front hub center L,Exterior,point,28.75,-27.5,11.2,yes,,,,1,"TAPE x; PUB track; TIRE loaded radius"
+hub-rear-L,Rear hub center L,Exterior,point,136.5,-28.4,11.2,yes,,,,1,"TAPE x; PUB track; TIRE loaded radius"
+door-front-L,Door opening front edge at the sill L,Exterior,point,49.5,-31,12,yes,,,,1.5,"TAPE x and z; y from the body width"
+door-rear-L,Door opening rear edge at the sill L,Exterior,point,101.25,-31,12,yes,,,,1.5,"TAPE x and z; y from the body width"
+door-top-L,Door top at mid door L,Exterior,point,75,-34.5,34.5,yes,,,,1.5,"TAPE z; y from the 69.7 in body width"
+rocker-bottom-L,Rocker bottom below the door L,Exterior,point,75,-33,6.75,yes,,,,1.5,TAPE z
+windshield-top,Windshield frame top,Exterior,point,70,0,48,,,,,3,"TAPE z (approx.); SIDE x"
 # Front compartment,,,,,,,,,,,,
-fc-floor-front-L,Front compartment floor: front outboard corner L,Front compartment,point,-2,-26,15,yes,,,,4,"B, D"
-fc-floor-rear-L,Front compartment floor: rear outboard corner L,Front compartment,point,37,-26,15,yes,,,,4,"B, D: floor at the dash panel"
-fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,-4,-26,27.5,yes,,,,4,"B, D"
-fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,41,-26,30,yes,,,,4,"B, D: hood hinge corner"
-headlamp-housing-L,Headlamp and horn housing L,Front compartment,part,2.5,-25,22,yes,11,10,10,4,"B: the dome in each front corner of the compartment"
-wheelhouse-front-L,Front wheel housing L,Front compartment,part,24,-27,19.5,yes,28,12,15,4,"A, B, E: 6.50-13 tire on a 55.0 in front track"
-fuel-tank,Fuel tank,Front compartment,part,30,0,12.75,,14,36,6.5,4,"B: under the raised floor between the wheel housings ahead of the dash panel; 14 gal (53 L) published"
+fc-floor-front-L,Front compartment lower floor: front outboard corner L,Front compartment,point,4,-20.91,13.5,yes,,,,2.5,"FC: lower floor at the front wall; on the side wall plane"
+fc-top-front-L,Hood opening: front outboard corner L,Front compartment,point,5.2,-21,31.5,yes,,,,2.5,"FC: sides about 39 in long behind the cowl lip"
+fc-top-rear-L,Hood opening: rear outboard corner at the cowl L,Front compartment,point,44.2,-24,34,yes,,,,1.5,"SIDE hinge x; FC 48 in wide at the cowl; z near the 34.5 belt"
+fc-floor-rear-L,Front compartment side wall: bottom rear corner L,Front compartment,point,39,-23.6,13.5,yes,,,,2.5,FC
+fc-step-bottom-L,Raised floor front step: bottom corner L,Front compartment,point,23.5,-15,13.5,yes,,,,2,"FC: ribbed step about 12 in along its slope"
+fc-raised-front-L,Raised floor (tank area): front corner L,Front compartment,point,30.3,-15,22.5,yes,,,,2,"FC: dash wall about 12 in below the cowl lip; raised floor about 10 in deep"
+fc-raised-rear-L,Raised floor: rear corner at the dash panel L,Front compartment,point,40.42,-15,22.5,yes,,,,2,FC (on the dash panel plane)
+headlamp-housing-L,Headlamp and horn housing L,Front compartment,part,7.5,-24,22,yes,11,9,10,3,FC: bucket in each front corner
+wheelhouse-front-L,Front wheel housing L,Front compartment,part,28.75,-27,19.5,yes,26,12,15,2.5,"TAPE hub x; SIDE wheel opening 14 to 46.5; PUB track; FC domes"
+fuel-tank,Fuel tank,Front compartment,part,33,0,18,,14,30,8,3,"FC: under the raised floor between the domes; 14 gal (53 L) published"
+wiper-motor,Windshield wiper motor,Front compartment,part,38.5,15.5,28,,5,7,5,2,"FC: passenger side upper dash panel, inboard of the hinge"
 # Dash and cowl,,,,,,,,,,,,
-dash-bottom-L,Dash panel: bottom outboard corner (cabin side at the toe board) L,Dash and cowl,point,37.5,-25,15,yes,,,,4,"B, D"
-dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,41,-25,29,yes,,,,4,"B, D"
+dash-bottom-L,Dash panel: bottom outboard corner (top of the toe board) L,Dash and cowl,point,39,-24,13.5,yes,,,,2.5,"TAPE: firewall 15 in ahead of the instrument panel lower edge; CAB toe board"
+dash-top-L,Dash panel: top outboard corner under the cowl L,Dash and cowl,point,42,-24,32.5,yes,,,,2,"FC: just under the cowl lip"
+ip-lower-L,Instrument panel lower edge L,Dash and cowl,point,55.3,-26,23.875,yes,,,,2,"TAPE: 16 in above the floor, 15 in behind the firewall"
+ip-top-L,Instrument panel top L,Dash and cowl,point,53,-26,35.875,yes,,,,2,"TAPE: 28 in above the floor; CAB"
 # Cabin,,,,,,,,,,,,
-cab-floor-front-L,Cabin floor: front outboard corner at the rocker L,Cabin,point,47,-26.5,9,yes,,,,4,"B, C, D, E: toe board junction"
-cab-floor-rear-L,Cabin floor: rear outboard corner at the rear seat riser L,Cabin,point,101,-26.5,9,yes,,,,4,"C, D, E, F"
-cab-sill-front-L,Rocker sill top inner edge: front L,Cabin,point,47,-27.5,13.5,yes,,,,4,"C, D, E: sill about 4.5 in above the floor"
-cab-sill-rear-L,Rocker sill top inner edge: rear L,Cabin,point,101,-27.5,13.5,yes,,,,4,"C, D, E"
-cab-tunnel-front-L,Tunnel base: front where it meets the floor L,Cabin,point,47,-6,9,yes,,,,4,"C: low center hump under the shifter; the Corvair floor has no driveshaft tunnel"
-cab-tunnel-rear-L,Tunnel base: rear L,Cabin,point,101,-6,9,yes,,,,4,C
-cab-tunnel-top-front,Tunnel top centerline: front,Cabin,point,47,0,10.5,,,,,4,"C: hump about 1.5 in high"
-cab-tunnel-top-rear,Tunnel top centerline: rear,Cabin,point,101,0,10.5,,,,,4,C
-rs-riser-top-L,Rear seat riser: top outboard corner L,Cabin,point,101,-26.5,15.5,yes,,,,4,"C, F"
+cab-floor-front-L,Cabin floor: front outboard corner at the rocker L,Cabin,point,46.5,-26,7.875,yes,,,,1.5,"TAPE: floor turns up 3 in ahead of the door opening; 4 1/8 in below the 12 in sill (carpet top); PUB hip room"
+cab-floor-rear-L,Cabin floor: rear outboard corner at the rear seat riser L,Cabin,point,99.75,-26,7.875,yes,,,,1.5,"TAPE: riser starts 1 1/2 in ahead of the door opening rear edge"
+cab-sill-front-L,Rocker sill top inner edge: front L,Cabin,point,46.5,-27.5,12,yes,,,,1.5,"TAPE z (12 in sill peak); CAB"
+cab-sill-rear-L,Rocker sill top inner edge: rear L,Cabin,point,99.75,-27.5,12,yes,,,,1.5,"TAPE z; CAB"
+cab-tunnel-front-L,Tunnel base: front where it meets the floor L,Cabin,point,46.5,-6,7.875,yes,,,,2,"CAB: carpeted center hump carrying the heater outlet"
+cab-tunnel-rear-L,Tunnel base: rear L,Cabin,point,99.75,-6,7.875,yes,,,,2,CAB
+cab-tunnel-top-front,Tunnel top centerline: front,Cabin,point,46.5,0,10.4,,,,,2,CAB: about 2 1/2 in high
+cab-tunnel-top-rear,Tunnel top centerline: rear,Cabin,point,99.75,0,10.4,,,,,2,CAB
+rs-riser-top-L,Rear seat riser: top outboard corner L,Cabin,point,99.75,-26,14.5,yes,,,,2,CAB: rear seat cushion front at the lock pillar
+rs-back-bottom-L,Rear seat back: bottom outboard corner L,Cabin,point,117,-24,14.5,yes,,,,4,"estimate: rear seat cushion depth"
+rs-back-top-L,Rear seat back: top outboard corner at the top well L,Cabin,point,127,-24,31,yes,,,,4,"estimate; SIDE top rear edge about 130.5"
 # Engine compartment,,,,,,,,,,,,
-bh-bottom-L,Rear seat bulkhead (engine compartment front wall): bottom outboard corner L,Engine compartment,point,120,-22.5,15.5,yes,,,,5,F
-bh-top-L,Rear seat bulkhead: top outboard corner at the deck lid opening L,Engine compartment,point,125,-22.5,31,yes,,,,5,"D, F"
-ec-top-rear-L,Deck lid opening: rear outboard corner L,Engine compartment,point,171,-22.5,30.5,yes,,,,5,"D, F"
-ec-rear-bottom-L,Engine compartment rear panel: bottom outboard corner L,Engine compartment,point,174,-22.5,15,yes,,,,5,F
-wheelhouse-rear-L,Rear wheel housing L,Engine compartment,part,132,-28.5,18.5,yes,28,12,17,4,"A, E: 6.50-13 tire on a 56.6-57.2 in rear track"
-engine,Engine with shrouds (outer envelope),Engine compartment,part,152,0,17,,32,36,20,4,"F: stock engine bounded by the rear wheel housings, the deck lid and the ground clearance; not from an engine drawing"
+bh-bottom-L,Engine compartment front wall: lowest visible point (ledge) outboard L,Engine compartment,point,143.5,-18.5,22,yes,,,,2,"TAPE: wall 36 in ahead of the rear bumper; EC: wall 37 in wide, ledge 12 1/2 in below the flange"
+bh-top-L,Engine compartment front wall: top outboard corner at the flange L,Engine compartment,point,143.5,-18.5,34.5,yes,,,,1.5,"TAPE x; EC; z near the 34.5 belt"
+ec-opening-front-L,Deck lid opening: front corner L,Engine compartment,point,143.5,-23.25,34.5,yes,,,,1.5,"TAPE x; EC 46.5 in wide"
+ec-opening-rear-L,Deck lid opening: rear corner L,Engine compartment,point,169.5,-23.25,34,yes,,,,2,"EC: opening 26 in long"
+ec-top-rear-L,Engine compartment rear panel: top outboard corner L,Engine compartment,point,172,-21,34,yes,,,,2.5,"EC; SIDE body rear end about 176"
+ec-rear-bottom-L,Engine compartment rear panel: bottom outboard corner L,Engine compartment,point,172,-21,15,yes,,,,3,"EC; Fisher rear cross rail (rc) lower surface 15.1"
+wheelhouse-rear-L,Rear wheel housing L,Engine compartment,part,136.5,-27.5,17,yes,28,12,16,2.5,"TAPE hub x; SIDE wheel opening 121 to 153; PUB track; TIRE"
+engine,Engine with shrouds and induction (outer envelope),Engine compartment,part,155.5,0,15.5,,29,36,17,3,"EC: between the front wall and the rear panel, 37 in wall width, throttle cross-shaft 17 1/2 in below the flange"

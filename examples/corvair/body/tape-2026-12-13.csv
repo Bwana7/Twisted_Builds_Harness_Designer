@@ -1,0 +1,23 @@
+id,reading_in,frame,what,note
+# Aaron's tape on his 1965 convertible (body 65-10767 WRN), 2026-12-13. [CONFIRMED] raw readings.,,,,
+# Frame: tape on the ground along the driver side; 0 = front bumper face; lengths rearward; heights above the ground.,,,,
+bumper-front-face,0,x,Front bumper face,reference zero
+bumper-front-height,17.5,z,Front bumper height,which point of the bumper not stated
+hub-front,28.75,x,Front hub center,
+door-front-sill,49.5,x,Door opening front edge at the sill,
+door-rear-sill,101.25,x,Door opening rear edge at the sill,
+hub-rear,136.5,x,Rear hub center,hub to hub 107.75 (published wheelbase 108)
+bumper-rear-face,179.5,x,Rear bumper face,published overall length 183.3
+bumper-rear-height,18,z,Rear bumper height,which point of the bumper not stated
+mg,119.25,x,3/4 in master gage hole ahead of the rear wheel,ties to Fisher mg (x 113.33 from fb); height not taken
+door-bottom,10.25,z,Bottom of the door,
+sill-peak,12,z,Peak of the sill,
+floor-below-sill,4.125,dz,Peak of the sill down to the cabin floor (carpet pressed),floor 7.875 above the ground
+toe-board-start,3,dx,Floor turns up into the toe board: ahead of the door opening front edge,x 46.5
+rear-riser-start,1.5,dx,Rear seat riser starts up: ahead of the door opening rear edge,x 99.75 (rear inner jamb extends ahead of the door edge)
+ip-lower-edge,16,dz,Instrument panel lower edge above the cabin floor,
+ip-top,28,dz,Instrument panel top above the cabin floor,
+ip-to-firewall,15,dx,Firewall to the instrument panel lower edge (horizontal),
+fc-opening,48 x 39,size,Front compartment rough opening,order of width and length to confirm
+ec-opening,46.5 x 26,size,Engine compartment (deck lid) rough opening,order of width and length to confirm
+ec-front-wall,36,dx,Engine compartment front bulkhead: ahead of the rear bumper face,x 143.5; height of the reading to confirm
