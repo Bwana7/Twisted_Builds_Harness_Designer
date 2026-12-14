@@ -17,6 +17,7 @@ Pinouts marked [VERIFY] are triangulated from published sources, not checked aga
 | `topology.yml` | Loom branches for Harness Designer; every length is a 0 placeholder |
 | `design.yml` | System voltage, insulation rating, fuel pressure, fuse in each relay output |
 | `reference_notes.yml` | Status line, open items and sources for the reference page |
+| `factory_parts.yml` | Factory electrical parts kept on the car (shop manual wiring, sizes estimated); `tools/library/merge_parts.py` writes them into the seed parts library |
 | `build.sh` | Renders diagrams, builds and validates the `.tbh`, runs the design checks, writes the reference page |
 | `build/` | Generated, not in git: SVG/HTML/TSV per sheet, `corvair_efi_P1.tbh`, `checks.json`, `reference/` |
 

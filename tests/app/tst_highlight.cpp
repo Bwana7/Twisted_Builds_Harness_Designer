@@ -595,6 +595,25 @@ private slots:
                 p.sizeConfirmed = true;
         }
         QVERIFY(libraryStore::withSeedUpdates(changed, seed, retired).componentPart(ms3->partNumber)->sizeConfirmed);
+        // The 1965 Corvair factory parts kept on the car: estimates with their shop manual
+        // sources, each with at least one connection; the BCI Group 24 battery has a
+        // documented size.
+        int corvair = 0;
+        for (const ComponentPart &p : seed.componentParts) {
+            if (!p.partNumber.startsWith(u"Corvair 65 factory: "_s))
+                continue;
+            ++corvair;
+            QVERIFY2(p.source.contains(u"Shop manual"_s) || p.source.contains(u"OPGI"_s), qPrintable(p.partNumber));
+            QVERIFY2(p.source.contains(u"estimated"_s), qPrintable(p.partNumber));
+            QVERIFY2(!p.ports.empty() && !p.mountingNotes.isEmpty(), qPrintable(p.partNumber));
+        }
+        QVERIFY(corvair >= 25);
+        const ComponentPart *battery = seed.componentPart(u"BCI Group 24 battery"_s);
+        QVERIFY(battery);
+        QCOMPARE(battery->sizeMm, (vehicle::Vec3{260, 173, 225}));
+        QCOMPARE(battery->ports.size(), size_t(2));
+        QVERIFY(seed.componentPart(u"Corvair 65 factory: horn"_s));
+        QVERIFY(seed.componentPart(u"Corvair 65 factory: windshield wiper motor, single speed"_s));
         const ComponentPart *eaton = seed.componentPart(u"31S-002-0"_s);
         QVERIFY(eaton);
         QCOMPARE(eaton->ports.size(), size_t(5));

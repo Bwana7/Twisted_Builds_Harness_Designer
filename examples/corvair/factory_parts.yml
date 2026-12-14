@@ -1,0 +1,422 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Factory electrical parts kept on Aaron's 1965 Corvair Corsa convertible (107 series, style 67,
+# 4-speed, no A/C), for the parts library. tools/library/merge_parts.py writes them into the
+# seed library (resources/default-library/library.json); edit here, then run it.
+#
+# Out of the car, not listed: fuse panel and horn relay (31S and RTMR instead), coil (smart coils),
+# distributor as ignition (kept only as the cam sensor housing), external regulator and the
+# Delcotron (internally regulated alternator, not chosen yet), turn signal flasher, radio,
+# cigar lighter, clock, neutral safety switch, Powerglide dial, A/C.
+#
+# Sources. "Shop manual" = 1965 Corvair Shop Manual (Aaron's copy, read from his photos):
+#   p. 12-24  front end wiring (headlamps, park lamps, horns, horn relay, wiper motor, heater resistor)
+#   p. 12-25  instrument panel and fuse panel wiring
+#   p. 12-26  Fig. 48, instrument cluster and body harness (cluster, fuel gage, heater blower,
+#             starter, 4-speed back-up switch)
+#   p. 12-27  engine and tail lamps (battery, senders, starter cable, rear lamps)
+#   p. 12-20  Fig. 42, instrument panel wiring (where each under-dash part connects)
+#   p. 12-21  body wiring harness routing (fuel gage wire, blower motor wire, to engine harness)
+#   p. 15-3   heater blower and air inlet assembly
+# The captions on pp. 12-24 to 12-27 sit with the facing page's drawing; parts are cited by page.
+# Wire codes are as drawn: gauge (AWG) then color, e.g. 16 B/LG = 16 gauge black with light green.
+# "As drawn" wire lists are what the diagram shows at the part, not a pin map.
+#
+# Sizes: every size is an estimate unless its source says otherwise, from the photos and
+# typical parts, good to about 25 % (box around the part, x y z in mm): measure before relying
+# on one. Factory spots are in mountingNotes; the Vehicle tab placement comes next.
+
+defaults:
+  manufacturer: GM (Chevrolet), original equipment
+  estimate_note: "Size estimated from photos and typical parts, not from a document: measure."
+
+parts:
+  # ---------------------------------------------------------------- front compartment
+  - partNumber: "Corvair 65 factory: headlamp, outer (high/low)"
+    description: "5-3/4 in high/low sealed beam headlamp in its bucket, 3-blade plug"
+    size: [125, 165, 165]
+    source: >-
+      Shop manual p. 12-24: three wires at each headlamp plug, 16 B/LG, 18 T and 20 B. Lamp size 5-3/4 in
+      (146 mm) round (Narva and Holley 5-3/4 in listings). Bucket, ring and plug depth estimated.
+    mountingNotes: >-
+      Two on the car, L.H. and R.H. Front panel, one each side; the lamp faces forward (the box's x
+      axis), plug at the back. On GM four-lamp systems the high/low lamp is the outer one of each
+      pair [VERIFY on the car].
+    ports:
+      - id: plug
+        name: Headlamp plug (3 blades)
+        notes: >-
+          As drawn (shop manual p. 12-24): 16 B/LG high beam, 18 T low beam, 20 B ground to a body
+          ground screw nearby.
+
+  - partNumber: "Corvair 65 factory: headlamp, inner (high beam)"
+    description: "5-3/4 in high-beam sealed beam headlamp in its bucket, 2-blade plug"
+    size: [125, 165, 165]
+    source: >-
+      Shop manual p. 12-24: two wires at each high-beam plug, 16 B/LG and 20 B. Lamp size 5-3/4 in
+      (146 mm) round; H5001 is the 5-3/4 in high-beam-only lamp (Philips listing). Depth estimated.
+    mountingNotes: >-
+      Two on the car, L.H. and R.H. Front panel, beside the outer lamp on each side [VERIFY on the
+      car]; faces forward.
+    ports:
+      - id: plug
+        name: High-beam plug (2 blades)
+        notes: "As drawn (shop manual p. 12-24): 16 B/LG high beam, 20 B ground."
+
+  - partNumber: "Corvair 65 factory: front park and turn lamp"
+    description: "Front park and turn lamp: aluminum housing, socket with wire leads"
+    size: [70, 150, 60]
+    source: >-
+      Shop manual p. 12-24: two wires at each lamp, park and turn. Housing construction: OPGI CV10367,
+      1965-69 Corvair parking lamp housing ("crimped lamp socket with wire").
+    mountingNotes: >-
+      Two on the car, L.H. and R.H.; two-filament bulb. Front panel, one each side, facing forward
+      [VERIFY the spot on the car].
+    ports:
+      - id: leads
+        name: Socket leads
+        notes: >-
+          As drawn (shop manual p. 12-24): 20 PPL park on both sides; turn 20 DBL R.H., 20 B/LBL L.H.
+          Ground through the housing.
+
+  - partNumber: "Corvair 65 factory: horn"
+    description: "Horn, one terminal, grounded through its mounting"
+    size: [90, 130, 130]
+    source: "Shop manual p. 12-24: one 16 DG wire at each horn, fed by the horn relay."
+    mountingNotes: >-
+      Two on the car, low note and high note. Front compartment, low note on the L.H. side and high
+      note on the R.H. side (shop manual p. 12-24 layout) [VERIFY the spot]. With the horn relay
+      gone, the 16 DG wires come from the RTMR horn relay. Grounds through the bracket: keep the
+      mount clean.
+    ports:
+      - id: terminal
+        name: Horn terminal
+        notes: "As drawn (shop manual p. 12-24): 16 DG."
+
+  - partNumber: "Corvair 65 factory: windshield wiper motor, single speed"
+    description: "Windshield wiper motor, single speed, 2-terminal connector"
+    size: [120, 120, 160]
+    source: >-
+      Shop manual p. 12-24: two wires, 18 B/Y and 18 B/LBL. Single and two-speed motors: OPGI CH28544
+      (1963-65 Corvair single speed) and CH37478 (2-speed, 4-terminal).
+    mountingNotes: >-
+      The two-speed option is a 4-terminal motor (OPGI CH37478): check which is on the car. Front
+      compartment, passenger side of the upper dash panel, inboard of the hood hinge (Aaron's photo;
+      washer jug inboard of it).
+    ports:
+      - id: connector
+        name: Motor connector (2 terminals)
+        notes: >-
+          As drawn (shop manual p. 12-24): 18 B/Y and 18 B/LBL; 18 B/LBL runs to the dash wiper switch,
+          one terminal (p. 12-25).
+
+  - partNumber: "Corvair 65 factory: heater blower resistor"
+    description: "Heater blower speed resistor, 3 terminals"
+    size: [70, 45, 30]
+    source: >-
+      Shop manual p. 12-24: three wires, 12 B/Y, 12 T and 12 B/OR. Part numbers: stock.corvair.org,
+      "1965-69 Heater and A/C Blower Motor Resistor Networks" (one source). GM 3866429 (1965-68
+      without A/C) or 3929053 (1965-69 without A/C) per that page [VERIFY].
+    mountingNotes: >-
+      At the dash panel near the wiper motor (shop manual p. 12-24 drawing; Fig. 42 item 18, "to heater
+      resistor", at the R.H. end) [VERIFY which side of the panel].
+    ports:
+      - id: terminals
+        name: Resistor terminals (3)
+        notes: >-
+          As drawn (shop manual p. 12-24): 12 B/Y and 12 T from the heater blower switch, 12 B/OR to the
+          blower motor in the engine compartment.
+
+  - partNumber: "Corvair 65 factory: fuel gauge tank unit"
+    description: Fuel gauge tank unit (sender), one terminal plus ground. Float inside the tank not drawn.
+    size: [100, 100, 60]
+    source: "Shop manual p. 12-26: 20 T to the gauge, sender grounded; p. 12-21: fuel tank gauge wire at the tank."
+    mountingNotes: >-
+      Top of the fuel tank in the front compartment; the box is the flange and terminal above
+      the tank. Aaron's spare tank gets an in-tank pump hat: confirm the sender stays.
+    ports:
+      - id: terminal
+        name: Sender terminal
+        notes: "As drawn (shop manual p. 12-26): 20 T to the fuel gauge; ground lead or case ground."
+
+  - partNumber: "BCI Group 24 battery"
+    manufacturer: Any (BCI Group 24 or 24F case)
+    description: "12 V battery, BCI Group 24 or 24F case"
+    size: [260, 173, 225]
+    source: >-
+      BCI maximum overall size, Group 24 and 24F: 260 x 173 x 225 mm (10-1/4 x 6-13/16 x 8-7/8 in),
+      per the Cummins BCI battery spec sheet and BCI-based listings; post sides per the same sheet
+      (24 L/H positive, 24F R/H). The case can be smaller than the maximum: measure the battery.
+    sizeFromDocument: true
+    mountingNotes: >-
+      24F is the same case with the posts reversed: looking at the long side nearest the posts,
+      Group 24 has the positive at the left, 24F at the right. Relocated to the passenger front
+      corner of the front compartment (Aaron), with the 2-fuse main bank at the battery. Factory
+      spot was the engine compartment (shop manual p. 6Y-2, Fig. 1b). Needs a hold-down and a vented
+      or sealed (AGM) type inside the luggage compartment.
+    ports:
+      - id: pos
+        name: Positive post
+        notes: "Top post. Feeds the main fuse bank: 31S stud 6S (6 AWG) and RTMR stud L1 (8 AWG); starter cable 1 AWG."
+      - id: neg
+        name: Negative post
+        notes: Top post. 1 AWG to the engine, ground cable to the body up front.
+
+  # ---------------------------------------------------------------- instrument panel
+  - partNumber: "Corvair 65 factory: light switch"
+    description: Headlamp (light) switch with panel-lamp rheostat and dome lamp contact, one connector.
+    size: [100, 60, 60]
+    source: "Shop manual p. 12-25 (wires) and p. 12-20 Fig. 42 item 7 (connector)."
+    mountingNotes: Instrument panel, behind its knob (Fig. 42); knob toward the driver.
+    ports:
+      - id: connector
+        name: Light switch connector
+        notes: >-
+          As drawn (shop manual p. 12-25): 14 R, 14 B/LBL, 20 B/W (two), 20 DG, 20 BRN, 20 B/OR (two),
+          20 PPL. 14 B/LBL runs to the dimmer switch, 20 BRN to the tail lamps, 20 PPL to the
+          front park lamps.
+
+  - partNumber: "Corvair 65 factory: ignition switch"
+    description: Ignition and start switch with lock cylinder, one connector.
+    size: [70, 60, 60]
+    source: "Shop manual p. 12-25 (wires) and p. 12-20 Fig. 42 item 3."
+    mountingNotes: Instrument panel (Fig. 42). In the new layout it is fed from 31S stud 5S through the stud-mount breaker.
+    ports:
+      - id: connector
+        name: Ignition switch connector
+        notes: >-
+          As drawn (shop manual p. 12-25), among others: 12 R feed, 12 BRN, 14 B/P, 18 B/P; the start
+          wire is 12 PPL. Which terminal is live in Run and in Start is still to be metered (open item).
+
+  - partNumber: "Corvair 65 factory: headlamp dimmer switch"
+    description: Floor-mounted headlamp dimmer switch, three terminals in one connector.
+    size: [70, 60, 50]
+    source: "Shop manual p. 12-25 (wires) and p. 12-20 Fig. 42 item 10."
+    mountingNotes: Toe board, driver side, left of the clutch pedal (Fig. 42).
+    ports:
+      - id: connector
+        name: Dimmer connector (3 terminals)
+        notes: >-
+          As drawn (shop manual p. 12-25): 14 B/LBL in from the light switch, two outputs to the front
+          harness connector, which carries the high beam (16 B/LG) and low beam (18 T) circuits
+          (p. 12-24).
+
+  - partNumber: "Corvair 65 factory: stop lamp switch"
+    description: Stop lamp switch at the brake pedal, two terminals.
+    size: [60, 25, 25]
+    source: "Shop manual p. 12-25 (wires); p. 12-20 Fig. 42 item 13; stoplight switch installation figure."
+    mountingNotes: "Brake pedal support, worked by the pedal arm. Brakes are safety-critical: set its adjustment to the manual."
+    ports:
+      - id: terminals
+        name: Switch terminals (2)
+        notes: "As drawn (shop manual p. 12-25): 20 B/OR and 20 B/W."
+
+  - partNumber: "Corvair 65 factory: turn signal switch"
+    description: "Turn signal switch at the top of the column, harness to a connector under the dash"
+    size: [80, 120, 60]
+    source: "Shop manual p. 12-25; p. 12-20 Fig. 42 item 5 (directional signal harness connector)."
+    mountingNotes: >-
+      Top of the steering column; the box marks the switch. Its harness runs down the column
+      to the connector under the dash (Fig. 42 item 5). The flasher it worked with is coming out:
+      the new flasher's spot is still to be chosen.
+    ports:
+      - id: connector
+        name: Directional signal harness connector
+        notes: >-
+          Under the dash, at the end of the switch's harness (Fig. 42 item 5). The stop lamp
+          switch's 20 B/W runs to the small connector drawn mid-panel on Shop manual p. 12-25, taken here
+          as this one [VERIFY]. Front turn circuits: 20 DBL R.H., 20 B/LBL L.H. (p. 12-24).
+
+  - partNumber: "Corvair 65 factory: windshield wiper switch"
+    description: Windshield wiper switch, one terminal; it completes the single-speed motor circuit.
+    size: [60, 30, 30]
+    source: "Shop manual p. 12-25: one wire, 18 B/LBL; p. 12-20 Fig. 42 item 6."
+    mountingNotes: Instrument panel (Fig. 42).
+    ports:
+      - id: terminal
+        name: Switch terminal
+        notes: "As drawn (shop manual p. 12-25): 18 B/LBL to the wiper motor. A two-speed motor needs the two-speed switch."
+
+  - partNumber: "Corvair 65 factory: heater control (blower switch and lamp)"
+    description: Heater control with the blower switch and the heater control lamp.
+    size: [80, 100, 60]
+    source: "Shop manual p. 12-25 (wires); p. 12-20 Fig. 42 items 14 and 15."
+    mountingNotes: Instrument panel, heater control (Fig. 42).
+    ports:
+      - id: switch
+        name: Blower switch connector
+        notes: "As drawn (shop manual p. 12-25): 12 BRN feed, 12 B/Y and 12 T to the blower resistor, 20 DG."
+      - id: lamp
+        name: Heater control lamp socket
+        notes: "As drawn (shop manual p. 12-25): 20 GY (panel lamp circuit)."
+
+  - partNumber: "Corvair 65 factory: instrument panel compartment lamp"
+    description: Glove box (instrument panel compartment) lamp, one wire.
+    size: [50, 40, 40]
+    source: "Shop manual p. 12-25: 20 B/OR; p. 12-20 Fig. 42 item 2 (10500-700)."
+    mountingNotes: Instrument panel compartment (Fig. 42).
+    ports:
+      - id: socket
+        name: Lamp socket
+        notes: "As drawn (shop manual p. 12-25): 20 B/OR."
+
+  - partNumber: "Corvair 65 factory: warning buzzer (Corsa)"
+    description: High-temperature warning buzzer, Corsa (10700) only, three terminals.
+    size: [50, 40, 30]
+    source: "Shop manual p. 12-25: 20 B, 20 DG, 20 B/P; p. 12-20 Fig. 42 item 11 (10700 only)."
+    mountingNotes: Under the instrument panel (Fig. 42).
+    ports:
+      - id: terminals
+        name: Buzzer terminals (3)
+        notes: >-
+          As drawn (shop manual p. 12-25): 20 B, 20 DG, 20 B/P. On the 700 series the engine
+          temperature switch is drawn on 20 B (p. 12-27).
+
+  - partNumber: "Corvair 65 factory: instrument cluster (Corsa)"
+    description: "Corsa (10700) instrument cluster with tachometer, gauges, indicators and lamps"
+    size: [120, 420, 160]
+    source: "Shop manual p. 12-26 Fig. 48 (10700 cluster wiring); p. 12-20 Fig. 42 item 4."
+    mountingNotes: >-
+      Tachometer, cylinder head temperature gauge, fuel gauge, indicators and panel lamps, with its
+      harness to a connector; the clock is coming out. Instrument panel, in front of the driver;
+      connectors at the back.
+    ports:
+      - id: cluster-connector
+        name: Cluster harness connector
+        notes: >-
+          Twelve-cavity block (shop manual p. 12-26). Drawn at the gauges and lamps: 20 B/P feed; fuel
+          gauge 20 T; cylinder head temperature gauge 20 B/LG; oil pressure and temperature lamp
+          20 DBL; generator and fan lamp 20 BRN; turn lamps 20 DBL R.H. and 20 B/LBL L.H.; high
+          beam lamp 20 B/LG; panel lamps 20 GY.
+      - id: tach
+        name: Tachometer leads
+        notes: >-
+          As drawn (shop manual p. 12-26): 20 B/P feed and 20 BRN/W signal, which came from the coil.
+          The EFI's tach output has to suit this tachometer's input [VERIFY before connecting].
+
+  - partNumber: "Corvair 65 factory: courtesy lamp (convertible)"
+    description: Courtesy lamp for the Monza and Corsa convertibles (10567, 10767), in place of the dome lamp.
+    size: [80, 50, 40]
+    source: "Shop manual p. 12-25: L.H. courtesy lamp (10567-767 only), 20 B/OR and 20 B/W."
+    mountingNotes: >-
+      Under the instrument panel, L.H. end (shop manual p. 12-25 draws only the L.H. one) [VERIFY whether
+      there is an R.H. lamp].
+    ports:
+      - id: socket
+        name: Lamp socket
+        notes: "As drawn (shop manual p. 12-25): 20 B/OR feed, 20 B/W to the door jamb switches."
+
+  - partNumber: "Corvair 65 factory: door jamb switch"
+    description: "Door jamb switch for the courtesy lamp, grounds when the door opens"
+    size: [50, 25, 25]
+    source: "Shop manual p. 12-25: L.H. door jamb switch, 20 B/W; p. 12-20 Fig. 42 items 1 (R.H., 10500-700) and 9 (L.H.)."
+    mountingNotes: "L.H. and R.H. Front door hinge pillar, each side (Fig. 42)."
+    ports:
+      - id: terminal
+        name: Switch terminal
+        notes: "As drawn (shop manual p. 12-25): 20 B/W."
+
+  # ---------------------------------------------------------------- engine compartment and rear
+  - partNumber: "Corvair 65 factory: starter motor and solenoid"
+    description: "Starter motor with solenoid: B, S and R terminals"
+    size: [280, 130, 150]
+    source: "Shop manual p. 12-26 (S, B, R terminals; 12 PPL to S, 6 B cable) and p. 12-27 (6 B battery cable)."
+    mountingNotes: >-
+      R is the coil bypass, not used with the EFI coils. On the engine; side and spot [VERIFY on the
+      car]. With the battery in front: 1 AWG cable to B, alternator output to the B post, 12 AWG
+      start wire through the clutch switch to S.
+    ports:
+      - id: b
+        name: B terminal (battery cable)
+        notes: Factory 6 B from the battery (shop manual p. 12-27). New layout 1 AWG from the front battery.
+      - id: s
+        name: S terminal
+        notes: "Factory 12 PPL from the ignition switch START (shop manual p. 12-26). New layout: 12 AWG through the clutch switch."
+      - id: r
+        name: R terminal
+        notes: Factory 20 B/Y to the coil (shop manual p. 12-27). Unused with the smart coils.
+
+  - partNumber: "Corvair 65 factory: heater blower motor"
+    description: Heater blower motor in the air inlet assembly, one wire, case ground.
+    size: [140, 140, 160]
+    source: "Shop manual p. 12-26: 12 B/OR; p. 12-21: blower motor wire in the engine compartment; p. 15-3: blower and air inlet assembly."
+    mountingNotes: Engine compartment, in the heater air inlet assembly (shop manual pp. 12-21 and 15-3) [VERIFY the spot]. Factory heater ducting is kept.
+    ports:
+      - id: terminal
+        name: Blower terminal
+        notes: "As drawn (shop manual p. 12-26): 12 B/OR from the heater resistor."
+
+  - partNumber: "Corvair 65 factory: oil pressure switch"
+    description: Oil pressure switch for the warning lamp, one terminal.
+    size: [50, 30, 30]
+    source: "Shop manual p. 12-27."
+    mountingNotes: On the engine [VERIFY the spot].
+    ports:
+      - id: terminal
+        name: Switch terminal
+        notes: >-
+          Shop manual p. 12-27: 20 DBL to the oil pressure lamp; on the 10100 and 500 series it shares the
+          lamp with the engine temperature switch, on the 700 series it is drawn on its own.
+
+  - partNumber: "Corvair 65 factory: engine temperature switch"
+    description: Engine temperature switch, one terminal; on the Corsa it drives the warning buzzer.
+    size: [50, 30, 30]
+    source: "Shop manual p. 12-27 (700 series drawn on 20 B); p. 12-21 temperature switch wire."
+    mountingNotes: On the engine [VERIFY the spot].
+    ports:
+      - id: terminal
+        name: Switch terminal
+        notes: "Shop manual p. 12-27: 20 B on the 700 series, to the warning buzzer (p. 12-25)."
+
+  - partNumber: "Corvair 65 factory: cylinder head temperature sender (Corsa)"
+    description: Cylinder head temperature sender for the Corsa gauge (700 series only), one wire.
+    size: [40, 25, 25]
+    source: "Shop manual p. 12-27: 18 W (700 only)."
+    mountingNotes: Cylinder head [VERIFY which head and spot].
+    ports:
+      - id: terminal
+        name: Sender lead
+        notes: "As drawn (shop manual p. 12-27): 18 W."
+
+  - partNumber: "Corvair 65 factory: back-up lamp switch, 4-speed"
+    description: Back-up lamp switch on the 4-speed transmission, two terminals.
+    size: [50, 30, 30]
+    source: "Shop manual p. 12-26 Fig. 48 (20 B/LG wires); 4-speed transmission backing lamp switch figure (Fig. 19)."
+    mountingNotes: On the 4-speed transmission (Fig. 19) [VERIFY the spot].
+    ports:
+      - id: terminals
+        name: Switch terminals (2)
+        notes: "As drawn (shop manual p. 12-26): 20 B/LG in and out."
+
+  - partNumber: "Corvair 65 factory: stop, tail and turn lamp"
+    description: "Rear stop, tail and turn lamp, two-filament bulb"
+    size: [120, 130, 130]
+    source: "Shop manual p. 12-27: tail 20 BRN; stop and turn on the side's signal wire."
+    mountingNotes: >-
+      L.H. and R.H. Rear panel, one each side [VERIFY which of each side's two round lamps]; faces
+      rearward.
+    ports:
+      - id: socket
+        name: Lamp socket
+        notes: "Shop manual p. 12-27: tail 20 BRN and the side's stop/turn wire; ground through the housing."
+
+  - partNumber: "Corvair 65 factory: backing lamp"
+    description: "Backing (reverse) lamp, single filament"
+    size: [120, 130, 130]
+    source: "Shop manual p. 12-27."
+    mountingNotes: >-
+      L.H. on the 10500 and 10700, R.H. on the 700 series (shop manual p. 12-27): both on the Corsa.
+      Rear panel, one each side [VERIFY which lamp]; faces rearward.
+    ports:
+      - id: socket
+        name: Lamp socket
+        notes: Fed from the back-up lamp switch (shop manual pp. 12-26 and 12-27); ground through the housing.
+
+  - partNumber: "Corvair 65 factory: license plate lamp"
+    description: License plate lamp, one wire.
+    size: [60, 70, 50]
+    source: "Shop manual p. 12-27."
+    mountingNotes: Rear center, above the license plate [VERIFY].
+    ports:
+      - id: socket
+        name: Lamp socket
+        notes: One wire as drawn (shop manual p. 12-27); ground through the housing.
