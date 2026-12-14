@@ -169,6 +169,12 @@ ConnectorPartsPage::ConnectorPartsPage(QWidget *parent)
     m_matingPart->setAccessibleName(tr("Mates with part number"));
     m_matingPart->setToolTip(tr("Part number of the housing this one plugs into, e.g. DT06-2S."));
     form->addRow(tr("Mates with:"), m_matingPart);
+    m_studThread = new QLineEdit(m_form);
+    m_studThread->setAccessibleName(tr("Stud thread"));
+    m_studThread->setPlaceholderText(tr("empty: crimp contacts"));
+    m_studThread->setToolTip(tr("A power feed-thru whose wire side ends on a threaded stud with a ring lug, "
+                                "e.g. M6 x 1.0: any wire size goes on it, and the lug is chosen per wire."));
+    form->addRow(tr("Stud thread:"), m_studThread);
     m_source = new QLineEdit(m_form);
     m_source->setAccessibleName(tr("Source of the data"));
     m_source->setPlaceholderText(tr("datasheet or catalog the data comes from"));
@@ -289,6 +295,7 @@ void ConnectorPartsPage::show(int index)
     m_contactSize->setText(part.contactSize);
     m_panelMount->setChecked(part.panelMount);
     m_matingPart->setText(part.matingPart);
+    m_studThread->setText(part.studThread);
     m_source->setText(part.source);
     m_source->setCursorPosition(0);
 }
@@ -321,6 +328,7 @@ bool ConnectorPartsPage::storeCurrent(QString *error)
     part.contactSize = m_contactSize->text().trimmed();
     part.panelMount = m_panelMount->isChecked();
     part.matingPart = m_matingPart->text().trimmed();
+    part.studThread = m_studThread->text().trimmed();
     part.source = m_source->text().trimmed();
     return true;
 }

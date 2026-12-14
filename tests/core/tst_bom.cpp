@@ -327,6 +327,36 @@ private slots:
         QVERIFY(cut.contains(u",TP shield,460,"_s)); // w2
     }
 
+    void onePiecePlugIsCountedOnce()
+    {
+        // A one-piece power plug (its part number as its pin's terminal) is one part, counted
+        // as the connector; a stud with no lug chosen yet stays an open terminal line.
+        Harness h;
+        Connector plug;
+        plug.id = u"p"_s;
+        plug.label = u"BH1-P"_s;
+        plug.partNumber = u"RL00571-25"_s;
+        plug.pins.push_back(Pin{u"p1"_s, u"1"_s, {}, {}, {}, false, {}, {}, {}});
+        plug.pins[0].terminalPartNumber = u"RL00571-25"_s;
+        Connector feedThru;
+        feedThru.id = u"j"_s;
+        feedThru.label = u"BH1-J"_s;
+        feedThru.partNumber = u"RL9057-101-F1"_s;
+        feedThru.pins.push_back(Pin{u"j1"_s, u"1"_s, {}, {}, {}, false, {}, {}, {}});
+        h.connectors = {plug, feedThru};
+        Wire a, b;
+        a.id = u"a"_s;
+        a.endA = PinRef{u"p"_s, u"p1"_s};
+        a.endB = PinRef{u"j"_s, u"j1"_s};
+        h.wires = {a};
+        const Bom bom = buildBom(h, Library{});
+        const PartLine *connector = findPart(bom, PartCategory::Connector, u"RL00571-25"_s);
+        QVERIFY(connector && connector->quantity == 1);
+        QVERIFY(!findPart(bom, PartCategory::Terminal, u"RL00571-25"_s));
+        const PartLine *lug = findPart(bom, PartCategory::Terminal, QString());
+        QVERIFY(lug && lug->quantity == 1 && lug->references == QStringList{u"BH1-J : 1"_s});
+    }
+
     void emptyHarness()
     {
         const Bom bom = buildBom(Harness{}, Library{});

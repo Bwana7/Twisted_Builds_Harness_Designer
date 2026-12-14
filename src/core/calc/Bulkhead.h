@@ -29,7 +29,7 @@ struct BulkheadOptions
     QStringList families;
     // The receptacle (pin) half must mount through the panel (ConnectorPart::panelMount).
     bool panelMountReceptacle = true;
-    int spares = 1; // empty cavities each housing keeps at least
+    int spares = 1; // empty cavities each housing keeps at least (one-pole housings: none)
 };
 
 struct BulkheadCavity
@@ -63,8 +63,11 @@ struct BulkheadPlan
 //   only panel-mount receptacles;
 // - a wire fits a candidate when a terminal of each half takes its gauge (library wire range,
 //   by cross-section) and, when the wire has a design current, is rated for at least that
-//   (a terminal without a rating does not carry a known current);
-// - one housing takes every wire when one fits them all with `spares` cavities left empty:
+//   (a terminal without a rating does not carry a known current); a stud half
+//   (ConnectorPart::studThread, a power feed-thru) takes any wire on a ring lug, chosen per
+//   wire (a note says so), so the other half's contact decides;
+// - one housing takes every wire when one fits them all with `spares` cavities left empty
+//   (a one-pole housing keeps none):
 //   the fewest cavities, then the family with the lowest-rated contacts. Otherwise the
 //   lowest-rated family the first remaining wire fits takes as many remaining wires as its
 //   largest housing holds (in the smallest of its housings that holds them), and the rest

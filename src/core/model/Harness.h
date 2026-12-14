@@ -572,6 +572,9 @@ struct ConnectorPart {
     QString source; // where the data comes from
     bool approximate = false; // see WireType::approximate
     QJsonObject extra;
+    // The wire side ends on a threaded stud (e.g. "M6 x 1.0") taking a ring lug, not a crimp
+    // contact: a power feed-thru. Any wire size goes on it; the lug is chosen per wire.
+    QString studThread;
 
     // Compatible part numbers of `kind`.
     const QStringList &parts(PinPartKind kind) const;

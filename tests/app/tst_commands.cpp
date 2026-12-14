@@ -723,8 +723,53 @@ private slots:
         const calc::BulkheadPlan two = calc::planBulkhead(model->harness(), model->library(), through, {});
         QVERIFY2(two.usable(), qPrintable(two.problems.join(u'\n')));
         QCOMPARE(two.housings.size(), size_t(2));
-        doc.undoStack()->push(insertBulkhead(model, two, where).release());
+        BulkheadPlacement unnamed = where;
+        unnamed.moduleA.clear();
+        unnamed.moduleB.clear();
+        doc.undoStack()->push(insertBulkhead(model, two, unnamed).release());
         QCOMPARE(model->harness().connectors.size(), size_t(6));
+        // One bulkhead: the halves on each side share a new module, whichever housing.
+        {
+            QSet<QString> sideJ, sideP;
+            for (const Connector &c : model->harness().connectors) {
+                if (c.label.endsWith(u"-J"_s))
+                    sideJ << c.moduleId;
+                else if (c.label.endsWith(u"-P"_s))
+                    sideP << c.moduleId;
+            }
+            QCOMPARE(sideJ.size(), qsizetype(1));
+            QCOMPARE(sideP.size(), qsizetype(1));
+            QVERIFY(!sideJ.contains(QString()) && sideJ != sideP);
+            // The sides' items were in modules already (body, engine): the halves join them.
+            QCOMPARE(model->harness().modules.size(), h2.modules.size());
+            doc.undoStack()->undo();
+            // With no modules anywhere, each side gets one new module for all its halves.
+            Harness bare = h2;
+            bare.modules.clear();
+            for (Connector &c : bare.connectors)
+                c.moduleId.clear();
+            for (Splice &sp : bare.splices)
+                sp.moduleId.clear();
+            for (FreeEnd &f : bare.freeEnds)
+                f.moduleId.clear();
+            model->reset(bare);
+            doc.undoStack()->push(insertBulkhead(model, two, unnamed).release());
+            QCOMPARE(model->harness().modules.size(), size_t(2));
+            QSet<QString> j, pl;
+            for (const Connector &c : model->harness().connectors) {
+                if (c.label.endsWith(u"-J"_s))
+                    j << c.moduleId;
+                else if (c.label.endsWith(u"-P"_s))
+                    pl << c.moduleId;
+            }
+            QCOMPARE(j.size(), qsizetype(1));
+            QCOMPARE(pl.size(), qsizetype(1));
+            QVERIFY(!j.contains(QString()) && !pl.contains(QString()) && j != pl);
+            doc.undoStack()->undo();
+            QVERIFY(model->harness() == bare);
+            model->reset(h2);
+            doc.undoStack()->push(insertBulkhead(model, two, unnamed).release());
+        }
         for (const calc::Problem &p : calc::findProblems(model->harness(), model->library())) {
             QVERIFY2(p.kind != calc::Problem::Kind::UnroutedWire && p.kind != calc::Problem::Kind::ModuleCrossing
                          && p.kind != calc::Problem::Kind::MateMismatch,

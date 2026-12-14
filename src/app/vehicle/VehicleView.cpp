@@ -673,6 +673,8 @@ void VehicleView::drawHarness(const vehicle::Package &package)
                 if (m_handle.accessoryId.isEmpty() && m_handle.pathIndex >= 0
                     && m_handle.pathIndex < int(s->vehiclePath.size()))
                     stops.push_back({calc::distanceAlongRoute(*route, s->vehiclePath[size_t(m_handle.pathIndex)]), *m_dragTo});
+                if (m_handle.accessoryId.isEmpty() && m_handle.insertAfter >= 0)
+                    stops.push_back({m_handle.grabAlongMm, *m_dragTo});
                 std::sort(stops.begin(), stops.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
                 for (size_t i = 0; i + 1 < stops.size(); ++i)
                     m_renderer.line(toQt(stops[i].second), toQt(stops[i + 1].second), highlight, 2);
@@ -919,6 +921,33 @@ VehicleView::RouteHandle VehicleView::routeHandleAt(const QPointF &pos) const
         for (size_t i = 0; i < s.vehiclePath.size(); ++i)
             consider(s.vehiclePath[i], RouteHandle{{}, s.id, int(i)});
     }
+    if (best.valid())
+        return best; // a route point before the run around it
+    // Anywhere along a run: the nearest run on screen.
+    for (const LayoutSegment &s : h.layoutSegments) {
+        const auto run = calc::segmentRoute3d(h, s);
+        if (!run)
+            continue;
+        double along = 0;
+        for (size_t i = 0; i + 1 < run->size(); ++i) {
+            const vehicle::Vec3 &a = (*run)[i], &b = (*run)[i + 1];
+            const double edge = std::hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+            const auto sa = keptByCut(toQt(a)) ? toScreen(toQt(a), size) : std::nullopt;
+            const auto sb = keptByCut(toQt(b)) ? toScreen(toQt(b), size) : std::nullopt;
+            if (sa && sb) {
+                const QPointF d = *sb - *sa;
+                const double len2 = d.x() * d.x() + d.y() * d.y();
+                const double t = len2 > 0 ? std::clamp(QPointF::dotProduct(pos - *sa, d) / len2, 0.0, 1.0) : 0.0;
+                const QPointF nearest = *sa + t * d;
+                const double distance = std::hypot(nearest.x() - pos.x(), nearest.y() - pos.y());
+                if (distance <= bestDistance) {
+                    bestDistance = distance;
+                    best = RouteHandle{{}, s.id, -1, int(i), along + t * edge};
+                }
+            }
+            along += edge;
+        }
+    }
     return best;
 }
 
@@ -963,14 +992,20 @@ void VehicleView::dropRouteHandle()
             moved.offsetMm = offset;
             batch.push(std::make_unique<UpdateEntityCommand<LayoutAccessory>>(model, moved, QString()));
         } else if (!segment->routeAuto) {
-            // A route placed by hand: the point just moves.
-            if (m_handle.pathIndex < 0 || m_handle.pathIndex >= int(segment->vehiclePath.size()))
-                return;
+            // A route placed by hand (or none yet, a straight run): the point moves, or the run
+            // grabbed between two points gets a new one there.
             LayoutSegment moved = *segment;
-            moved.vehiclePath[size_t(m_handle.pathIndex)] = *m_dragTo;
+            if (m_handle.insertAfter >= 0) {
+                const size_t at = std::min(size_t(m_handle.insertAfter), moved.vehiclePath.size());
+                moved.vehiclePath.insert(moved.vehiclePath.begin() + qsizetype(at), *m_dragTo);
+            } else if (m_handle.pathIndex >= 0 && m_handle.pathIndex < int(segment->vehiclePath.size())) {
+                moved.vehiclePath[size_t(m_handle.pathIndex)] = *m_dragTo;
+            } else {
+                return;
+            }
             batch.push(std::make_unique<UpdateEntityCommand<LayoutSegment>>(model, moved, QString()));
         } else {
-            // A point of the router's route: the route is pinned where it was dropped.
+            // A point or the run of the router's route: the route is pinned where it was dropped.
             LayoutAccessory pin;
             pin.id = newId();
             pin.kind = AccessoryKind::Pin;

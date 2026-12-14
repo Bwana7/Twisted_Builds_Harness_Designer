@@ -106,7 +106,8 @@ QString nextBulkheadLabel(const Harness &harness, int skip = 0);
 // Applies a usable plan (calc::planBulkhead for the wires through the segment) as one undo
 // step. Each housing becomes a mated pair: the receptacle "<label>-J" (pins, the panel side,
 // named for `panel`) and the plug "<label>-P", with the planned terminals in their cavities,
-// a cavity plug in each spare, and the modules of their sides. Each wire through the segment
+// a cavity plug in each spare, and the modules of their sides (with several housings, a side
+// with no module given gets a new one, so all its halves are one module). Each wire through the segment
 // is cut there: it keeps its end A and runs to its cavity on that side; a new wire, with the
 // next circuit id and the same name, color, gauge, type and current, runs from the mating
 // cavity to its old end B. Manual routes and length overrides of the cut wires are cleared.

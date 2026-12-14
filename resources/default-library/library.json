@@ -2740,6 +2740,44 @@
         "12110845",
         "12110853"
       ]
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1"
+      ],
+      "contactSize": "RADSOK 5.7",
+      "description": "1-pole RADLOK feed-thru, panel mount: RADLOK pin one side, M6 threaded stud the other; silver, black",
+      "family": "Amphenol RADLOK",
+      "gender": "male",
+      "manufacturer": "Amphenol Industrial",
+      "matingPart": "RL00571-25",
+      "panelMount": true,
+      "partNumber": "RL9057-101-F1",
+      "plugs": [],
+      "seals": [],
+      "source": "Amphenol RADLOK catalog (Mouser Amph_RADLOK.pdf): RL9 = RADLOK pin, pin end 10 = thread, plating 1 = silver, F1 = feed thru; feed-thru pin table (Amphenol datasheet via IHS): 5.7 mm, 120 A, thread M6 x 1.0-6g. TTI RL9057-101-F1: 1 position, 120 A, 1 kVDC, IP40, black housing, silver, -40 to 125 C. Panel cut-out, mounting screws and torque: [VERIFY] on Amphenol's drawing (the -F1 table read had a scrambled header: 26.0, 16.0, 40.4, dia 15.0, dia 15.5, M4).",
+      "studThread": "M6 x 1.0",
+      "terminals": []
+    },
+    {
+      "approximate": true,
+      "cavityLabels": [
+        "1"
+      ],
+      "contactSize": "RADSOK 5.7",
+      "description": "1-pole RADLOK plug (RADSOK socket), tubular crimp for 25 mm2 cable, orange; the plug is its own contact",
+      "family": "Amphenol RADLOK",
+      "gender": "female",
+      "manufacturer": "Amphenol Industrial",
+      "matingPart": "RL9057-101-F1",
+      "partNumber": "RL00571-25",
+      "plugs": [],
+      "seals": [],
+      "source": "Amphenol RADLOK crimping specification, tubular version (Mouser AMPHENOLRADLOKSERIES2015.PDF): RL00571-25 for 25 mm2 wire, pull-out 1900 N; crimp height 8.25 +/-0.5 mm there, 8.0 +/-0.5 and 8.3 +/-0.1 mm in other revisions: use Amphenol's current spec. amphenol-industrial.de RL00571-25BK: 1 pole, crimp, 1000 V, 120 A at 40 C, IP40 mated, wire 25 mm2 min and max, -40 to 125 C. Orange as RL00571-25; RL00571-25BK black, RL00571-25RE red.",
+      "terminals": [
+        "RL00571-25"
+      ]
     }
   ],
   "pinParts": [
@@ -3206,6 +3244,24 @@
       "manufacturer": "Aptiv (Delphi)",
       "partNumber": "12010300",
       "source": "Eaton RTMR sales drawing 1530X-X-X-X-SALES rev A (2016-08-11), sheet 3 table: Aptiv (Delphi) Metri-Pack 280 tangless sealed terminals, cable seals and cavity plug, 'for reference only, subject to changes by Delphi Packard'."
+    },
+    {
+      "approximate": true,
+      "contactSize": "RADSOK 5.7",
+      "description": "RL00571-25 RADLOK plug's own crimp barrel (made for 25 mm2)",
+      "kind": "terminal",
+      "manufacturer": "Amphenol Industrial",
+      "partNumber": "RL00571-25",
+      "ratedCurrentA": 120,
+      "source": "Amphenol RADLOK crimping specification, tubular version (Mouser AMPHENOLRADLOKSERIES2015.PDF): RL00571-25 for 25 mm2 wire, pull-out 1900 N; crimp height 8.25 +/-0.5 mm there, 8.0 +/-0.5 and 8.3 +/-0.1 mm in other revisions: use Amphenol's current spec. amphenol-industrial.de RL00571-25BK: 1 pole, crimp, 1000 V, 120 A at 40 C, IP40 mated, wire 25 mm2 min and max, -40 to 125 C. Orange as RL00571-25; RL00571-25BK black, RL00571-25RE red. 4 AWG (21.2 mm2) is accepted on the TTI and Mouser listings ('4 AWG max') at Aaron's choice (2026-12-14) for the Corvair alternator output: [VERIFY] the crimp on 4 AWG with Amphenol or a pull test against 1900 N.",
+      "wireMax": {
+        "system": "mm2",
+        "value": 25
+      },
+      "wireMin": {
+        "system": "awg",
+        "value": 4
+      }
     }
   ],
   "sleevings": [

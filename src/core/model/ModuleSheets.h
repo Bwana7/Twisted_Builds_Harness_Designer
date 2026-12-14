@@ -32,7 +32,8 @@ struct ModuleSync
 // Brings `harness` in step, in place:
 // - Modules (only when splitByBulkheads()): a section whose items name one module puts its
 //   other items in it; a section naming none gets a new module, named after its busiest
-//   connector ("ECU side"); a section naming several is left as it is and reported.
+//   connector ("ECU side"), or with no connector after its first named wire ("Ground strap");
+//   a section naming several is left as it is and reported.
 // - Sheets: each module with items gets a sheet (named for it); sheets of modules that are
 //   gone or empty go. Items show on their module's sheet and bulkhead halves on both sides'
 //   sheets; an item newly shown there keeps its place relative to the others from its own

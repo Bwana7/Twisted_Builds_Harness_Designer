@@ -243,6 +243,11 @@ void BulkheadDialog::replan()
 
     const bool receptacleOnA = m_receptacleSide->currentData().toBool();
     QStringList lines;
+    // Why Insert is off comes first, where it is seen.
+    for (const QString &problem : m_plan.problems)
+        lines << tr("Cannot insert: %1").arg(problem);
+    if (!m_plan.problems.isEmpty())
+        lines << QString();
     for (size_t k = 0; k < m_plan.housings.size(); ++k) {
         const calc::BulkheadHousing &bh = m_plan.housings[k];
         const QString base = nextBulkheadLabel(h, int(k));
@@ -263,18 +268,24 @@ void BulkheadDialog::replan()
             }
             const Wire *w = m_model->find<Wire>(it->wireId);
             const QString current = w->currentA ? QLocale().toString(*w->currentA, 'g', 4) + u" A"_s : tr("-");
+            auto contact = [&](const ConnectorPart &half, const QString &terminal) {
+                return half.studThread.isEmpty() ? terminal : tr("ring lug on %1 stud").arg(half.studThread);
+            };
             lines << u"  %1  %2 %3 %4 %5 / %6"_s.arg(cavity.leftJustified(3), describeWire(h, *w).left(30).leftJustified(30),
                                                     gaugeText(w->gauge).leftJustified(9), current.leftJustified(8),
-                                                    it->pinTerminal, it->socketTerminal);
+                                                    contact(bh.receptacle, it->pinTerminal),
+                                                    contact(bh.plug, it->socketTerminal));
         }
         lines << QString();
     }
     for (const QString &note : m_plan.notes)
         lines << tr("Note: %1").arg(note);
-    for (const QString &problem : m_plan.problems)
-        lines << tr("Cannot insert: %1").arg(problem);
     m_preview->setPlainText(lines.join(u'\n'));
-    m_buttons->button(QDialogButtonBox::Ok)->setEnabled(m_plan.usable());
+    QPushButton *insert = m_buttons->button(QDialogButtonBox::Ok);
+    insert->setEnabled(m_plan.usable());
+    insert->setToolTip(m_plan.usable()            ? QString()
+                       : m_plan.problems.isEmpty() ? tr("No housing could be planned.")
+                                                   : tr("Cannot insert: %1").arg(m_plan.problems.front()));
 }
 
 } // namespace tbh::app

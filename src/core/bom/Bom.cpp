@@ -284,7 +284,10 @@ Bom buildBom(const Harness &harness, const Library &library)
             }
             if (!wiredPins.contains(c.id + QLatin1Char('/') + p.id))
                 continue;
-            parts.add(PartCategory::Terminal, p.terminalPartNumber, {}, reference);
+            // A one-piece power plug is its own contact (its part number as the terminal):
+            // it is counted once, as the connector.
+            if (p.terminalPartNumber.trimmed().isEmpty() || p.terminalPartNumber.trimmed() != c.partNumber.trimmed())
+                parts.add(PartCategory::Terminal, p.terminalPartNumber, {}, reference);
             if (!p.sealPartNumber.trimmed().isEmpty())
                 parts.add(PartCategory::Seal, p.sealPartNumber, {}, reference);
         }

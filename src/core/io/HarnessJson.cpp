@@ -1296,6 +1296,7 @@ Library readLibrary(ObjectReader r)
         p.matingPart = pr.string("matingPart").trimmed();
         p.source = pr.string("source");
         p.approximate = pr.boolean("approximate", false);
+        p.studThread = pr.string("studThread").trimmed();
         p.extra = pr.extra();
         if (library.connectorPart(p.partNumber))
             fail(Tr::tr("Duplicate connector part number \"%1\".").arg(p.partNumber));
@@ -1415,6 +1416,7 @@ QJsonObject writeLibrary(const Library &library)
         setOrRemove(o, u"matingPart"_s, p.matingPart);
         setOrRemove(o, u"source"_s, p.source);
         o[u"approximate"] = p.approximate;
+        setOrRemove(o, u"studThread"_s, p.studThread);
         connectorParts.append(o);
     }
     QJsonArray pinParts;

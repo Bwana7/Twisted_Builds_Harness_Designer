@@ -185,7 +185,18 @@ ModuleSync syncModulesAndSheets(Harness &h)
                         busiest = c->label.isEmpty() ? tr("(unlabeled)") : c->label;
                     }
                 }
-                QString base = busiest.isEmpty() ? tr("Module") : tr("%1 side").arg(busiest);
+                // No connector (e.g. a ground strap between two ring terminals): the wire's name.
+                QString wireName;
+                if (busiest.isEmpty()) {
+                    const QSet<QString> inSection(section.begin(), section.end());
+                    for (const Wire &w : h.wires) {
+                        if (!w.name.isEmpty() && inSection.contains(wireEndItemId(w.endA))) {
+                            wireName = w.name;
+                            break;
+                        }
+                    }
+                }
+                QString base = !busiest.isEmpty() ? tr("%1 side").arg(busiest) : !wireName.isEmpty() ? wireName : tr("Module");
                 QString name = base;
                 for (int n = 2; std::any_of(h.modules.begin(), h.modules.end(),
                                             [&](const Module &m) { return m.name == name; });

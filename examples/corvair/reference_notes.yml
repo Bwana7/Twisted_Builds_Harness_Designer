@@ -112,7 +112,15 @@ open_items:
       the heater duct and shift linkage, along the driver side rail, into the engine
       compartment on the driver side of the bulkhead (Aaron). topology.yml seeds these as
       flagged first estimates in the Vehicle view; the body model has no underbody, so the
-      run from the tunnel to the bulkhead is in free air there.
+      run from the tunnel to the bulkhead is in free air there. The starter is on the transaxle,
+      driver side, right above the rear axle, outside the engine compartment (Aaron): the
+      battery cables and start wire leave the harness on the driver side rail and never cross
+      the bulkhead, and the battery ground lands on the block below the engine bay air shroud,
+      near the starter. The 4 AWG alternator output crosses the bulkhead on a RADLOK pin-thread
+      feed-thru (RL9057-101-F1) with an RL00571-25 plug on the engine side (Aaron, 2026-12-14);
+      Amphenol specifies that plug for 25 mm2 cable, so the crimp on 4 AWG is to be confirmed with
+      Amphenol or a pull test (1900 N), and the ring lug for the feed-thru's M6 stud is still to
+      be chosen.
 
 sources:
   - title: MS3/V3.57 hardware manual 1.4 (pin table)

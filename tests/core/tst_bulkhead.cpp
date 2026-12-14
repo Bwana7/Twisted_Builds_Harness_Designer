@@ -196,6 +196,22 @@ private slots:
         const ModuleSync second = syncModulesAndSheets(again);
         QVERIFY(second.notes.isEmpty());
         QCOMPARE(again, s);
+
+        // A piece with no connector (a ground strap between two ring terminals) is a module
+        // named after its wire.
+        Harness strap = h;
+        for (const QString &id : {u"eye1"_s, u"eye2"_s}) {
+            FreeEnd f;
+            f.id = id;
+            f.kind = FreeEndKind::RingTerminal;
+            strap.freeEnds.push_back(f);
+        }
+        Wire w6 = wire(u"w6"_s, FreeEndRef{u"eye1"_s}, FreeEndRef{u"eye2"_s});
+        w6.name = u"Engine to body ground strap"_s;
+        strap.wires.push_back(w6);
+        syncModulesAndSheets(strap);
+        QCOMPARE(strap.modules.size(), size_t(3));
+        QCOMPARE(strap.modules[2].name, u"Engine to body ground strap"_s);
     }
 
     void moduleSheetsKeepSheetsOfYourOwn()
@@ -298,6 +314,40 @@ private slots:
         QVERIFY(!filtered.usable());
         QCOMPARE(filtered.problems.size(), qsizetype(1));
         QVERIFY(filtered.problems[0].contains(u"22 AWG"_s));
+    }
+
+    void powerFeedThruTakesACableOnItsStud()
+    {
+        // A one-pole power feed-thru (RADLOK-like): the panel half ends on a threaded stud, the
+        // plug is its own crimp contact (4 AWG to 25 mm2, 120 A). It takes the cable no Deutsch
+        // contact does, keeps no spare, and the plan says a ring lug is still to choose.
+        Library lib = deutsch();
+        PinPart barrel = terminal(u"PLUG"_s, 4, 4, u"R5.7"_s, 120);
+        barrel.wireMax = Gauge{25, GaugeSystem::Mm2};
+        lib.pinParts.push_back(barrel);
+        ConnectorPart feedThru = housing(u"FT"_s, u"RADLOK"_s, Gender::Male, 1, u"R5.7"_s, u"PLUG"_s, {}, true);
+        feedThru.studThread = u"M6 x 1.0"_s;
+        lib.connectorParts.push_back(feedThru);
+        lib.connectorParts.push_back(housing(u"PLUG"_s, u"RADLOK"_s, Gender::Female, 1, u"R5.7"_s, u"FT"_s, {u"PLUG"_s}, false));
+        const Harness h = twoEnds({{18, 1.0}, {4, 80.0}});
+        const BulkheadPlan plan = planBulkhead(h, lib, ids(h), {});
+        QVERIFY2(plan.usable(), qPrintable(plan.problems.join(u'\n')));
+        QCOMPARE(plan.housings.size(), size_t(2));
+        const BulkheadHousing &power = plan.housings[1];
+        QCOMPARE(power.receptacle.partNumber, u"FT"_s);
+        QCOMPARE(power.cavities.size(), size_t(1));
+        QCOMPARE(power.cavities[0].wireId, u"w2"_s);
+        QVERIFY(power.cavities[0].pinTerminal.isEmpty()); // the stud: a ring lug, chosen later
+        QCOMPARE(power.cavities[0].socketTerminal, u"PLUG"_s);
+        QVERIFY(plan.notes.join(u' ').contains(u"M6 x 1.0 stud of FT"_s));
+        // Over the plug's 120 A, or under its smallest wire, the cable fits nothing.
+        QVERIFY(!planBulkhead(twoEnds({{4, 150.0}}), lib, {u"w1"_s}, {}).usable());
+        QVERIFY(!planBulkhead(twoEnds({{8, 30.0}}), lib, {u"w1"_s}, {}).usable());
+        // Two stud halves would leave the wire on no contact at all.
+        ConnectorPart studPlug = lib.connectorParts.back();
+        studPlug.studThread = u"M6 x 1.0"_s;
+        lib.connectorParts.back() = studPlug;
+        QVERIFY(!planBulkhead(twoEnds({{4, 80.0}}), lib, {u"w1"_s}, {}).usable());
     }
 
     void currentOverEveryContactIsAProblem()

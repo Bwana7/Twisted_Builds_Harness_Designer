@@ -15,6 +15,12 @@
 #   - Sealed pass-through (E-06) to the engine compartment: drawn as a branch point, on the
 #     driver side of the engine compartment bulkhead (Aaron, 2026-12-14).
 #   - Cylinders 1-3-5 on the passenger side, number 1 at the rear (Aaron, 2026-12-14).
+#   - Starter: on the transaxle, driver side, right above the rear axle, outside the engine
+#     compartment (Aaron, 2026-12-14). The battery cables and the start wire leave the main
+#     harness on the driver side rail (B_RAIL) and never cross the bulkhead; the battery
+#     ground lands on the block below the engine bay air shroud, near the starter, slightly
+#     lower and to the rear. The alternator output crosses the bulkhead (on a RADLOK
+#     feed-thru when the bulkhead is inserted) and runs back down the rail to the starter.
 
 units: in
 
@@ -29,6 +35,10 @@ branches:
   B_BATT:      {x: -800, y: 0,    zone: front}
   B_FRONT:     {x: -400, y: 0,    zone: front}
   B_ECU:       {x: 0,    y: 0,    zone: cabin}
+  B_RAIL:      {x: 200,  y: 0,    zone: underbody}
+  # The starter and the battery ground sit by the transaxle and the bottom of the block:
+  # derated as engine space, to be safe.
+  B_STARTER:   {x: 200,  y: 300,  zone: engine}
   B_PASSTHRU:  {x: 400,  y: 0,    zone: engine}
   B_ENGINE:    {x: 800,  y: 0,    zone: engine}
   B_BANK_ODD:  {x: 1200, y: -350, zone: engine}
@@ -37,7 +47,9 @@ branches:
 segments:
   - {a: B_BATT,     b: B_FRONT,     length: 0, label: "Battery to RTMR (by the wiper motor)", zone: front}
   - {a: B_FRONT,    b: B_ECU,       length: 0, label: "RTMR to dash", zone: front}
-  - {a: B_ECU,      b: B_PASSTHRU,  length: 0, label: "Dash to pass-through (E-06)", zone: cabin}
+  - {a: B_ECU,      b: B_RAIL,      length: 0, label: "Dash to driver side rail (tunnel)", zone: cabin}
+  - {a: B_RAIL,     b: B_PASSTHRU,  length: 0, label: "Rail to pass-through (E-06)", zone: underbody}
+  - {a: B_RAIL,     b: B_STARTER,   length: 0, label: "Rail to starter"}
   - {a: B_PASSTHRU, b: B_ENGINE,    length: 0, label: "Pass-through to engine hub"}
   - {a: B_ENGINE,   b: B_BANK_ODD,  length: 0, label: "Hub to bank 1-3-5"}
   - {a: B_ENGINE,   b: B_BANK_EVEN, length: 0, label: "Hub to bank 2-4-6"}
@@ -53,8 +65,9 @@ attach:          # item -> branch it breaks out of; each becomes a node + one 0-
   B_FRONT:     [RTMR, FP_LEAD]
   B_ECU:       [ECU-MAIN, MS3X, SP_SGND, SP_5V, SP_ECU12, WBO2, BARO, TACH_LEAD,
                 PDM, SP_EFI12, CB_IGN, IGN_SW, IGN_RLY, SP_KEYGND, G_DASH, CLUTCH_SW]
-  B_ENGINE:    [SP_COIL12, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD, FAN_TSW, STARTER,
-                ALT, G_ENG_BATT, G_STRAP_ENG, G_STRAP_BODY]
+  B_STARTER:   [STARTER, G_ENG_BATT]
+  B_ENGINE:    [SP_COIL12, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD, FAN_TSW,
+                ALT, G_STRAP_ENG, G_STRAP_BODY]
   B_BANK_ODD:  [SP_INJ_ODD, SP_COIL_ODD, SP_COIL_SGND_ODD, G_HEAD_ODD, INJ1, INJ3, INJ5, COIL1, COIL3, COIL5, TPS, CLT]
   B_BANK_EVEN: [SP_INJ_EVEN, SP_COIL_EVEN, SP_COIL_SGND_EVEN, G_HEAD_EVEN, INJ2, INJ4, INJ6, COIL2, COIL4, COIL6]
 
@@ -112,6 +125,14 @@ vehicle:
     B_FRONT:     [841, 200, 630]     # firewall, front compartment side, by the wiper motor
     FP_LEAD:     [726, 0, 545]       # top of the front tank (in-tank pump)
     B_ECU:       [870, -50, 600]     # firewall, cabin side, between the 31S and the ECU
+    B_RAIL:      [3380, -520, 188]   # driver side rail, just behind the rear axle line
+    # Starter: driver side of the transaxle right above the rear axle (Aaron). The axle line is
+    # taken at the body model's rear wheel housing center (x 3317); the height and how far off
+    # the centerline are estimates: the transaxle is not in the body model.
+    B_STARTER:   [3317, -200, 400]
+    # Battery ground on the block below the air shroud: near the starter, a little lower and
+    # to the rear (Aaron); just ahead of the body model's engine box.
+    G_ENG_BATT:  [3420, -220, 300]
     B_PASSTHRU:  [3507, -380, 620]   # engine compartment bulkhead, driver side, engine side
     B_ENGINE:    [3600, -250, 625]   # over the front of the engine
     B_BANK_ODD:  [3800, 300, 625]    # passenger side: cylinders 1-3-5
@@ -145,8 +166,7 @@ vehicle:
     # with the heater duct and shift linkage, along the driver side rail, into the engine
     # compartment on the driver side of the bulkhead.
     - a: B_ECU
-      b: B_PASSTHRU
-      grommets: [bulkhead]          # the sealed pass-through (E-06)
+      b: B_RAIL
       pins:
         - {at: [952.6, -50, 370.7], panel: toe-board, note: Down the toe board.}
         - {at: [1031, -40, 209], panel: tunnel-L, note: Into the front of the tunnel.}
@@ -154,5 +174,8 @@ vehicle:
         - {at: [2370, -40, 207], panel: tunnel-L, note: Rear of the tunnel.}
         - {at: [2383, -40, 188], panel: rear-seat-riser, note: Out of the tunnel under the rear seat (not modelled).}
         - {at: [2450, -520, 188], note: Over to the driver side rail (not modelled).}
-        - {at: [3380, -520, 188], note: Along the driver side rail (not modelled).}
+    - a: B_RAIL
+      b: B_PASSTHRU
+      grommets: [bulkhead]          # the sealed pass-through (E-06)
+      pins:
         - {at: [3420, -400, 630], note: Up to the pass-through on the driver side of the bulkhead.}

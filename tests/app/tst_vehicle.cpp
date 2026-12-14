@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Document.h"
 #include "commands/EditOps.h"
+#include "calc/Bulkhead.h"
+#include "model/ModuleSheets.h"
+#include "LibraryStore.h"
 #include "io/TbhFile.h"
 #include "calc/VehicleFit.h"
 #include "calc/VehicleRoute.h"
@@ -862,6 +865,76 @@ private slots:
         QVERIFY(kept->description.contains(u"MS3X"_s)); // kept from the library entry
     }
 
+    void grabsARunAnywhereAndPullsIt()
+    {
+        // The wire itself is a handle, not only its points: pressing anywhere along a run and
+        // pulling bends a straight run, and pins a router run, where it is dropped.
+        Document doc;
+        SelectionModel selection(doc.model());
+        LayoutEditor editor(&doc, &selection);
+        editor.resize(1000, 700);
+        editor.show();
+        editor.showVehicle(true);
+        VehicleView *view = editor.vehicleView();
+        Harness h;
+        for (const QString &id : {u"a"_s, u"b"_s}) {
+            Connector c;
+            c.id = id;
+            c.label = id.toUpper();
+            h.connectors.push_back(c);
+        }
+        h.layoutNodes = {LayoutNode{u"n1"_s, LayoutNodeType::Connector, u"a"_s, QPointF(0, 0), {}, {}, vehicle::Vec3{1030, -500, 800}},
+                         LayoutNode{u"n2"_s, LayoutNodeType::Connector, u"b"_s, QPointF(500, 0), {}, {}, vehicle::Vec3{2500, 300, 270}}};
+        LayoutSegment seg;
+        seg.id = u"s1"_s;
+        seg.nodeA = u"n1"_s;
+        seg.nodeB = u"n2"_s;
+        h.layoutSegments = {seg};
+        h.info.vehiclePackage = u"demo-body"_s;
+        doc.model()->reset(h);
+        view->setPreset(VehicleView::Preset::Top);
+        view->fit();
+        auto mid = [](const vehicle::Vec3 &a, const vehicle::Vec3 &b) {
+            return vehicle::Vec3{(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
+        };
+        // A straight run (no route yet): grabbed halfway, it gets a route point where dropped.
+        const vehicle::Vec3 halfway = mid({1030, -500, 800}, {2500, 300, 270});
+        QVERIFY(view->dragRouteHandle(*view->toCanvas(halfway), *view->toCanvas({2000, -700, 250})));
+        const LayoutSegment *s1 = doc.model()->find<LayoutSegment>(u"s1"_s);
+        QCOMPARE(s1->vehiclePath.size(), size_t(1));
+        QVERIFY(!s1->routeAuto);
+        QVERIFY(near(s1->vehiclePath[0], {2000, -700, 250 + 6}, 30));
+        // Grabbed again between that point and an end, it gets a second point in order.
+        const vehicle::Vec3 firstPoint = s1->vehiclePath[0];
+        QVERIFY(view->dragRouteHandle(*view->toCanvas(mid(firstPoint, {2500, 300, 270})), *view->toCanvas({2400, -200, 250})));
+        s1 = doc.model()->find<LayoutSegment>(u"s1"_s);
+        QCOMPARE(s1->vehiclePath.size(), size_t(2));
+        QVERIFY(near(s1->vehiclePath[0], firstPoint, 0.01));
+        doc.undoStack()->undo();
+        doc.undoStack()->undo();
+        QVERIFY(doc.model()->find<LayoutSegment>(u"s1"_s)->vehiclePath.empty());
+
+        // A router run: grabbed on its longest stretch, away from its points, it is pinned there.
+        view->routeAlongPanels();
+        s1 = doc.model()->find<LayoutSegment>(u"s1"_s);
+        QVERIFY(s1->routeAuto);
+        const std::vector<vehicle::Vec3> run = *calc::segmentRoute3d(doc.model()->harness(), *s1);
+        size_t longest = 0;
+        for (size_t i = 0; i + 1 < run.size(); ++i) {
+            if (calc::polylineLengthMm({run[i], run[i + 1]}) > calc::polylineLengthMm({run[longest], run[longest + 1]}))
+                longest = i;
+        }
+        QVERIFY(view->dragRouteHandle(*view->toCanvas(mid(run[longest], run[longest + 1])), *view->toCanvas({2000, -700, 250})));
+        int pins = 0;
+        for (const LayoutAccessory &a : doc.model()->harness().accessories)
+            pins += a.kind == AccessoryKind::Pin ? 1 : 0;
+        QCOMPARE(pins, 1);
+        QVERIFY(doc.model()->find<LayoutSegment>(u"s1"_s)->routeAuto);
+        QCOMPARE(crossingProblems(doc.model()->harness(), doc.model()->library(), view->package()), 0);
+        // Far from any run, nothing is grabbed (the view turns instead).
+        QVERIFY(!view->dragRouteHandle(QPointF(5, 5), QPointF(40, 40)));
+    }
+
     void estimatesAreFlaggedUntilPlacedOrConfirmed()
     {
         // A component and a point at first-estimate spots (seeded by the bridge): both are
@@ -962,6 +1035,44 @@ private slots:
         }
         Document doc;
         doc.model()->reset(*h);
+        QString libraryWarning;
+        doc.model()->setUserLibrary(libraryStore::loadUserLibrary(&libraryWarning)); // as the app does
+        // A bulkhead on each segment through a panel (grommet panels): what it would take.
+        for (const LayoutSegment &s : h->layoutSegments) {
+            if (s.grommetPanels.isEmpty())
+                continue;
+            std::vector<QString> ids;
+            for (const calc::CrossingWire &c : calc::wiresThroughSegment(*h, s.id))
+                ids.push_back(c.wireId);
+            const calc::BulkheadPlan plan = calc::planBulkhead(*h, doc.model()->library(), ids, {});
+            qInfo("bulkhead on %s: %d wires, %d housings%s", qPrintable(s.label), int(ids.size()),
+                  int(plan.housings.size()), plan.usable() ? "" : " - cannot insert");
+            for (const calc::BulkheadHousing &b : plan.housings)
+                qInfo("  %s / %s: %d wires", qPrintable(b.receptacle.partNumber), qPrintable(b.plug.partNumber),
+                      int(b.cavities.size()));
+            for (const QString &p : plan.problems)
+                qInfo("  cannot: %s", qPrintable(p));
+            for (const QString &n : plan.notes)
+                qInfo("  note: %s", qPrintable(n));
+            if (plan.usable()) {
+                // Inserted (on a copy): the modules it makes.
+                Document trial;
+                trial.model()->reset(*h);
+                trial.model()->setUserLibrary(doc.model()->userLibrary());
+                BulkheadPlacement place;
+                place.segmentId = s.id;
+                place.panel = s.grommetPanels.front();
+                auto command = insertBulkhead(trial.model(), plan, place);
+                QVERIFY(command);
+                trial.undoStack()->push(command.release());
+                Harness after = trial.model()->harness();
+                syncModulesAndSheets(after);
+                QStringList modules;
+                for (const Module &m : after.modules)
+                    modules << m.name;
+                qInfo("  modules: %s", qPrintable(modules.join(u", "_s)));
+            }
+        }
         AutoRouteReport report;
         auto command = autoRouteSegments(doc.model(), *package, {}, &report);
         if (command)

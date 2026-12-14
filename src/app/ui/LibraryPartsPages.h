@@ -54,6 +54,7 @@ private:
     QLineEdit *m_contactSize = nullptr;
     QCheckBox *m_panelMount = nullptr;
     QLineEdit *m_matingPart = nullptr;
+    QLineEdit *m_studThread = nullptr;
     QLineEdit *m_source = nullptr;
 };
 

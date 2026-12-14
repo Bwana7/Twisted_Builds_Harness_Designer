@@ -443,11 +443,15 @@ def test_vehicle_seeded_from_topology():
         assert ckp["vehicle"] == engine["vehicle"] and ckp["vehicleEstimated"]   # at its branch
         assert nodes[connectors["INJ1"]]["vehicle"] == [4020.0, 330.0, 625.0]     # passenger side, rear
         pins = [a for a in layout["accessories"] if a["kind"] == "pin"]
-        trunk = next(s for s in layout["segments"] if s["label"].startswith("Dash to pass-through"))
+        trunk = next(s for s in layout["segments"] if s["label"].startswith("Dash to driver side rail"))
         on_trunk = [a for a in pins if a["segmentId"] == trunk["id"]]
-        assert len(on_trunk) == 8 and trunk["vehiclePath"] == [a["vehicle"] for a in on_trunk]
+        assert len(on_trunk) == 6 and trunk["vehiclePath"] == [a["vehicle"] for a in on_trunk]
         assert [a["offsetMm"] for a in on_trunk] == sorted(a["offsetMm"] for a in on_trunk)
-        assert trunk["grommetPanels"] == ["bulkhead"]
+        up = next(s for s in layout["segments"] if s["label"].startswith("Rail to pass-through"))
+        assert up["grommetPanels"] == ["bulkhead"] and "grommetPanels" not in trunk
+        # The starter is on the transaxle, off the rail, not in the engine compartment.
+        starter = nodes[connectors["STARTER"]]
+        assert starter["vehicle"] == [3317.0, -200.0, 400.0], starter
 
         replace(d / "topology.yml", "ports: {conn-1: PDM}", "ports: {conn-9: PDM}")
         r = run()

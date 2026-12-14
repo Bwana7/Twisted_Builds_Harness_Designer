@@ -54,10 +54,18 @@ const PinPart *fittingTerminal(const Library &library, const QStringList &number
     return nullptr;
 }
 
+// A stud half (ConnectorPart::studThread) takes any wire on a ring lug; the other half's
+// contact sets the size and current. At least one half has a contact.
+bool halfFits(const Library &library, const ConnectorPart &half, const Wire &wire)
+{
+    return !half.studThread.isEmpty() || fittingTerminal(library, half.terminals, wire);
+}
+
 bool fits(const Library &library, const Candidate &c, const Wire &wire)
 {
-    return fittingTerminal(library, c.receptacle->terminals, wire)
-           && fittingTerminal(library, c.plug->terminals, wire);
+    if (!c.receptacle->studThread.isEmpty() && !c.plug->studThread.isEmpty())
+        return false;
+    return halfFits(library, *c.receptacle, wire) && halfFits(library, *c.plug, wire);
 }
 
 std::vector<Family> candidateFamilies(const Library &library, const BulkheadOptions &options)
@@ -81,7 +89,7 @@ std::vector<Family> candidateFamilies(const Library &library, const BulkheadOpti
             it = families.end() - 1;
         }
         it->housings.push_back({&r, plug});
-        for (const QString &number : r.terminals) {
+        for (const QString &number : r.terminals + plug->terminals) {
             if (const PinPart *t = library.pinPart(PinPartKind::Terminal, number); t && t->ratedCurrentA)
                 it->rating = std::min(it->rating, *t->ratedCurrentA);
         }
@@ -137,8 +145,11 @@ BulkheadHousing buildHousing(const Library &library, const Candidate &c, const s
 {
     BulkheadHousing housing{*c.receptacle, *c.plug, {}};
     for (size_t i = 0; i < wires.size(); ++i) {
-        const PinPart *pin = fittingTerminal(library, c.receptacle->terminals, *wires[i]);
-        const PinPart *socket = fittingTerminal(library, c.plug->terminals, *wires[i]);
+        // A stud half gets no contact: the ring lug is chosen per wire.
+        const PinPart *pin = c.receptacle->studThread.isEmpty()
+                                 ? fittingTerminal(library, c.receptacle->terminals, *wires[i]) : nullptr;
+        const PinPart *socket = c.plug->studThread.isEmpty()
+                                    ? fittingTerminal(library, c.plug->terminals, *wires[i]) : nullptr;
         housing.cavities.push_back({wires[i]->id, c.receptacle->cavityLabels[qsizetype(i)],
                                     pin ? pin->partNumber : QString(), socket ? socket->partNumber : QString()});
     }
@@ -204,12 +215,13 @@ BulkheadPlan planBulkhead(const Harness &harness, const Library &library, const 
 
     // The smallest housing (fewest cavities, then the lowest-rated family) that takes all of
     // `group` with the spares, or null.
-    const qsizetype keep = spares;
+    // A one-pole housing (a power feed-thru) keeps no spare: a spare there is another part.
+    auto keepIn = [&](const Candidate &c) -> qsizetype { return c.cavities() == 1 ? 0 : spares; };
     auto smallestFor = [&](const std::vector<const Wire *> &group) -> const Candidate * {
         const Candidate *best = nullptr;
         for (const Family &f : families) {
             for (const Candidate &c : f.housings) {
-                if (c.cavities() < qsizetype(group.size()) + keep || (best && c.cavities() >= best->cavities()))
+                if (c.cavities() < qsizetype(group.size()) + keepIn(c) || (best && c.cavities() >= best->cavities()))
                     continue;
                 if (std::all_of(group.begin(), group.end(), [&](const Wire *w) { return fits(library, c, *w); })) {
                     best = &c;
@@ -253,6 +265,7 @@ BulkheadPlan planBulkhead(const Harness &harness, const Library &library, const 
             if (fits(library, c, *rest.front()))
                 largest = &c;
         }
+        const qsizetype keep = keepIn(*largest);
         if (largest->cavities() <= keep) {
             plan.problems << Tr::tr("%1: no %2 housing takes it with %n spare cavity(ies).", nullptr, spares)
                                  .arg(wireText(harness, *rest.front()), family->name);
@@ -273,6 +286,17 @@ BulkheadPlan planBulkhead(const Harness &harness, const Library &library, const 
     if (plan.housings.size() > 1)
         plan.notes << Tr::tr("No single housing takes every wire: %n mated pairs side by side.", nullptr,
                              int(plan.housings.size()));
+    for (const BulkheadHousing &h : plan.housings) {
+        for (const ConnectorPart *half : {&h.receptacle, &h.plug}) {
+            if (half->studThread.isEmpty())
+                continue;
+            for (const BulkheadCavity &cv : h.cavities) {
+                const auto w = std::find_if(wires.begin(), wires.end(), [&](const Wire *x) { return x->id == cv.wireId; });
+                plan.notes << Tr::tr("%1 ends on the %2 stud of %3 with a ring lug: choose one for %4.")
+                                  .arg(wireText(harness, **w), half->studThread, half->partNumber, gaugeText((*w)->gauge));
+            }
+        }
+    }
     return plan;
 }
 

@@ -1731,6 +1731,61 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
     Harness scratch = h; // numbers the new wires' circuit ids
     const bool rOnA = placement.receptacleOnNodeASide;
 
+    // Several housings side by side are one bulkhead: the halves on a side are one module.
+    // A side with no module chosen takes the one its wire ends share, or else a new one, named
+    // as syncModulesAndSheets names them ("<busiest connector> side"), so the wires through
+    // different housings do not each make a module of their own.
+    QString moduleOnA = placement.moduleA, moduleOnB = placement.moduleB;
+    if (plan.housings.size() > 1 && (moduleOnA.isEmpty() || moduleOnB.isEmpty())) {
+        QHash<QString, int> wiresOn;
+        for (const Wire &w : h.wires) {
+            ++wiresOn[wireEndItemId(w.endA)];
+            ++wiresOn[wireEndItemId(w.endB)];
+        }
+        std::vector<Module> modules = h.modules;
+        bool modulesAdded = false;
+        // The module the side's wire ends already share, if one; else a new one.
+        auto sideModule = [&](bool sideA) {
+            QString busiest;
+            int most = -1;
+            QSet<QString> named;
+            for (const calc::BulkheadHousing &housing : plan.housings) {
+                for (const calc::BulkheadCavity &cv : housing.cavities) {
+                    const Wire *w = model->find<Wire>(cv.wireId);
+                    const bool aOnA = endAOnNodeASide.value(cv.wireId, true);
+                    const WireEnd &end = aOnA == sideA ? w->endA : w->endB;
+                    named.insert(moduleOfEnd(h, end));
+                    const auto *pin = std::get_if<PinRef>(&end);
+                    const Connector *c = pin ? model->find<Connector>(pin->connectorId) : nullptr;
+                    if (c && wiresOn.value(c->id) > most) {
+                        most = wiresOn.value(c->id);
+                        busiest = c->label;
+                    }
+                }
+            }
+            named.remove(QString());
+            if (named.size() == 1)
+                return *named.begin();
+            modulesAdded = true;
+            const QString base = busiest.isEmpty() ? QCoreApplication::translate("tbh::app::EditOps", "Module")
+                                                   : QCoreApplication::translate("tbh::app::EditOps", "%1 side").arg(busiest);
+            QString name = base;
+            for (int n = 2; std::any_of(modules.begin(), modules.end(), [&](const Module &m) { return m.name == name; }); ++n)
+                name = QStringLiteral("%1 %2").arg(base).arg(n);
+            Module m;
+            m.id = newId();
+            m.name = name;
+            modules.push_back(m);
+            return m.id;
+        };
+        if (moduleOnA.isEmpty())
+            moduleOnA = sideModule(true);
+        if (moduleOnB.isEmpty())
+            moduleOnB = sideModule(false);
+        if (modulesAdded)
+            new SetModulesCommand(model, modules, {}, macro.get());
+    }
+
     // Schematic: next to the cut wires, on the sheet of the first.
     QString sheet;
     double sumA = 0, sumB = 0, top = std::numeric_limits<double>::max();
@@ -1810,7 +1865,7 @@ std::unique_ptr<QUndoCommand> insertBulkhead(HarnessModel *model, const calc::Bu
             c.manufacturer = part.manufacturer;
             c.description = QStringList{part.family, part.description}.filter(QRegularExpression(u"\\S"_s)).join(u", "_s);
             c.gender = part.gender;
-            c.moduleId = receptacle == rOnA ? placement.moduleA : placement.moduleB;
+            c.moduleId = receptacle == rOnA ? moduleOnA : moduleOnB;
             if (receptacle)
                 c.panel = placement.panel;
             for (const QString &label : part.cavityLabels) {

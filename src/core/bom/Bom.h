@@ -102,7 +102,8 @@ struct Bom
 //   Cables whose conductors are all factory wires are not counted.
 // - Sleeving: each segment with sleeving adds its full length (v1 coverage is full).
 // - Connectors: one per connector, grouped by part number.
-// - Terminals: one per pin that has at least one (non-factory) wire (pin terminal P/N), plus one per
+// - Terminals: one per pin that has at least one (non-factory) wire (pin terminal P/N; none when
+//   it is the housing's own part number, a one-piece power plug counted as the connector), plus one per
 //   eyelet or ring-terminal free end, however many wires it takes (its terminal P/N; flying
 //   leads and bare ends with a terminal P/N count too).
 // - Seals: one per wired pin with a seal P/N.

@@ -196,6 +196,11 @@ private:
         QString accessoryId; // a mount or pin
         QString segmentId;
         int pathIndex = -1;  // a route point, when no accessory
+        // The run itself, between two of its points (none of the above): grabbed between
+        // run point insertAfter and the next (the run is node A, the route points, node B),
+        // grabAlongMm along it.
+        int insertAfter = -1;
+        double grabAlongMm = 0;
         bool valid() const { return !segmentId.isEmpty(); }
     };
     RouteHandle routeHandleAt(const QPointF &pos) const;

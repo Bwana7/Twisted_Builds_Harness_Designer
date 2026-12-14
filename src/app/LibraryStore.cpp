@@ -58,7 +58,7 @@ Library withSeedConnectorParts(const Library &library)
 // 9: Corvair crank sensor chosen (Honeywell SNDH-H3P-G01), coil wiring decided, master
 // disconnect withdrawn.
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 9;
+constexpr int kSeedRevision = 10;
 
 } // namespace
 
