@@ -42,7 +42,7 @@ def test_aftermarket_parts_cite_the_build_and_flag_unchosen_parts():
     factory = {e["partNumber"] for e in yaml.safe_load(FACTORY.read_text())["parts"]}
     assert not factory & set(numbers)
     assert not {"MS3 V3.57 + MS3X", "31S-002-0", "15305-5-2-4"} & set(numbers)
-    assert [n for n in numbers if not n.startswith("Corvair EFI")] == ["0 280 155 890", "GSS342G3"]
+    assert [n for n in numbers if not n.startswith("Corvair EFI")] == ["0 280 155 890", "GSS342G3", "SNDH-H3P-G01"]
     for entry in spec["parts"]:
         part = parts[entry["partNumber"]]
         assert note in part["source"], part["partNumber"]  # every size is an estimate
@@ -52,8 +52,38 @@ def test_aftermarket_parts_cite_the_build_and_flag_unchosen_parts():
             assert part["manufacturer"] == "Not chosen yet", part["partNumber"]
     assert sum(n.startswith("Corvair EFI turbo: ") for n in numbers) == 6
     coil = parts["Corvair EFI: smart coil, GM LS family (donor)"]
-    assert "D +12 V" in coil["ports"][0]["notes"] and "Sources differ on B" in coil["ports"][0]["notes"]
+    notes = coil["ports"][0]["notes"]
+    assert "B signal ground to the ECU sensor ground" in notes and "D +12 V" in notes and "Haltech" in notes
     assert parts["GSS342G3"]["size"][:2] == [39, 39]
+    crank = parts["SNDH-H3P-G01"]
+    assert crank["manufacturer"] == "Honeywell" and "DT06-3S" in crank["ports"][0]["notes"] + crank["ports"][0]["name"]
+    # Withdrawn parts are out of the seed, and their last versions are in the history, so an
+    # unchanged copy in a user library is dropped.
+    history = json.loads((SEED / "seed-history.json").read_text())
+    filed = {p["partNumber"] for v in history["versions"] for p in v["componentParts"]}
+    for number in spec["withdrawn"]:
+        assert number not in parts and number in filed
+
+
+def test_withdrawn_parts_leave_the_seed_under_a_revision(tmp_path):
+    lib, hist = copy_seed(tmp_path)
+    src = tmp_path / "parts.yml"
+    keep = {"partNumber": "TEST-1", "description": "Test part", "size": [10, 20, 30],
+            "source": "Test drawing", "ports": [{"id": "a", "name": "A"}]}
+    src.write_text(yaml.safe_dump({"parts": [keep, dict(keep, partNumber="TEST-2")]}))
+    mp.main([str(src), "--library", str(lib), "--history", str(hist)])
+    src.write_text(yaml.safe_dump({"withdrawn": ["TEST-2"], "parts": [keep]}))
+    with pytest.raises(SystemExit):  # the old version has to be filed somewhere
+        mp.main([str(src), "--library", str(lib), "--history", str(hist)])
+    mp.main([str(src), "--library", str(lib), "--history", str(hist), "--revision", "99"])
+    numbers = [p["partNumber"] for p in json.loads(lib.read_text())["componentParts"]]
+    assert "TEST-1" in numbers and "TEST-2" not in numbers
+    slot = next(v for v in json.loads(hist.read_text())["versions"] if v["seedRevision"] == 99)
+    assert [p["partNumber"] for p in slot["componentParts"]] == ["TEST-2"]
+    # Listed and withdrawn at once is a mistake.
+    src.write_text(yaml.safe_dump({"withdrawn": ["TEST-1"], "parts": [keep]}))
+    with pytest.raises(SystemExit):
+        mp.main([str(src), "--library", str(lib), "--history", str(hist), "--revision", "99"])
 
 
 def test_factory_parts_are_estimates_with_sources_except_documented_sizes():

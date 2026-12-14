@@ -62,6 +62,123 @@
           "source": "Megasquirt-3 product page, msextra.com: case 161 mm long end plate to end plate (182 mm with flanges), 105 mm wide, 67 mm high. https://www.msextra.com/product-range/traditional-megasquirt/megasquirt-3/ (read 2026-12-12). One source: measure your unit to confirm. Ports: MS3X/V3.57 Hardware manual 1.5 (2018), http://www.msextra.com/doc/pdf/MS3XV357_Hardware-1.5.pdf, and DIYAutoTune's V3.57 case and connector pages. Neither gives where each port sits on the case."
         }
       ]
+    },
+    {
+      "seedRevision": 9,
+      "componentParts": [
+        {
+          "description": "Hall gear-tooth crank sensor reading the 60-2 wheel, 3 wires, on a rigid bracket",
+          "manufacturer": "Not chosen yet",
+          "mountingNotes": "Rear of the engine at the crank pulley, on a bracket off the rear accessory housing, square to the wheel. Check wheel runout and axial clearance to the rear engine bracket and fan belt (T-02). Set the MS3 crank input up for a Hall sensor (E-01).",
+          "partNumber": "Corvair EFI: crank sensor, Hall gear-tooth (not chosen)",
+          "ports": [
+            {
+              "id": "sensor",
+              "kind": "connector",
+              "name": "Sensor connector (3 pins)",
+              "notes": "Supply, signal and ground per the chosen sensor's datasheet [VERIFY]. Signal to the main DB37 crank tach input (pin 24, MS3X guide pin table); ground to the ECU sensor ground, never to chassis (E-02). Shielded twisted pair, shield drained at the ECU end only."
+            }
+          ],
+          "size": [
+            30,
+            30,
+            60
+          ],
+          "source": "Build sheet D-05, T-02, T-03: steel 60-2 wheel on the balancer hub (not the inertia ring); Hall gear-tooth sensor on a rigid bracket off the rear accessory housing; minimum tooth width, gap and air gap from the sensor's datasheet (60 teeth on a 6 in wheel = 0.31 in pitch). MS3X guide 5.2.3-5.2.4: Hall sensors are almost always three-wire; open-collector types need a pull-up, others have one built in; supply 12 V (fused) or 5 V from TPSREF, ground at the Megasquirt sensor ground, signal to the crank tach input, screened cable. Size estimated from typical parts, not from a document: measure the part chosen."
+        },
+        {
+          "description": "Master disconnect switch at the battery",
+          "manufacturer": "Not chosen yet",
+          "mountingNotes": "At the battery, passenger front corner of the front compartment; reachable with the lid open.",
+          "partNumber": "Corvair EFI: battery master disconnect (not chosen)",
+          "ports": [
+            {
+              "id": "in",
+              "kind": "connector",
+              "name": "Battery side stud",
+              "notes": "From the battery positive."
+            },
+            {
+              "id": "out",
+              "kind": "connector",
+              "name": "Load side stud",
+              "notes": "To the fuse bank and the starter cable."
+            }
+          ],
+          "size": [
+            80,
+            60,
+            70
+          ],
+          "source": "Build sheet E-12: main fuse and master disconnect at the battery. Not drawn in the harness design yet. Size estimated from typical parts, not from a document: measure the part chosen."
+        },
+        {
+          "description": "Smart coil with built-in igniter, GM LS family (truck D585 or car), 4-pin connector",
+          "manufacturer": "GM (Delphi), donor part",
+          "mountingNotes": "Six on the car, on brackets off the heads or shrouds, away from exhaust heat, with short suppression-type plug wires (T-06, T-07). Check the coil's temperature limit for where it sits (T-05). [VERIFY] dwell from the coil maker's data.",
+          "partNumber": "Corvair EFI: smart coil, GM LS family (donor)",
+          "ports": [
+            {
+              "id": "coil",
+              "kind": "connector",
+              "name": "Coil connector (4 pins, A-D)",
+              "notes": "A power ground to the engine, B signal ground, C spark input from an MS3X spark output, D +12 V from the coils relay (MS3X guide 5.3.2; Haltech; LS1Tech agree). Common colors A black, B brown, C varies, D pink. Sources differ on B: the MS3X guide ties it to the ECU sensor ground, Haltech advises grounding A and B at the cylinder head; pick one scheme for all six. [VERIFY] the pinout on the coils you pull."
+            },
+            {
+              "id": "hv",
+              "kind": "other",
+              "name": "HV tower (plug wire)",
+              "notes": "To its spark plug by a suppression-type wire (T-07)."
+            }
+          ],
+          "size": [
+            70,
+            90,
+            125
+          ],
+          "source": "Build sheet T-05 and D-01: six smart coils run straight off the MS3X logic outputs, sequential; GM LS-family coils from a donor truck or car. MS3X guide 5.3.2 (logic coils): LS1, LS2 and truck coils take the 0-5 V logic signal directly; 3.5 ms dwell advised for each; set Spark Output to Going High; some coils fire on their own if over-dwelled, so strobe the timing at high rpm. The D585 truck coil pinout in the MS3X guide matches Haltech's LS2 coil article and an LS1Tech member's 2000 C5 coil pinout. Size estimated from typical parts, not from a document: measure the part chosen."
+        },
+        {
+          "description": "Electric draw-through fan on the remote oil cooler, driver-side fenderwell panel",
+          "manufacturer": "Not chosen yet",
+          "mountingNotes": "On the cooler core in the driver-side fenderwell panel; guard the core against wheel-well debris and spray, and check tire clearance at full bump (M-07).",
+          "partNumber": "Corvair EFI: oil cooler fan (not chosen)",
+          "ports": [
+            {
+              "id": "motor",
+              "kind": "connector",
+              "name": "Fan motor leads (2)",
+              "notes": "+12 V from 31S relay R3 (oil fan), ground to a ground point. Current from the fan maker; measure with the i410."
+            }
+          ],
+          "size": [
+            230,
+            230,
+            65
+          ],
+          "source": "Build sheet M-07: remote oil cooler in the driver-side fenderwell panel with a draw-through fan, ducted on both sides so it takes no air from and dumps none into the sealed upper engine compartment. Aaron: the fan is switched by a thermostatic switch and runs only on ignition power (harness design FAN_TSW and 31S relay R3); the build sheet's M-07 and Circuits rows still say an MS3 output. Circuits tab: motor load, stay under the 16 A relay ceiling. Size estimated from typical parts, not from a document: measure the part chosen."
+        },
+        {
+          "description": "Turbo phase: electric fan on the front intercooler heat exchanger",
+          "manufacturer": "Not chosen yet",
+          "mountingNotes": "In the nose on the heat exchanger, ducted through the front.",
+          "partNumber": "Corvair EFI turbo: heat exchanger fan (not chosen)",
+          "ports": [
+            {
+              "id": "motor",
+              "kind": "connector",
+              "name": "Fan motor leads (2)",
+              "notes": "+12 V from its RTMR relay, ground to a ground point. Current from the fan maker."
+            }
+          ],
+          "size": [
+            255,
+            255,
+            70
+          ],
+          "source": "Build sheet TP-04 and D-12: the front heat exchanger needs forced airflow at idle, ducted through the nose. Aaron: a fifth relay for the heat exchanger fan (harness design: RTMR, body sheets). Circuits tab: switched by an MS3 output (IAT or boost). Size estimated from typical parts, not from a document: measure the part chosen."
+        }
+      ]
     }
   ]
 }

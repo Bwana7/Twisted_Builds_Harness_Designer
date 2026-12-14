@@ -50,13 +50,13 @@ connections:
   # Crank sensor: shielded twisted cable fed entirely from the ECU end, shield drained at the ECU only
   - - ECU-MAIN: [24]
     - W_CKP: [1]
-    - CKP: [2]
+    - CKP: [C]
   - - SP_ECU12
     - W_CKP: [2]
-    - CKP: [1]
+    - CKP: [A]
   - - SP_SGND
     - W_CKP: [3]
-    - CKP: [3]
+    - CKP: [B]
   - - ECU-MAIN: [1]
     - W_CKP: [s]
   # Sensor return and 5V reference trunks

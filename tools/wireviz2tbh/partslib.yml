@@ -43,6 +43,12 @@ sources:
   EATON-RTMR:
     title: Eaton Series 15300 RTMR catalog page (2026) and RTMR sales drawing 1530X-X-X-X-SALES rev A
     url: https://www.eaton.com/ch/fr-fr/catalog/emobility/series-15300-rear-terminal-mini-fuse-relay.html
+  HON-SNDH-H:
+    title: Honeywell SNDH-H Series Hall-effect speed sensors datasheet (H3P column read from a garbled copy)
+    url: https://static.chipdip.ru/lib/816/DOC034816751.pdf
+  MS3X-GUIDE-1.3:
+    title: MS3X/V3.0 Hardware Guide 1.3 (2015-05-05), 5.3.2 Logic coils
+    url: http://www.msextra.com/doc/pdf/MS3XV30_Hardware-1.5.pdf
   BOSCH-DTEC:
     title: Bosch injector technical data (DTEC reprint), 0 280 155 890
     url: https://www.accurateis.com/images/23641354-Injectors-calc-flow-data.pdf
@@ -183,12 +189,17 @@ parts:
     vdrop_class: non_critical
     load_type: motor
 
-  TBD-COIL-SMART:
+  GM-LS-COIL:
     kind: load
-    description: Smart ignition coil (type not chosen)
-    pins: {"1": {role: supply}, "2": {role: power_return}, "3": {role: logic_in}}
+    description: GM LS-family smart coil (donor); A head ground, B signal ground, C spark input, D +12 V
+    pins:
+      A: {role: power_return}
+      B: {role: sensor_return, note: igniter reference; Aaron runs it to the ECU sensor ground}
+      C: {role: logic_in}
+      D: {role: supply}
+    pin_source: MS3X-GUIDE-1.3
     current_a: null
-    data_gap: Coil not chosen yet.
+    data_gap: GM publishes no coil current; donor coils, type not fixed.
     vdrop_class: critical
     load_type: inductive
 
@@ -208,6 +219,14 @@ parts:
     data_gap: No published coil current found.
 
   # ------------------------------------------------------------------ sensors
+  HON-SNDH-H3P-G01:
+    kind: sensor
+    description: Honeywell SNDH-H3P-G01 Hall-effect speed sensor, open collector, DT04-3P
+    pins: {A: {role: sensor_supply}, C: {role: signal}, B: {role: sensor_return}}
+    current_a: 0.014
+    basis: supply current, maximum
+    source: HON-SNDH-H
+    status: VERIFY
   TBD-HALL:
     kind: sensor
     description: Hall gear-tooth sensor (part not chosen)

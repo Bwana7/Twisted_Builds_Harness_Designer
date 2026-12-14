@@ -626,7 +626,10 @@ private slots:
             if (p.partNumber.contains(u"(not chosen)"_s))
                 QCOMPARE(p.manufacturer, u"Not chosen yet"_s);
         }
-        QCOMPARE(efi, 26);
+        QCOMPARE(efi, 24);
+        const ComponentPart *crank = seed.componentPart(u"SNDH-H3P-G01"_s);
+        QVERIFY(crank && crank->manufacturer == u"Honeywell"_s);
+        QVERIFY(!seed.componentPart(u"Corvair EFI: battery master disconnect (not chosen)"_s));
         const ComponentPart *injector = seed.componentPart(u"0 280 155 890"_s);
         QVERIFY(injector && injector->manufacturer == u"Bosch"_s);
         const ComponentPart *pump = seed.componentPart(u"GSS342G3"_s);
@@ -666,6 +669,23 @@ private slots:
         Library older = seed;
         older.componentParts.clear();
         QCOMPARE(libraryStore::withSeedUpdates(older, seed).componentParts, seed.componentParts);
+        // A part withdrawn from the seed leaves a user library that holds it as shipped; an
+        // edited copy stays.
+        {
+            const std::vector<ComponentPart> retired = libraryStore::retiredSeedComponentParts();
+            auto shipped = std::find_if(retired.begin(), retired.end(), [](const ComponentPart &p) {
+                return p.partNumber == u"Corvair EFI: battery master disconnect (not chosen)"_s;
+            });
+            QVERIFY(shipped != retired.end());
+            Library user = seed;
+            user.componentParts.push_back(*shipped);
+            QVERIFY(!libraryStore::withSeedUpdates(user, seed, retired).componentPart(shipped->partNumber));
+            ComponentPart edited = *shipped;
+            edited.mountingNotes = u"Mine."_s;
+            user.componentParts.back() = edited;
+            const Library kept = libraryStore::withSeedUpdates(user, seed, retired);
+            QVERIFY(kept.componentPart(edited.partNumber) && kept.componentPart(edited.partNumber)->mountingNotes == u"Mine."_s);
+        }
         Library edited = seed;
         edited.componentParts[0].sizeConfirmed = true;
         QVERIFY(libraryStore::withSeedUpdates(edited, seed).componentParts[0].sizeConfirmed);

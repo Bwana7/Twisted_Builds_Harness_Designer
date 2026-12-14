@@ -14,6 +14,9 @@ A part already in the library with the same part number is replaced. If it chang
 version goes into the seed history under --revision (required then): a user library still
 holding that old version gets the new one (libraryStore::withSeedUpdates). Bump kSeedRevision in
 src/app/LibraryStore.cpp to that revision so existing libraries pick the change up.
+
+`withdrawn` lists part numbers to take out of the seed. Their last versions go into the history
+too, so a user library holding one unchanged drops it; a copy the user edited stays theirs.
 """
 from __future__ import annotations
 
@@ -85,10 +88,22 @@ def main(argv=None):
     numbers = [p["partNumber"] for p in new]
     if len(numbers) != len(set(numbers)):
         raise SystemExit("duplicate part numbers in " + str(args.parts))
+    withdrawn = list(spec.get("withdrawn") or [])
+    if set(withdrawn) & set(numbers):
+        raise SystemExit("parts both listed and withdrawn: " + ", ".join(sorted(set(withdrawn) & set(numbers))))
 
     library = json.loads(args.library.read_text())
+    retired, added, replaced, removed = [], 0, 0, 0
+    kept = []
+    for part in library.get("componentParts", []):
+        if part["partNumber"] in withdrawn:
+            retired.append(part)
+            removed += 1
+        else:
+            kept.append(part)
+    if removed:
+        library["componentParts"] = kept
     have = {p["partNumber"]: i for i, p in enumerate(library.get("componentParts", []))}
-    retired, added, replaced = [], 0, 0
     for part in new:
         i = have.get(part["partNumber"])
         if i is None:
@@ -100,7 +115,7 @@ def main(argv=None):
             replaced += 1
     if retired:
         if args.revision is None:
-            raise SystemExit(f"{len(retired)} parts changed: give --revision to file their old versions")
+            raise SystemExit(f"{len(retired)} parts changed or withdrawn: give --revision to file their old versions")
         history = json.loads(args.history.read_text())
         versions = history.setdefault("versions", [])
         slot = next((v for v in versions if v.get("seedRevision") == args.revision), None)
@@ -110,8 +125,9 @@ def main(argv=None):
         slot["componentParts"].extend(retired)
         args.history.write_text(dumps(history, sort_keys=False))
     args.library.write_text(dumps(library))
-    print(f"{args.library}: {added} added, {replaced} replaced, {len(new) - added - replaced} unchanged")
-    if added or replaced:
+    print(f"{args.library}: {added} added, {replaced} replaced, {removed} withdrawn, "
+          f"{len(new) - added - replaced} unchanged")
+    if added or replaced or removed:
         print("bump kSeedRevision in src/app/LibraryStore.cpp so existing user libraries get them")
 
 

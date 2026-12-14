@@ -114,7 +114,7 @@ def test_turbo_pressure_blows_pump_fuse():
 def test_shield_both_ends_caught():
     def edit(d):
         replace(d / "01_ecu_sensors.yml", "  - - ECU-MAIN: [1]\n    - W_CKP: [s]",
-                "  - - ECU-MAIN: [1]\n    - W_CKP: [s]\n    - CKP: [3]")
+                "  - - ECU-MAIN: [1]\n    - W_CKP: [s]\n    - CKP: [B]")
     r = build(edit)
     assert hits(r, "SHIELD-DRAIN", "error"), r["findings"]
 

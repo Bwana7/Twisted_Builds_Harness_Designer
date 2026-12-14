@@ -52,59 +52,84 @@ connections:
   # Coil triggers (logic level)
   - - MS3X: [14]
     - W_SPK_ODD: [1]
-    - COIL1: [3]
+    - COIL1: [C]
   - - MS3X: [35]
     - W_SPK_ODD: [2]
-    - COIL3: [3]
+    - COIL3: [C]
   - - MS3X: [15]
     - W_SPK_ODD: [3]
-    - COIL5: [3]
+    - COIL5: [C]
   - - MS3X: [34]
     - W_SPK_EVEN: [1]
-    - COIL2: [3]
+    - COIL2: [C]
   - - MS3X: [33]
     - W_SPK_EVEN: [2]
-    - COIL4: [3]
+    - COIL4: [C]
   - - MS3X: [36]
     - W_SPK_EVEN: [3]
-    - COIL6: [3]
+    - COIL6: [C]
   # Coil +12 and grounds
   - - SP_COIL_ODD
     - W_COILPWR_ODD: [1]
-    - COIL1: [1]
+    - COIL1: [D]
   - - SP_COIL_ODD
     - W_COILPWR_ODD: [2]
-    - COIL3: [1]
+    - COIL3: [D]
   - - SP_COIL_ODD
     - W_COILPWR_ODD: [3]
-    - COIL5: [1]
+    - COIL5: [D]
   - - SP_COIL_EVEN
     - W_COILPWR_EVEN: [1]
-    - COIL2: [1]
+    - COIL2: [D]
   - - SP_COIL_EVEN
     - W_COILPWR_EVEN: [2]
-    - COIL4: [1]
+    - COIL4: [D]
   - - SP_COIL_EVEN
     - W_COILPWR_EVEN: [3]
-    - COIL6: [1]
-  - - COIL1: [2]
+    - COIL6: [D]
+  - - COIL1: [A]
     - W_COILGND_ODD: [1]
     - G_HEAD_ODD
-  - - COIL3: [2]
+  - - COIL3: [A]
     - W_COILGND_ODD: [2]
     - G_HEAD_ODD
-  - - COIL5: [2]
+  - - COIL5: [A]
     - W_COILGND_ODD: [3]
     - G_HEAD_ODD
-  - - COIL2: [2]
+  - - COIL2: [A]
     - W_COILGND_EVEN: [1]
     - G_HEAD_EVEN
-  - - COIL4: [2]
+  - - COIL4: [A]
     - W_COILGND_EVEN: [2]
     - G_HEAD_EVEN
-  - - COIL6: [2]
+  - - COIL6: [A]
     - W_COILGND_EVEN: [3]
     - G_HEAD_EVEN
+  # Coil signal grounds (pin B): one splice per bank, one wire each back to the ECU sensor ground
+  - - COIL1: [B]
+    - W_COILSG_ODD: [1]
+    - SP_COIL_SGND_ODD
+  - - COIL3: [B]
+    - W_COILSG_ODD: [2]
+    - SP_COIL_SGND_ODD
+  - - COIL5: [B]
+    - W_COILSG_ODD: [3]
+    - SP_COIL_SGND_ODD
+  - - COIL2: [B]
+    - W_COILSG_EVEN: [1]
+    - SP_COIL_SGND_EVEN
+  - - COIL4: [B]
+    - W_COILSG_EVEN: [2]
+    - SP_COIL_SGND_EVEN
+  - - COIL6: [B]
+    - W_COILSG_EVEN: [3]
+    - SP_COIL_SGND_EVEN
+  - - SP_COIL_SGND_ODD
+    - W_COILSG_RET: [1]
+    - SP_SGND
+  - - SP_COIL_SGND_EVEN
+    - W_COILSG_RET: [2]
+    - SP_SGND
   # Cam sensor: shielded twisted cable, shield drained at the MS3X only
   - - MS3X: [32]
     - W_CMP: [1]

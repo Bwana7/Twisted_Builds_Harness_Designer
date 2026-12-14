@@ -55,8 +55,10 @@ Library withSeedConnectorParts(const Library &library)
 // tangless terminals, seals and plug. 7: the 1965 Corvair factory electrical parts kept on
 // Aaron's car and a BCI Group 24 battery (examples/corvair/factory_parts.yml). 8: the Corvair
 // EFI build's aftermarket and fabricated parts (examples/corvair/aftermarket_parts.yml).
+// 9: Corvair crank sensor chosen (Honeywell SNDH-H3P-G01), coil wiring decided, master
+// disconnect withdrawn.
 constexpr auto kSeedRevisionKey = "library/seedRevision";
-constexpr int kSeedRevision = 8;
+constexpr int kSeedRevision = 9;
 
 } // namespace
 
@@ -102,7 +104,8 @@ Library withSeedUpdates(const Library &library, const Library &seed, const std::
         }
     }
     // Component parts: added when missing, replaced when still an earlier seed version; one
-    // the user has changed is theirs.
+    // the user has changed is theirs. A part withdrawn from the seed goes too, if the user
+    // still has it exactly as the seed shipped it.
     for (const ComponentPart &s : seed.componentParts) {
         auto it = std::find_if(updated.componentParts.begin(), updated.componentParts.end(),
                                [&](const ComponentPart &p) { return p.partNumber == s.partNumber; });
@@ -111,6 +114,9 @@ Library withSeedUpdates(const Library &library, const Library &seed, const std::
         else if (std::find(retired.begin(), retired.end(), *it) != retired.end())
             *it = s;
     }
+    std::erase_if(updated.componentParts, [&](const ComponentPart &p) {
+        return !seed.componentPart(p.partNumber) && std::find(retired.begin(), retired.end(), p) != retired.end();
+    });
     return updated;
 }
 

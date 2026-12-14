@@ -46,8 +46,8 @@ attach:          # item -> branch it breaks out of; each becomes a node + one 0-
                 PDM, SP_EFI12, CB_IGN, IGN_SW, IGN_RLY, SP_KEYGND, G_DASH, CLUTCH_SW]
   B_ENGINE:    [SP_COIL12, G_ENG, CKP, CMP, IAT, OILT, IAC, FAN_LEAD, FAN_TSW, STARTER,
                 ALT, G_ENG_BATT, G_STRAP_ENG, G_STRAP_BODY]
-  B_BANK_ODD:  [SP_INJ_ODD, SP_COIL_ODD, G_HEAD_ODD, INJ1, INJ3, INJ5, COIL1, COIL3, COIL5, TPS, CLT]
-  B_BANK_EVEN: [SP_INJ_EVEN, SP_COIL_EVEN, G_HEAD_EVEN, INJ2, INJ4, INJ6, COIL2, COIL4, COIL6]
+  B_BANK_ODD:  [SP_INJ_ODD, SP_COIL_ODD, SP_COIL_SGND_ODD, G_HEAD_ODD, INJ1, INJ3, INJ5, COIL1, COIL3, COIL5, TPS, CLT]
+  B_BANK_EVEN: [SP_INJ_EVEN, SP_COIL_EVEN, SP_COIL_SGND_EVEN, G_HEAD_EVEN, INJ2, INJ4, INJ6, COIL2, COIL4, COIL6]
 
 notes:
   - {x: 0, y: -520, text: "PROTOTYPE P1: every segment length is a 0 placeholder. Measure on the car."}

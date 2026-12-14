@@ -67,11 +67,21 @@ open_items:
       manual (Fig. 8i). The MS3X manual (9.1) says injector and coil outputs are always wired
       in firing order, so A-F go to cylinders 1, 4, 5, 2, 3, 6; sheet 2 matches. Still open:
       which side of the car 1-3-5 is on (sets the B_BANK_ODD / B_BANK_EVEN branch sides).
-  - title: Sensor, coil and controller pinouts
+  - title: Crank sensor and coils (decided 2026-12-13)
     detail: >-
-      Crank and cam Hall sensors (pinout and 5 V or 12 V supply; sheets assume 12 V from the
-      EFI splice), Triumph TPS and stepper IAC pin pairs, wideband controller pins, baro
-      sensor, and coils (LS-family coils have a fourth pin). The manual's Hall wiring matches
+      Crank sensor Honeywell SNDH-H3P-G01: Hall, zero speed, open collector, 6.5-24 V, so 12 V
+      from the ECU splice (the 5 V reference is too low); DT06-3S pigtail A Vcc, B ground, C
+      output; rated target tooth 3 mm, slot and tooth height over 2 mm, air gap to 2.5 mm, which
+      a 60-2 on a 6 in wheel (about 4 mm teeth and slots) meets. Not the 1GT101DC: the MS3X Guide
+      5.2.5 rules it out for missing-tooth wheels. ECU set-up: 5 V pull-up at R57 and tach jumpers
+      JP1 1-2, J1 3-4 (DIYAutoTune, Inside the V3.57 board). [VERIFY] the datasheet's H3P column
+      (the copy read was garbled). Coils: GM LS family, A to the head it fires, B to the ECU
+      sensor ground through one splice per bank, C to its MS3X spark output, D +12 V (Aaron;
+      MS3X Guide 5.3.2 pinout; Haltech advises B at the head instead).
+  - title: Sensor and controller pinouts still open
+    detail: >-
+      Cam Hall sensor (part not chosen; the SNDH-H3P-G01 also suits a single tooth), Triumph
+      TPS and stepper IAC pin pairs, wideband controller pins, baro sensor. The manual's Hall wiring matches
       the sheets (signal to pin 24, ground and shield at the ECU's sensor ground, 5.2.3); the
       crank input's pull-up set-up inside the ECU is board-specific: use the V3.57 manual, not
       the V3.0 solder links. ITBs give a weak MAP signal: the manual suggests ITB mode or
